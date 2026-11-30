@@ -1241,3 +1241,64 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .planner-habit-open .planner-habit-name{display:block}
 .planner-habit-percent{flex:none}
 .planner-habit-percent small{color:var(--habit-color,var(--muted));font-size:9px}
+
+.project-gantt-panel{margin:0 0 24px}
+.project-gantt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 14px}
+.project-gantt-head h3{margin:2px 0 4px;font:700 20px Manrope,sans-serif}
+.project-gantt-head p{margin:0;color:var(--muted);font-size:10px;line-height:1.4}
+.project-gantt-actions{display:flex;gap:7px;flex-wrap:wrap}
+.project-gantt-scroll{overflow:auto;max-height:calc(100vh - 330px);border:1px solid #dce5e1;border-radius:12px;background:#fffdfa;position:relative}
+.project-gantt-canvas{min-width:max-content}
+.project-gantt-header{display:flex;position:sticky;top:0;z-index:5;background:#f3f0ea;border-bottom:1px solid #dce5e1}
+.project-gantt-corner{width:250px;flex:none;position:sticky;left:0;z-index:7;display:flex;align-items:center;padding:10px 12px;background:#f3f0ea;color:#6d7773;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;border-right:1px solid #dce5e1}
+.project-gantt-months{display:flex;position:relative;flex:none}
+.project-gantt-month{flex:none;padding:8px 8px 18px;border-right:1px solid #e5e0d8;color:#425b56;font-size:9px;font-weight:800;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+.project-gantt-today-label{position:absolute;bottom:2px;transform:translateX(-50%);padding:1px 5px;border-radius:999px;background:#c85b5b;color:#fff;font-size:7px;font-weight:800;white-space:nowrap;z-index:2}
+.project-gantt-row{display:flex;min-height:38px;border-bottom:1px solid #efeae2}
+.project-gantt-row:last-child{border-bottom:0}
+.project-gantt-row.is-project{background:#fbf9f5}
+.project-gantt-label{width:250px;flex:none;position:sticky;left:0;z-index:4;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 12px;background:#fffdfa;border-right:1px solid #e5e0d8}
+.project-gantt-row.is-project .project-gantt-label{background:#fbf9f5}
+.project-gantt-row.is-task .project-gantt-label{padding-left:22px}
+.project-gantt-label-button{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.project-gantt-label-button strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;line-height:1.3}
+.project-gantt-label-button:hover strong{text-decoration:underline;text-underline-offset:2px}
+.project-gantt-label small{display:block;color:var(--muted);font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-gantt-track{position:relative;flex:none;min-height:38px}
+.project-gantt-bar{position:absolute;top:9px;height:19px;border-radius:6px;background:color-mix(in srgb,var(--gantt-color,#6657e8) 38%,#fffdfa);border-left:4px solid var(--gantt-color,#6657e8);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gantt-color,#6657e8) 22%,transparent);overflow:hidden;cursor:help}
+.project-gantt-bar.is-task{top:10px;height:17px;border-left-width:3px}
+.project-gantt-bar.is-open{border-right:2px dashed color-mix(in srgb,var(--gantt-color,#6657e8) 65%,#fff);border-radius:6px 0 0 6px}
+.project-gantt-bar.is-excluded{opacity:.42}
+.project-gantt-bar-progress{display:block;height:100%;background:color-mix(in srgb,var(--gantt-color,#6657e8) 58%,transparent)}
+.project-gantt-today{position:absolute;top:0;bottom:0;width:1px;background:#c85b5b;opacity:.65;pointer-events:none}
+.project-gantt-no-date{position:absolute;left:8px;top:10px;padding:2px 6px;border-radius:5px;background:#f2f1ee;color:#9a948b;font-size:8px;font-weight:700}
+.project-gantt-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 2px 0;color:var(--muted);font-size:9px;font-weight:700}
+.project-gantt-legend span{display:flex;align-items:center;gap:5px}
+.project-gantt-legend i{display:inline-block;width:14px;height:8px;border-radius:3px;background:#b9c8c0}
+.project-gantt-legend i.is-project{background:#6657e8}
+.project-gantt-legend i.is-task{background:#9a8ee8}
+.project-gantt-legend i.is-open{border-right:2px dashed #8b857d;border-radius:3px 0 0 3px;background:#d9d4cb}
+.project-gantt-legend i.is-today{width:2px;height:12px;border-radius:0;background:#c85b5b}
+.project-gantt-empty{padding:40px 20px;border:1px dashed #ddd6cc;border-radius:12px;text-align:center;color:var(--muted)}
+.project-gantt-empty h3{margin:0 0 6px;font:700 16px Manrope,sans-serif;color:var(--ink)}
+.project-gantt-empty p{margin:0;font-size:10px;line-height:1.5}
+@media(max-width:700px){.project-gantt-head{flex-direction:column}.project-gantt-label,.project-gantt-corner{width:180px}.project-gantt-scroll{max-height:none}.project-gantt-label-button strong{font-size:10px}}
+
+.project-gantt-actions{align-items:center}
+.project-gantt-zoom{display:inline-flex;align-items:center;border:1px solid #dce5e1;border-radius:9px;overflow:hidden;background:#fffdfa}
+.project-gantt-zoom button{border:0;background:none;padding:7px 8px;color:var(--muted);font-size:9px;font-weight:700;cursor:pointer;white-space:nowrap}
+.project-gantt-zoom button.is-active{background:#e4f3e8;color:#2b812f}
+.project-gantt-zoom button:hover:not(.is-active){background:#f4f8f6}
+.project-gantt-month{display:flex;flex-direction:column;justify-content:center;gap:1px}
+.project-gantt-month strong{display:block;color:#425b56;font-size:9px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-gantt-month small{display:block;color:#7a8a84;font-size:7px;font-weight:700;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-gantt-month.is-year strong{font-size:10px}
+@media(max-width:700px){.project-gantt-zoom button{padding:6px 7px}.project-gantt-actions{width:100%}}
+
+.project-month-habit-note{display:block;margin-top:3px;color:#2f6b4f;font-size:8px;font-style:normal;font-weight:700;line-height:1.3}
+.project-month-progress-wrap .habit-consistency{align-self:center;margin-left:0;font-size:6px}
+
+.project-task-dates{display:block;margin-top:1px;color:var(--muted);font-size:8px;font-weight:600;line-height:1.2}
+
+.project-task-description{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:1px;color:#7a807b;font-size:8px;font-weight:500;line-height:1.35}
+.project-focus-task-description{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.45;white-space:pre-line}

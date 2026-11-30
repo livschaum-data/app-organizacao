@@ -131,6 +131,12 @@ Na tela de hábitos, a coluna **Mês** mostra a aderência do mês e a coluna **
 - **Editar hábito** abre o formulário completo da atividade.
 - Em um mês de projeto já fechado, as marcações atualizam o hábito e a consistência, mas **não recalculam o snapshot do projeto**; a tela avisa isso.
 
+### Descrição da atividade
+
+- Atividades de projeto têm **Descrição** (resumo curto, até 1.000 caracteres) e **Notas** (texto longo).
+- A descrição aparece nos cartões de atividade da aba Progresso e na tela do projeto.
+- A descrição é preservada ao mover a atividade entre projetos e ao editar os demais campos.
+
 ### Recorrências
 
 Ocorrências com resultado `skipped` (ignorada) ou `scheduled` (pendente) não entram na média. Ocorrências sem progresso medido também são ignoradas.
@@ -171,6 +177,8 @@ Ocorrências com resultado `skipped` (ignorada) ou `scheduled` (pendente) não e
 - Ao editar uma atividade e trocar o projeto no formulário, ela é **movida**: sai do projeto original e passa a existir somente no novo projeto. O projeto de origem também tem a data de atualização renovada, para que a sincronização não restaure a atividade antiga.
 - Na carga dos dados, projetos e atividades sem `id` ou com `id` duplicado recebem um `id` único. Isso evita que uma edição seja tratada como criação de uma nova atividade e deixe duplicatas no projeto antigo.
 
+Nos cartões de projeto e de atividade da aba **Progresso** e na tela do projeto, o **início** é exibido junto com o fim quando a data estiver preenchida.
+
 Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se houver; caso contrário, a média das atividades com o progresso do mês. Em **meses passados abertos**, usa a **média do mês** e o manual global não entra como fallback. Um **valor salvo no mês** tem prioridade sobre o manual global naquele mês. **Para hábitos, usa sempre a consistência 3m**, em qualquer mês com cálculo permitido, exceto quando o hábito está em status final ou Stand-by. A aderência mensal do hábito aparece apenas na própria atividade. Em meses fechados, usa o snapshot salvo; se não houver snapshot, mostra “—” e não recalcula. A coluna do **Histórico** usa a mesma regra: snapshot nos meses fechados e cálculo do mês nos meses abertos (manual no mês atual).
 
 ## 6. Fechamento e reabertura de mês
@@ -180,6 +188,7 @@ Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se hou
   - O projeto existe a partir do seu `startDate`. **Projeto sem `startDate` é inexistente** para fins de fechamento/histórico; a primeira atividade **não** é usada como início.
   - A atividade existe a partir do seu `startDate` ou, se não tiver, do `startDate` do projeto. Ela nunca existe antes do início do projeto.
   - Para voltar a gravar um projeto sem início, basta preencher a data de início do projeto.
+- No editor de mês, quando o projeto inclui hábitos, aparece a nota **“Hábitos pela consistência 3m”** e cada hábito mostra o selo **3m** com duas casas decimais. O campo da atividade continua mostrando o valor do mês; é esse selo que entra na média do projeto. Os valores calculados do projeto são exibidos com até duas casas decimais.
 - No editor de mês do Histórico, **Fechar mês** fica ao lado de **Salvar mês**: ele salva os campos editados e abre uma **prévia** com status, progresso e o **selo de origem** do progresso que serão gravados. Só o botão **Confirmar fechamento** fecha o mês. Cancelar mantém o mês aberto. Se o mês já estiver fechado, o botão fica desabilitado como **Mês fechado**; **Salvar mês** continua disponível para ajustes manuais.
 - O estado fica em `closedProjectMonths`, `everClosedProjectMonths` e `closedProjectMonthsUpdatedAt` (versão 14 do estado).
 - Ao fechar:
@@ -194,7 +203,8 @@ Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se hou
 - **Mês atual fechado e depois reaberto** volta a recalcular pelas recorrências/hábitos, porque a reabertura do mês atual limpa o histórico automático e libera a edição.
 - Mês passado que nunca foi fechado continua calculando normalmente.
 - **Mês futuro** é apenas previsão: mostra o progresso global atual com o selo **previsão**, não é gravado no histórico e o botão **Fechar mês** fica desabilitado.
-- Só o mês atual e aberto pode atualizar o histórico a partir de ocorrências (`canRecalculateTaskHistory`).
+- O **mês atual aberto não grava histórico** a partir de ocorrências. O progresso da tarefa recorrente vem do **global ponderado**. O histórico do mês atual só é gravado no **fechamento** (snapshot).
+  - Registrar, editar ou excluir uma ocorrência no mês atual remove qualquer histórico automático antigo daquele mês e recalcula apenas o global.
 - Para editar um mês fechado, usar **Reabrir histórico**. Ao reabrir um mês atual, os valores automáticos voltam a valer; ao reabrir um mês passado, os valores ficam editáveis.
 - O histórico exibe o selo **Snapshot** nos meses fechados. O selo **mês** fica restrito a meses abertos (valor registrado ou cálculo do mês ainda editável). O selo **previsão** indica mês futuro.
 - No Histórico, células de meses **anteriores ao início** do projeto/atividade mostram **“—” e não abrem para edição**, inclusive no modo de edição da linha.
@@ -242,6 +252,7 @@ Exemplo: trimestral, ocorrência mais recente com original **04/01/2027** ajusta
 - Colunas mensais usam `resolveProgress(..., {mode:'history', period})`.
 - Meses fechados → **Snapshot**; sem snapshot salvo → “—”, sem recálculo.
 - Meses abertos com valor salvo → **Valor do mês**.
+- Exceção: **tarefa recorrente no mês atual aberto** usa o **global ponderado**, igual à linha da atividade. Um valor antigo salvo nesse mês é ignorado pelo Histórico/gráfico e substituído no fechamento.
 - Projeto em mês aberto sem valor salvo → **cálculo do mês** (média das atividades; **Manual** no mês atual, quando o projeto tem progresso manual). O cálculo aparece no Histórico e no gráfico, não só na aba Progresso.
 - Status final → **Status final**; sem valor registrado no encerramento, “—”, sem replicar o progresso atual.
 - Stand-by → **herdado**, com o mês de origem no tooltip; sem valor herdado, “—”.
@@ -254,6 +265,20 @@ O editor de mês e o histórico do diálogo de edição mostram o mesmo selo ao 
 O **gráfico de evolução** usa o mesmo intervalo e o mesmo resolvedor do Histórico. Por isso ele inclui valores herdados (Stand-by), status final e meses calculados que não têm registro próprio, inclusive o cálculo mensal do projeto em meses abertos. O resumo do gráfico indica quantos pontos são herdados/calculados.
 
 ## 9. Visões e consistência
+
+### Gantt de projetos
+
+- A aba **Gantt** mostra projetos e, opcionalmente, suas atividades em barras de início/fim.
+- A escala pode ser alterada entre **Mês**, **Trimestre**, **Semestre** e **Ano**. O cabeçalho mostra o período e o ano em duas linhas; em escalas maiores, mostra trimestre/semestre/ano.
+- A escala muda o agrupamento visual dos cabeçalhos; as barras continuam respeitando os meses em que o item estava em andamento.
+- A barra aparece **somente nos meses em que o item estava `Em andamento`**. Meses em `Stand-by` ou com status final ficam sem barra.
+- Meses passados sem status registrado contam como `Em andamento`; meses futuros sem registro usam o status atual do item.
+- A linha do tempo usa meses e inclui o dia atual quando há item em andamento ou quando hoje está dentro do intervalo.
+- Projetos sem fim explícito são desenhados até hoje com a borda direita tracejada.
+- O botão **Ocultar/Mostrar atividades** alterna as barras das atividades.
+- **Hoje** centraliza a linha do dia atual.
+- Projetos/atividades sem datas aparecem como **“Sem datas”** e não entram no intervalo do gráfico.
+- Os filtros e a ordenação da seção Projetos continuam valendo.
 
 - Configuração → Visões permite escolher as visões do app e incluir **Ocorrências de projetos** em diária, secundária, semanal, mensal e cronograma.
 - A aba Recorrentes, o calendário e as visões do app compartilham `projectOccurrenceItems`, `recurringNextOccurrence` e `projectTaskNextDate`.
@@ -273,6 +298,12 @@ Checklist usado nos testes headless (Edge com perfil isolado):
 | Tela do hábito | Clicar no nome do hábito | Abre o mês completo com esperado mensal, esperado no mês, marcadas, aderência e consistência 3m |
 | Tela do hábito em mês passado | Selecionar janeiro e clicar no dia 20 | Marca/desmarca o dia e atualiza o resumo e o calendário |
 | Tela do hábito em mês futuro | Selecionar dezembro | Dias bloqueados; esperado mensal continua visível |
+| Gantt de projetos | Abrir a aba Gantt | Mostra projetos e atividades em barras, com a linha de hoje e opção de ocultar atividades |
+| Projeto sem fim | Projeto com início e sem `endDate` | Barra vai até hoje, com borda tracejada indicando continuidade |
+| Gantt por status | Projeto Em andamento em jan/fev, Stand-by em mar, Em andamento em abr | Barras em jan/fev e abr; mar fica sem barra |
+| Datas nos cartões | Projeto e atividade com início e fim | Cartões e tela do projeto mostram Início e Fim |
+| Descrição da atividade | Editar atividade e preencher Descrição | Texto aparece no cartão da atividade e na tela do projeto, separado das Notas |
+| Escala do Gantt | Alternar entre Mês, Trimestre, Semestre e Ano | Cabeçalhos mudam de mês para trimestre/semestre/ano, com o ano indicado |
 | Mover atividade de projeto | Editar uma atividade e trocar o projeto | A atividade sai do projeto original e fica só no novo |
 | Atividade sem `id` | Carregar projeto importado com atividade sem id | A atividade recebe um id único e o botão Editar abre os dados corretos |
 | Atividades com id duplicado | Duas atividades com o mesmo id | A segunda recebe um id novo; editar uma não afeta a outra |
@@ -297,6 +328,8 @@ Checklist usado nos testes headless (Edge com perfil isolado):
 | Fechar mês no editor | Editar janeiro no Histórico e clicar em Fechar mês | Salva os campos, fecha janeiro, grava snapshots e mostra 🔒 no cabeçalho |
 | Gráfico com Stand-by | Projeto em Stand-by com último mês registrado em outubro | O gráfico inclui novembro com o valor herdado, ponto cinza e resumo “1 herdado/calculado” |
 | Recorrência no mês aberto | Ocorrências 60, 90 e 30 | Média ponderada 60%, origem `recurring-global` |
+| Recorrência no gráfico atual | Ocorrências atuais dão 60%, mas há histórico antigo de 100% no mês | Gráfico, Histórico e prévia mostram 60%; o fechamento grava 60% |
+| Ocorrência no mês atual | Registrar ocorrência de 0% no mês atual aberto | Não cria histórico 0%; o mês continua usando o global ponderado; o 0% entra apenas no cálculo das ocorrências |
 | Recorrência em mês passado | Ocorrências 60 e 90 em 10/2026 | Média simples 75%, origem `recurring-month` |
 | Próxima ocorrência | Última original 05/11/2026, mensal, ajustada para 07/11 | Próxima 05/12/2026 |
 | Ocorrência remarcada | `expectedDate` 05/11, `date` 07/11 | Coluna original 05/11, selo “Remarcada” |
@@ -310,6 +343,7 @@ Checklist usado nos testes headless (Edge com perfil isolado):
 | Fechar mês atual com valor salvo | Salvar 85% em novembro e fechar novembro | Prévia mostra 85%; o snapshot mantém 85%, origem `snapshot`, sem sobrescrever com o global |
 | Stand-by sem herança | Item Stand-by sem valor no mês anterior | “Sem medição” na Lista, no mês e no Histórico |
 | Stand-by no fechamento | Hábito Stand-by com herdado 80% e aderência 50% no mês | Prévia e snapshot usam 80% herdado; a aderência não prevalece |
+| Média do projeto com hábito | Atividade 80% e hábito 47% no mês, consistência 3m 28,83% | Projeto mostra 54,42%, com a nota “Hábitos pela consistência 3m” e o selo 3m 28,83% no hábito |
 | Sem medição | Sem histórico, sem progresso manual, sem ocorrências | “Sem medição” |
 
 Também foi feita uma comparação automatizada entre a versão anterior e a nova, com o mesmo estado salvo:
