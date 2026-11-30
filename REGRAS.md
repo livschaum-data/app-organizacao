@@ -264,6 +264,14 @@ O editor de mês e o histórico do diálogo de edição mostram o mesmo selo ao 
 
 O **gráfico de evolução** usa o mesmo intervalo e o mesmo resolvedor do Histórico. Por isso ele inclui valores herdados (Stand-by), status final e meses calculados que não têm registro próprio, inclusive o cálculo mensal do projeto em meses abertos. O resumo do gráfico indica quantos pontos são herdados/calculados.
 
+### Cores da barra de progresso
+
+- **Vermelha**: abaixo de 50%.
+- **Amarela**: de 50% a 79%.
+- **Verde**: 80% ou mais.
+- **Neutra**: sem medição.
+- Vale para as barras de projetos e atividades nos cartões, na Lista e na tela do projeto.
+
 ## 9. Visões e consistência
 
 ### Gantt de projetos
@@ -303,6 +311,7 @@ Checklist usado nos testes headless (Edge com perfil isolado):
 | Gantt por status | Projeto Em andamento em jan/fev, Stand-by em mar, Em andamento em abr | Barras em jan/fev e abr; mar fica sem barra |
 | Datas nos cartões | Projeto e atividade com início e fim | Cartões e tela do projeto mostram Início e Fim |
 | Descrição da atividade | Editar atividade e preencher Descrição | Texto aparece no cartão da atividade e na tela do projeto, separado das Notas |
+| Cores do progresso | Projetos com 30%, 60% e 90% | Barras vermelha, amarela e verde, respectivamente |
 | Escala do Gantt | Alternar entre Mês, Trimestre, Semestre e Ano | Cabeçalhos mudam de mês para trimestre/semestre/ano, com o ano indicado |
 | Mover atividade de projeto | Editar uma atividade e trocar o projeto | A atividade sai do projeto original e fica só no novo |
 | Atividade sem `id` | Carregar projeto importado com atividade sem id | A atividade recebe um id único e o botão Editar abre os dados corretos |

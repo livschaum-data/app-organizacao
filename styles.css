@@ -1302,3 +1302,11 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 
 .project-task-description{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:1px;color:#7a807b;font-size:8px;font-weight:500;line-height:1.35}
 .project-focus-task-description{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.45;white-space:pre-line}
+
+.project-progress span{background:var(--progress-color,#3ecf8e)}
+.project-list-progress span{background:var(--progress-color,#3ecf8e)}
+.project-task-progress-cell .project-list-progress span{background:var(--progress-color,#93e3c0)}
+.progress-tone-low{--progress-color:#dc5b5b}
+.progress-tone-mid{--progress-color:#e0b23c}
+.progress-tone-high{--progress-color:#3ecf8e}
+.progress-tone-empty{--progress-color:#c9c3ba}
