@@ -117,9 +117,14 @@ Usada no progresso **global** e no **cálculo do projeto em qualquer mês permit
 
 Na tela de hábitos, a coluna **Mês** mostra a aderência do mês e a coluna **Consistência 3m** mostra o valor global. Nas atividades, o valor principal do mês continua sendo a aderência mensal e o selo `3m XX%` mostra a consistência. **A aderência do mês vale apenas para o próprio hábito; o projeto usa sempre a consistência 3m até o mês selecionado.**
 
+### Ordem nas visões
+
+- Nas visões diária, secundária, semanal e mensal e na tabela de hábitos, os hábitos são ordenados pelo **código da atividade** (ordem numérica). Em caso de empate ou código vazio, vale o nome.
+
 ### Tela do hábito
 
-- Clicar no nome de um hábito abre a **tela do hábito**, com o mês completo em formato de calendário.
+- Clicar no nome de um hábito abre a **tela do hábito**, com o mês completo em formato de calendário. Isso vale na tela de hábitos, na visão diária, na visão secundária e nos cartões de hábito das visões semanal/mensal.
+- Na visão diária e na secundária, a **caixa de marcação** e o **percentual** continuam marcando/desmarcando o dia; o **nome** abre a tela do hábito.
 - O mês pode ser alterado pelo seletor, pelos botões **‹/›** ou por **Atual**.
 - O resumo mostra: **esperado mensal** (a meta do hábito), **esperado no mês** (prorrateado no mês atual ou em mês parcial), **marcadas**, **aderência** e **consistência 3m** até o mês selecionado.
 - Dias até hoje em meses passados ficam editáveis para preenchimento retroativo. Dias futuros e anteriores ao início do hábito ficam bloqueados.

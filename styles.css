@@ -1231,3 +1231,13 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .habit-month-day.is-empty{border:0;background:transparent;min-height:52px;cursor:default}
 .habit-month-day:hover:not(:disabled):not(.is-off):not(.is-empty){border-color:var(--habit-color,#55c994);transform:translateY(-1px)}
 @media(max-width:700px){.habit-detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.habit-detail-stat.is-primary{grid-column:span 2}.habit-detail-dialog{width:calc(100% - 18px);padding:20px 16px}.habit-month-day{min-height:46px}.habit-month-day small{font-size:9px}}
+
+.planner-habit{cursor:default}
+.planner-habit-toggle,.planner-habit-open,.planner-habit-percent{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.planner-habit-toggle{display:grid;place-items:center;flex:none}
+.planner-habit-toggle:disabled,.planner-habit-percent:disabled{opacity:.55;cursor:default}
+.planner-habit-open{flex:1;min-width:0;text-align:left}
+.planner-habit-open:hover .planner-habit-name{text-decoration:underline;text-underline-offset:2px}
+.planner-habit-open .planner-habit-name{display:block}
+.planner-habit-percent{flex:none}
+.planner-habit-percent small{color:var(--habit-color,var(--muted));font-size:9px}
