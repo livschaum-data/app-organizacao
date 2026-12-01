@@ -224,6 +224,13 @@ Todas as telas usam `projectOccurrenceItems(task)`:
 
 Isso vale para a aba **Tarefas recorrentes**, o **calendário do projeto**, as visões diária/secundária/semanal/mensal/cronograma e o diálogo do projeto.
 
+### Progresso por resultado
+
+- **Realizada**: padrão 100%, editável.
+- **Parcial**: padrão 50%, editável.
+- **Não realizada**: usa o progresso informado; se vazio, 0. **Pode ser diferente de 0** e entra normalmente na média.
+- **Ignorada** e **Programada**: sem progresso; não entram na média.
+
 ### Âncora da recorrência
 
 Para frequências mensal, bimestral, trimestral, semestral e anual:
@@ -340,6 +347,7 @@ Checklist usado nos testes headless (Edge com perfil isolado):
 | Recorrência no gráfico atual | Ocorrências atuais dão 60%, mas há histórico antigo de 100% no mês | Gráfico, Histórico e prévia mostram 60%; o fechamento grava 60% |
 | Ocorrência no mês atual | Registrar ocorrência de 0% no mês atual aberto | Não cria histórico 0%; o mês continua usando o global ponderado; o 0% entra apenas no cálculo das ocorrências |
 | Recorrência em mês passado | Ocorrências 60 e 90 em 10/2026 | Média simples 75%, origem `recurring-month` |
+| Ocorrência não realizada | Resultado “Não realizada” com progresso 35% | Salva 35% e usa 35% na média; não força 0 |
 | Próxima ocorrência | Última original 05/11/2026, mensal, ajustada para 07/11 | Próxima 05/12/2026 |
 | Ocorrência remarcada | `expectedDate` 05/11, `date` 07/11 | Coluna original 05/11, selo “Remarcada” |
 | Próxima projetada | Sem ocorrência futura | Selo “Próxima” no calendário e nas visões |

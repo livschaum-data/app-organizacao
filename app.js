@@ -498,21 +498,24 @@
     try { writeStoredState(fresh); localStorage.setItem(PENDING_KEY,'local'); } catch {}
     return fresh;
   }
-  function monthWeekNumber(date){
-    const current=safeDate(date),year=current.getFullYear(),month=current.getMonth(),first=new Date(year,month,1),last=new Date(year,month+1,0),firstMonday=new Date(first);
+  function monthWeekPeriod(date){
+    const current=safeDate(date),monday=new Date(current);monday.setDate(current.getDate()-((current.getDay()+6)%7));
+    const thursday=new Date(monday);thursday.setDate(monday.getDate()+3);
+    const year=thursday.getFullYear(),month=thursday.getMonth(),first=new Date(year,month,1),last=new Date(year,month+1,0),firstMonday=new Date(first);
     firstMonday.setDate(first.getDate()-((first.getDay()+6)%7));
     const firstWeekEnd=new Date(firstMonday);firstWeekEnd.setDate(firstWeekEnd.getDate()+6);
     const overlapStart=first>firstMonday?first:firstMonday,overlapEnd=last<firstWeekEnd?last:firstWeekEnd;
     const daysInFirstWeek=Math.round((overlapEnd-overlapStart)/86400000)+1;
     if(daysInFirstWeek<4)firstMonday.setDate(firstMonday.getDate()+7);
-    const monday=new Date(current);monday.setDate(current.getDate()-((current.getDay()+6)%7));
-    return Math.floor((monday-firstMonday)/604800000)+1;
+    return {week:Math.floor((monday-firstMonday)/604800000)+1,monthKey:`${year}-${String(month+1).padStart(2,'0')}`};
   }
+  function monthWeekNumber(date){return monthWeekPeriod(date).week;}
   function monthWeekMatches(week,date){
-    const value=Number(week);
-    if(value!==6)return value===monthWeekNumber(date);
-    const current=safeDate(date),nextOccurrence=new Date(current);nextOccurrence.setDate(nextOccurrence.getDate()+7);
-    return nextOccurrence.getMonth()!==current.getMonth();
+    const value=Number(week),period=monthWeekPeriod(date);
+    if(value!==6)return value===period.week;
+    const [year,month]=period.monthKey.split('-').map(Number),last=new Date(year,month,0),start=new Date(last),key=value=>`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
+    start.setDate(last.getDate()-6);
+    return date>=key(start)&&date<=key(last);
   }
   function monthWeekRange(monthKey,week){
     const [year,month]=monthKey.split('-').map(Number),first=new Date(year,month-1,1),last=new Date(year,month,0);
@@ -553,7 +556,8 @@
   function actionIsScheduled(action,date){
     if(action.deleted)return false;
     if(action.schedule==='date')return action.scheduledDate===date;
-    return action.scheduledMonth===date.slice(0,7)&&(!action.week||monthWeekMatches(action.week,date));
+    if(!action.week)return action.scheduledMonth===date.slice(0,7);
+    return action.scheduledMonth===monthWeekPeriod(date).monthKey&&monthWeekMatches(action.week,date);
   }
   function dailyViewOfGroup(group){return state.dailyViews?.[group]?.view==='primary'?'primary':'secondary';}
   function groupInWeekly(group){return state.dailyViews?.[group]?.weekly!==false;}
@@ -3029,7 +3033,7 @@
     if((item.dateExceptions||[]).some(exception=>exception.from===date))return false;
     if(item.type==='birthday')return Boolean(item.scheduledDate)&&item.scheduledDate.slice(5)===date.slice(5)&&(!item.startDate||date>=item.startDate)&&(!item.endDate||date<=item.endDate)&&occurrenceAnnualDateAllowed(item,date);
     if(item.schedule==='date')return Boolean(item.scheduledDate)&&date>=item.scheduledDate&&date<=(item.scheduledEndDate||item.scheduledDate);
-    if(item.schedule==='month')return Boolean(item.week)&&item.scheduledMonth===date.slice(0,7)&&monthWeekMatches(item.week,date);
+    if(item.schedule==='month')return Boolean(item.week)&&item.scheduledMonth===monthWeekPeriod(date).monthKey&&monthWeekMatches(item.week,date);
     if(item.schedule!=='recurrence'||!['reminder','cycle'].includes(item.type))return false;
     if(occurrenceRecurrenceStartsOn(item,date))return true;
     if(item.type!=='cycle'||!item.scheduledDate||!item.scheduledEndDate||item.scheduledEndDate<=item.scheduledDate)return false;
@@ -4346,7 +4350,7 @@
     $('#project-occurrence-task-label').textContent=task.title;
     $('#project-occurrence-date').value=initialDate;
     $('#project-occurrence-result').value=initialResult;
-    const progressValue=occurrence?projectValue(occurrence.progress):(initialResult==='scheduled'?null:100);
+    const defaultProgress={realized:100,partial:50,'not-realized':0,skipped:null,scheduled:null}[initialResult],progressValue=occurrence?projectValue(occurrence.progress):defaultProgress;
     $('#project-occurrence-progress').value=progressValue===null?'':progressValue;
     $('#project-occurrence-progress').disabled=initialResult==='skipped'||initialResult==='scheduled';
     $('#project-occurrence-notes').value=occurrence?.notes||'';
@@ -4356,7 +4360,7 @@
   function saveProjectOccurrence(event){
     event.preventDefault();
     const{project,task}=findProjectTask($('#project-occurrence-project').value,$('#project-occurrence-task').value);if(!task)return;
-    const id=$('#project-occurrence-id').value,date=$('#project-occurrence-date').value,result=$('#project-occurrence-result').value,scheduled=result==='scheduled',progress=scheduled||result==='skipped'?null:result==='not-realized'?0:projectValue($('#project-occurrence-progress').value),existing=id?task.occurrences.find(item=>item.id===id):null,oldPeriod=existing?.period||projectMonthKey(existing?.date||''),period=projectMonthKey(date),expectedDate=existing?(existing.expectedDate||existing.date):($('#project-occurrence-expected').value||date),occurrence={id:id||uid(),date,expectedDate,period,result,progress,notes:$('#project-occurrence-notes').value.trim(),updatedAt:stamp()};
+    const id=$('#project-occurrence-id').value,date=$('#project-occurrence-date').value,result=$('#project-occurrence-result').value,scheduled=result==='scheduled',progressInput=projectValue($('#project-occurrence-progress').value),progress=scheduled||result==='skipped'?null:result==='not-realized'?(progressInput===null?0:progressInput):progressInput,existing=id?task.occurrences.find(item=>item.id===id):null,oldPeriod=existing?.period||projectMonthKey(existing?.date||''),period=projectMonthKey(date),expectedDate=existing?(existing.expectedDate||existing.date):($('#project-occurrence-expected').value||date),occurrence={id:id||uid(),date,expectedDate,period,result,progress,notes:$('#project-occurrence-notes').value.trim(),updatedAt:stamp()};
     if(existing)task.occurrences=[...task.occurrences.filter(item=>item.id!==id),occurrence];else task.occurrences.push(occurrence);
     const recalcPeriod=periodKey=>{if(!periodKey||!canRecalculateTaskHistory(periodKey))return;delete task.history[periodKey];};
     const touchesMeasurement=scheduled?(existing&&existing.result!=='scheduled'):true;
