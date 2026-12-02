@@ -40,12 +40,12 @@ As funções antigas continuam existindo como atalhos finos:
 | `recorded` | Valor do mês | Valor salvo no histórico de um mês aberto. |
 | `snapshot` | Snapshot | Valor salvo no fechamento de um mês. Não muda ao editar ocorrências. |
 | `final` | Status final | Status Concluída, Remodelada ou Descartada após o mês de encerramento. |
-| `standby` | Stand-by / herdado | Mês em Stand-by: usa o valor do último mês que não estava em Stand-by. |
+| `standby` | Stand-by / herdado | Mês em Stand-by: usa o valor registrado mais recente antes da sequência, ignorando meses sem valor. |
 | `habit` | Hábito | Aderência do mês: marcações ÷ esperado até hoje (mês atual) ou esperado do mês (meses passados). |
 | `habit-consistency` | Consistência / 3m | Média ponderada dos últimos 3 meses: atual ×3, anterior ×2, retrasado ×1. |
 | `forecast` | Previsão | Mês futuro: previsão do progresso global atual. Não é salvo no histórico. |
 | `recurring-global` | Global | Média ponderada de todas as ocorrências medidas (mês atual/aberto). |
-| `recurring-month` | Mês | Média simples das ocorrências medidas no mês (meses passados). |
+| `recurring-month` | Mês | Mês ponderado: ocorrências até o mês, com pesos 3/2/1; ocorrências posteriores ao mês não entram. |
 | `average` | Média | Média simples das atividades do projeto com medição. |
 | `empty` | Sem medição | Não há valor aplicável. |
 
@@ -72,11 +72,26 @@ Os selos aparecem nos cartões de projeto, nas linhas de atividade, no diálogo 
 - Se não houver valor herdado, o resultado é “sem medição”.
 - No editor de mês e no histórico do diálogo de edição, o **progresso** de um mês Stand-by fica herdado e **não editável**; o **status** continua editável.
 
+### Status nos meses abertos após o último fechamento
+
+- Vale para meses **abertos** posteriores ao mês fechado mais recente.
+- **Marcação manual** de status naquele mês **prevalece**.
+- Sem marcação manual:
+  - Se o projeto/atividade tiver **data de fim** (própria ou herdada do projeto), usa o **status final/atual** do item.
+  - Se **não** tiver data de fim, repete o **status do último mês fechado**.
+  - Se o último mês fechado estiver **em branco**, usa o **status registrado mais recente antes dele**. Exemplo: outubro Em andamento, novembro fechado sem status → dezembro repete Em andamento.
+- Se o item não existia no último mês fechado e não tem data de fim, vale a regra normal: status atual no mês atual, em branco em meses passados.
+- O status repetido/final é **derivado**: não é gravado automaticamente ao abrir o mês. Ao salvar, só marcações alteradas são gravadas; ao fechar, o status é registrado no snapshot.
+- Se o status repetido for **Stand-by**, o mês também herda o progresso e bloqueia a edição do progresso.
+- Se uma marcação manual mudar o mês para **Em andamento**, o cálculo não aplica o Stand-by do status atual; vale o progresso normal/manual daquele mês.
+- A matriz do **Histórico** usa esse mesmo status efetivo nas tags mensais, inclusive o status repetido ou final. Um mês fechado com status em branco também exibe o último status registrado, sem alterar o snapshot salvo.
+- Ao fechar um mês passado, o status não é mais gravado em branco quando existe status resolvível: usa a marcação manual, o último status registrado ou, por fim, o status atual do item.
+
 ### Status normais
 
 `Em andamento` usa as regras do item (hábito, recorrência, manual ou histórico do mês).
 
-**Status em meses passados/futuros:** se não houver `statusHistory[period]` para aquele mês e o item não estiver em status final, o status fica **em branco**. Não usa o status atual como fallback. O **mês atual** usa o status atual quando não há status salvo. Ao fechar um mês passado sem status registrado, o `statusHistory[period]` fica em branco.
+**Status em meses passados/futuros:** se não houver `statusHistory[period]` para aquele mês e o item não estiver em status final, o status fica **em branco** nos meses abertos. Não usa o status atual como fallback nesses meses. O **mês atual** usa o status atual quando não há status salvo. Nos meses **fechados** com status em branco, a exibição usa o último status registrado; ao fechar um mês passado sem status registrado, o fechamento grava o último status registrado ou o status atual, nunca branco quando há status resolvível.
 
 ## 4. Atividades
 
@@ -204,6 +219,10 @@ Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se hou
 - Mês passado que nunca foi fechado continua calculando normalmente.
 - **Mês futuro** é apenas previsão: mostra o progresso global atual com o selo **previsão**, não é gravado no histórico e o botão **Fechar mês** fica desabilitado.
 - O **mês atual aberto não grava histórico** a partir de ocorrências. O progresso da tarefa recorrente vem do **global ponderado**. O histórico do mês atual só é gravado no **fechamento** (snapshot).
+- Em **meses passados abertos**, a atividade recorrente usa o **mês ponderado**: aplica os pesos 3/2/1 apenas às ocorrências com data até aquele mês; ocorrências de meses posteriores não entram. O **global** continua usando todas as ocorrências até hoje. O Histórico mostra o valor do mês e o global no selo/título e nos cartões de atividade.
+  - Valores salvos iguais à **média simples antiga** do mês são tratados como automáticos em meses abertos e recalculados pelo ponderado. Valores diferentes continuam manuais.
+  - No editor **Histórico mensal**, o valor ponderado aparece como prévia no campo; salvar sem alterar não grava esse valor no histórico.
+  - Em meses passados abertos, o valor do mês mostra o selo **mês** e um selo **global X%** com o cálculo global; o selo global não aparece no mês atual nem em meses fechados.
   - Registrar, editar ou excluir uma ocorrência no mês atual remove qualquer histórico automático antigo daquele mês e recalcula apenas o global.
 - Para editar um mês fechado, usar **Reabrir histórico**. Ao reabrir um mês atual, os valores automáticos voltam a valer; ao reabrir um mês passado, os valores ficam editáveis.
 - O histórico exibe o selo **Snapshot** nos meses fechados. O selo **mês** fica restrito a meses abertos (valor registrado ou cálculo do mês ainda editável). O selo **previsão** indica mês futuro.
@@ -300,6 +319,11 @@ O **gráfico de evolução** usa o mesmo intervalo e o mesmo resolvedor do Hist�
 - Projetos/atividades sem datas aparecem como **“Sem datas”** e não entram no intervalo do gráfico.
 - Os filtros e a ordenação da seção Projetos continuam valendo.
 
+### Filtro de status na aba Progresso
+
+- Na aba **Progresso**, o campo aparece como **Status do mês** e filtra pelo **status efetivo do mês selecionado** (manual, repetido do último fechamento ou final), não pelo status atual do cadastro.
+- Nas demais visões, o mesmo campo aparece como **Status** e filtra pelo status atual do cadastro.
+
 - Configuração → Visões permite escolher as visões do app e incluir **Ocorrências de projetos** em diária, secundária, semanal, mensal e cronograma.
 - A aba Recorrentes, o calendário e as visões do app compartilham `projectOccurrenceItems`, `recurringNextOccurrence` e `projectTaskNextDate`.
 - Não há mais definições duplicadas de `recurringView` ou `projectCalendarView`; existe uma única função para cada tela.
@@ -325,6 +349,7 @@ Checklist usado nos testes headless (Edge com perfil isolado):
 | Descrição da atividade | Editar atividade e preencher Descrição | Texto aparece no cartão da atividade e na tela do projeto, separado das Notas |
 | Cores do progresso | Projetos com 30%, 60% e 90% | Barras vermelha, amarela e verde, respectivamente |
 | Cor do Stand-by | Projeto/atividade em Stand-by | Tags e gráfico em pêssego, iguais em todas as telas |
+| Status após fechamento | Novembro fechado; dezembro aberto | Sem fim: repete o status de novembro; com fim: usa o status final; manual prevalece |
 | Escala do Gantt | Alternar entre Mês, Trimestre, Semestre e Ano | Cabeçalhos mudam de mês para trimestre/semestre/ano, com o ano indicado |
 | Mover atividade de projeto | Editar uma atividade e trocar o projeto | A atividade sai do projeto original e fica só no novo |
 | Atividade sem `id` | Carregar projeto importado com atividade sem id | A atividade recebe um id único e o botão Editar abre os dados corretos |

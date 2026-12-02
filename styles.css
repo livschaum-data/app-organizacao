@@ -1142,6 +1142,9 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .progress-origin.is-empty{background:#f1efec;color:#8a857e}
 .project-progress-row .progress-origin{margin-left:6px}
 .project-task-progress-cell .progress-origin{margin-left:2px}
+.project-recurring-global{display:inline-flex;align-items:center;padding:1px 5px;border-radius:999px;font-size:8px;font-weight:700;line-height:1.5;white-space:nowrap;background:#eef0ff;color:#4b4f8a;cursor:help;vertical-align:middle;margin-left:2px}
+.project-task-progress-cell .project-recurring-global{font-size:7px;padding:0 4px}
+.project-focus-task-progress .project-recurring-global{margin-left:4px}
 .project-focus-progress{flex-wrap:wrap}
 .project-focus-progress-origin{display:inline-flex;align-items:center}
 .recurring-progress{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -1161,6 +1164,7 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .project-month-origin{align-self:center;font-size:6px}
 .project-history-editor-value{display:flex;flex-direction:column;gap:2px;min-width:0}
 .project-history-editor-origin{align-self:flex-start;font-size:6px}
+.project-history-editor-value .project-recurring-global{align-self:flex-start;font-size:6px;padding:0 4px}
 
 /* Habit month adherence + 3-month consistency */
 .habit-consistency{display:inline-flex;align-items:center;margin-left:4px;padding:1px 5px;border-radius:999px;background:#e6f1ea;color:#2f6b4f;font-size:7px;font-weight:800;line-height:1.5;white-space:nowrap;cursor:help;vertical-align:middle}
