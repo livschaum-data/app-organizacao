@@ -194,6 +194,8 @@ Ocorrências com resultado `skipped` (ignorada) ou `scheduled` (pendente) não e
 
 Nos cartões de projeto e de atividade da aba **Progresso** e na tela do projeto, o **início** é exibido junto com o fim quando a data estiver preenchida.
 
+Na aba **Progresso**, os cartões de projeto começam **recolhidos**; cada um é expandido individualmente.
+
 Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se houver; caso contrário, a média das atividades com o progresso do mês. Em **meses passados abertos**, usa a **média do mês** e o manual global não entra como fallback. Um **valor salvo no mês** tem prioridade sobre o manual global naquele mês. **Para hábitos, usa sempre a consistência 3m**, em qualquer mês com cálculo permitido, exceto quando o hábito está em status final ou Stand-by. A aderência mensal do hábito aparece apenas na própria atividade. Em meses fechados, usa o snapshot salvo; se não houver snapshot, mostra “—” e não recalcula. A coluna do **Histórico** usa a mesma regra: snapshot nos meses fechados e cálculo do mês nos meses abertos (manual no mês atual).
 
 ## 6. Fechamento e reabertura de mês
@@ -226,6 +228,10 @@ Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se hou
   - Registrar, editar ou excluir uma ocorrência no mês atual remove qualquer histórico automático antigo daquele mês e recalcula apenas o global.
 - Para editar um mês fechado, usar **Reabrir histórico**. Ao reabrir um mês atual, os valores automáticos voltam a valer; ao reabrir um mês passado, os valores ficam editáveis.
 - O histórico exibe o selo **Snapshot** nos meses fechados. O selo **mês** fica restrito a meses abertos (valor registrado ou cálculo do mês ainda editável). O selo **previsão** indica mês futuro.
+- No Histórico, a seta ao lado do projeto **oculta/mostra as atividades** daquele projeto, como a seta de ocorrências na aba Tarefas recorrentes. O estado é só visual e não altera nenhum cálculo.
+- Clicar no **nome do projeto** abre a tela do projeto; clicar no **nome da atividade** abre a tela da atividade (hábitos abrem a tela do hábito).
+- Na linha, **Editar** abre o cadastro do projeto/atividade, **Meses** edita os meses daquele item e **Gráfico** abre a evolução.
+- As listas de ocorrências são agrupadas por **ano** na tela da atividade e no foco do projeto.
 - No Histórico, células de meses **anteriores ao início** do projeto/atividade mostram **“—” e não abrem para edição**, inclusive no modo de edição da linha.
 - **Indicadores de estado:** a barra do mês mostra **Aberto**, **Fechado**, **Já fechado**, **Reaberto** ou **Previsão**. Na matriz do Histórico, o cabeçalho usa **🔒** para mês fechado e **↺** para mês já fechado/reaberto. O seletor do editor de mês e o histórico do diálogo de edição mostram o mesmo estado.
 
@@ -290,6 +296,8 @@ O editor de mês e o histórico do diálogo de edição mostram o mesmo selo ao 
 
 O **gráfico de evolução** usa o mesmo intervalo e o mesmo resolvedor do Histórico. Por isso ele inclui valores herdados (Stand-by), status final e meses calculados que não têm registro próprio, inclusive o cálculo mensal do projeto em meses abertos. O resumo do gráfico indica quantos pontos são herdados/calculados.
 
+No gráfico de uma **atividade recorrente**, barras mostram a **média simples das ocorrências do mês**, com cores dinâmicas: **<50% vermelho**, **50–79% amarelo** e **≥80% verde**. Projetos, hábitos e atividades não recorrentes não exibem essas barras.
+
 ### Cor do status Stand-by
 
 - O status **Stand-by** usa **pêssego** de forma padronizada nas tags de projeto/atividade, no Histórico, no selo de origem e nos gráficos.
@@ -324,8 +332,16 @@ O **gráfico de evolução** usa o mesmo intervalo e o mesmo resolvedor do Hist�
 - Na aba **Progresso**, o campo aparece como **Status do mês** e filtra pelo **status efetivo do mês selecionado** (manual, repetido do último fechamento ou final), não pelo status atual do cadastro.
 - Nas demais visões, o mesmo campo aparece como **Status** e filtra pelo status atual do cadastro.
 
+### Filtro de tipo e recorrência
+
+- Os filtros **Tipo** e **Recorrência** filtram as **atividades exibidas** nos cartões de projeto, na tela do projeto, no Histórico, no Gantt e nas colunas da Lista, além de selecionarem os projetos que aparecem.
+- Tipos simples (**Tarefa**, **Hábito**, **Meta**) também incluem os tipos combinados que contêm aquele tipo. Exemplo: **Tarefa** inclui `Tarefa/Hábito`; **Hábito** inclui `Hábito/Meta` e `Tarefa/Hábito`.
+- Tipos combinados (**Hábito/Meta**, **Tarefa/Hábito**) correspondem exatamente ao tipo composto.
+- O progresso do projeto continua sendo calculado com **todas** as atividades; o filtro é visual.
+
 - Configuração → Visões permite escolher as visões do app e incluir **Ocorrências de projetos** em diária, secundária, semanal, mensal e cronograma.
 - A aba Recorrentes, o calendário e as visões do app compartilham `projectOccurrenceItems`, `recurringNextOccurrence` e `projectTaskNextDate`.
+- Na aba Tarefas recorrentes, clicar no título abre a tela da atividade; a seta ao lado continua expandindo/recolhendo as ocorrências.
 - Não há mais definições duplicadas de `recurringView` ou `projectCalendarView`; existe uma única função para cada tela.
 - Rótulos padronizados: **Manual**, **Valor do mês**, **Snapshot**, **Status final**, **Stand-by/herdado**, **Hábito**, **Global**, **Mês**, **Média** e **Sem medição**.
 
