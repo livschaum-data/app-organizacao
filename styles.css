@@ -997,6 +997,14 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .project-card-title strong>.project-card-status.is-stand-by,.project-task-status.is-stand-by,.project-status-stand-by{background:var(--standby-bg);color:var(--standby-ink)}
 .project-card-title strong>.project-card-status.is-remodelada,.project-task-status.is-remodelada,.project-status-remodelada{background:#f7ecdc;color:#96612c}
 .project-card-title strong>.project-card-status.is-descartada,.project-task-status.is-descartada,.project-status-descartada{background:#f3e6e4;color:#8a4a40}
+.progress-trend{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;font-size:18px;font-weight:900;line-height:1;vertical-align:middle;cursor:help}
+.progress-trend.is-up{color:#2b812f}
+.progress-trend.is-down{color:#c85b54}
+.progress-trend.is-flat{color:#9a958d}
+.project-card-title strong>.progress-trend{font-size:18px;letter-spacing:normal;color:#9a958d}
+.project-card-title strong>.progress-trend.is-up{color:#2b812f}
+.project-card-title strong>.progress-trend.is-down{color:#c85b54}
+.project-card-title strong>.progress-trend.is-flat{color:#9a958d}
 
 /* Cabeçalho do calendário de projetos alinhado aos demais calendários do app. */
 .project-calendar-heading{justify-content:flex-start;min-height:58px;margin:8px 0 18px;position:relative}

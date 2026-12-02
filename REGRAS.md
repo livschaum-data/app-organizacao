@@ -21,6 +21,8 @@ resolveProgress(owner, { mode, monthKey | period, skipStandBy })
   - `origin`: chave da regra que produziu o valor.
   - `detail`: explicação legível, usada em tooltips e na aba “Como o progresso é calculado”.
 
+O valor interno pode ser fracionário, mas **todo progresso exibido ou editável é arredondado para inteiro**, sem casas decimais, em telas, históricos, gráficos, selos e formulários.
+
 As funções antigas continuam existindo como atalhos finos:
 
 | Atalho | Chamada equivalente |
@@ -196,6 +198,8 @@ Nos cartões de projeto e de atividade da aba **Progresso** e na tela do projeto
 
 Na aba **Progresso**, os cartões de projeto começam **recolhidos**; cada um é expandido individualmente.
 
+Ao lado do status do projeto/atividade, uma seta indica a variação em relação ao mês anterior: **↑** subiu, **↓** desceu e **→** se manteve. A seta não aparece quando falta valor em um dos dois meses. A comparação usa os valores arredondados.
+
 Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se houver; caso contrário, a média das atividades com o progresso do mês. Em **meses passados abertos**, usa a **média do mês** e o manual global não entra como fallback. Um **valor salvo no mês** tem prioridade sobre o manual global naquele mês. **Para hábitos, usa sempre a consistência 3m**, em qualquer mês com cálculo permitido, exceto quando o hábito está em status final ou Stand-by. A aderência mensal do hábito aparece apenas na própria atividade. Em meses fechados, usa o snapshot salvo; se não houver snapshot, mostra “—” e não recalcula. A coluna do **Histórico** usa a mesma regra: snapshot nos meses fechados e cálculo do mês nos meses abertos (manual no mês atual).
 
 ## 6. Fechamento e reabertura de mês
@@ -205,7 +209,7 @@ Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se hou
   - O projeto existe a partir do seu `startDate`. **Projeto sem `startDate` é inexistente** para fins de fechamento/histórico; a primeira atividade **não** é usada como início.
   - A atividade existe a partir do seu `startDate` ou, se não tiver, do `startDate` do projeto. Ela nunca existe antes do início do projeto.
   - Para voltar a gravar um projeto sem início, basta preencher a data de início do projeto.
-- No editor de mês, quando o projeto inclui hábitos, aparece a nota **“Hábitos pela consistência 3m”** e cada hábito mostra o selo **3m** com duas casas decimais. O campo da atividade continua mostrando o valor do mês; é esse selo que entra na média do projeto. Os valores calculados do projeto são exibidos com até duas casas decimais.
+- No editor de mês, quando o projeto inclui hábitos, aparece a nota **“Hábitos pela consistência 3m”** e cada hábito mostra o selo **3m** arredondado, sem casas decimais. O campo da atividade continua mostrando o valor do mês; é esse selo que entra na média do projeto. Os valores calculados do projeto também são exibidos sem casas decimais.
 - No editor de mês do Histórico, **Fechar mês** fica ao lado de **Salvar mês**: ele salva os campos editados e abre uma **prévia** com status, progresso e o **selo de origem** do progresso que serão gravados. Só o botão **Confirmar fechamento** fecha o mês. Cancelar mantém o mês aberto. Se o mês já estiver fechado, o botão fica desabilitado como **Mês fechado**; **Salvar mês** continua disponível para ajustes manuais.
 - O estado fica em `closedProjectMonths`, `everClosedProjectMonths` e `closedProjectMonthsUpdatedAt` (versão 14 do estado).
 - Ao fechar:
