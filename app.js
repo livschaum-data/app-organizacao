@@ -4001,7 +4001,7 @@
     saveLocal();renderProjects();
   }
   let projectChartSubject=null,projectChartTitle='',projectChartYear='';
-  const HISTORY_STATUS_COLORS={'concluida':'#2b812f','em-andamento':'#5b4bb7','stand-by':'#5a6772','remodelada':'#96612c','descartada':'#8a4a40'};
+  const HISTORY_STATUS_COLORS={'concluida':'#2b812f','em-andamento':'#5b4bb7','stand-by':'#d98263','remodelada':'#96612c','descartada':'#8a4a40'};
   function historyStatusColor(status){if(!status)return '#9aa8a3';return HISTORY_STATUS_COLORS[projectStatusClass(status)]||'#6657e8';}
   function projectMonthNoteForChart(subject,period){
     if(!Array.isArray(subject?.tasks))return '';

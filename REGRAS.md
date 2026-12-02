@@ -271,6 +271,11 @@ O editor de mês e o histórico do diálogo de edição mostram o mesmo selo ao 
 
 O **gráfico de evolução** usa o mesmo intervalo e o mesmo resolvedor do Histórico. Por isso ele inclui valores herdados (Stand-by), status final e meses calculados que não têm registro próprio, inclusive o cálculo mensal do projeto em meses abertos. O resumo do gráfico indica quantos pontos são herdados/calculados.
 
+### Cor do status Stand-by
+
+- O status **Stand-by** usa **pêssego** de forma padronizada nas tags de projeto/atividade, no Histórico, no selo de origem e nos gráficos.
+- Fundo `#f8d8c8`, texto `#934c32`; linha/ponto do gráfico `#d98263`.
+
 ### Cores da barra de progresso
 
 - **Vermelha**: abaixo de 50%.
@@ -319,6 +324,7 @@ Checklist usado nos testes headless (Edge com perfil isolado):
 | Datas nos cartões | Projeto e atividade com início e fim | Cartões e tela do projeto mostram Início e Fim |
 | Descrição da atividade | Editar atividade e preencher Descrição | Texto aparece no cartão da atividade e na tela do projeto, separado das Notas |
 | Cores do progresso | Projetos com 30%, 60% e 90% | Barras vermelha, amarela e verde, respectivamente |
+| Cor do Stand-by | Projeto/atividade em Stand-by | Tags e gráfico em pêssego, iguais em todas as telas |
 | Escala do Gantt | Alternar entre Mês, Trimestre, Semestre e Ano | Cabeçalhos mudam de mês para trimestre/semestre/ano, com o ano indicado |
 | Mover atividade de projeto | Editar uma atividade e trocar o projeto | A atividade sai do projeto original e fica só no novo |
 | Atividade sem `id` | Carregar projeto importado com atividade sem id | A atividade recebe um id único e o botão Editar abre os dados corretos |
