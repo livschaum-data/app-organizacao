@@ -3,6 +3,8 @@
 
 # Dependencies
 node_modules/
+playwright-report/
+test-results/
 
 # Logs
 *.log

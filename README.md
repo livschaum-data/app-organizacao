@@ -85,3 +85,17 @@ Uma ação comum também pode ficar em **Algum dia**. Nesse estado ela sai do ca
 Os seletores de cor oferecem como atalhos as 11 cores da paleta enviada, além do seletor nativo para escolher qualquer outra cor. A paleta aparece nos cadastros de rotinas, tarefas, ações, áreas, tipos de âncora e tipos de lazer.
 
 A aba **Lista** de Ações reúne todos os meses e permite combinar busca, estado, área, tipo de agendamento, mês, semana e intervalos de criação, conclusão e vencimento. A ordenação pode usar nome, área, estado, mês, semana ou essas datas. O vencimento pode ser informado no cadastro; se ficar vazio, usa a data agendada ou o último dia do mês ou da semana agendada. A data de conclusão é registrada ao concluir a ação e removida quando ela é reaberta.
+
+## Testes e publicação
+
+Os testes de fumaça usam Playwright e cobrem a matriz de visões, a tela de foco das tarefas, a renderização dos grupos mensais/semanais e a migração de dados.
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
+O workflow `.github/workflows/deploy-pages.yml` executa esses testes antes de publicar. Se algum falhar, o GitHub Pages não é atualizado.
+
+A versão exibida e a versão do schema ficam centralizadas em `app.js`, nas constantes `APP_VERSION` e `CURRENT_VERSION`. Ao preparar uma publicação, atualize também os parâmetros `?v=` de `styles.css` e `app.js` em `index.html` para renovar o cache do navegador.

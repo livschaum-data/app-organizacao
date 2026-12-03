@@ -1,0 +1,231 @@
+const { test, expect } = require('@playwright/test');
+
+const STORAGE_KEY = 'ritmo-routine-tracker-v1';
+
+async function waitAppReady(page) {
+  await page.waitForFunction(() => {
+    const version = document.querySelector('#app-version')?.textContent?.trim();
+    return Boolean(version);
+  });
+}
+
+async function resetApp(page) {
+  await page.goto('/index.html');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await waitAppReady(page);
+}
+
+async function readState(page) {
+  return page.evaluate((key) => {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const decode = (value) => {
+      const binary = atob(value);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      return JSON.parse(window.pako.inflate(bytes, { to: 'string' }));
+    };
+    if (raw.startsWith('ancora-gz1:')) return decode(raw.slice('ancora-gz1:'.length));
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.ancoraCompressed === 'string') return decode(parsed.ancoraCompressed);
+    return parsed;
+  }, STORAGE_KEY);
+}
+
+async function updateState(page, source) {
+  await page.evaluate(({ key, source }) => {
+    const raw = localStorage.getItem(key);
+    const decode = (value) => {
+      const binary = atob(value);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      return JSON.parse(window.pako.inflate(bytes, { to: 'string' }));
+    };
+    let data;
+    if (raw.startsWith('ancora-gz1:')) data = decode(raw.slice('ancora-gz1:'.length));
+    else {
+      const parsed = JSON.parse(raw);
+      data = parsed && typeof parsed.ancoraCompressed === 'string' ? decode(parsed.ancoraCompressed) : parsed;
+    }
+    new Function('data', `(${source})(data);`)(data);
+    const compressed = window.pako.deflate(JSON.stringify(data), { level: 9 });
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let index = 0; index < compressed.length; index += chunkSize) {
+      binary += String.fromCharCode.apply(null, compressed.subarray(index, index + chunkSize));
+    }
+    localStorage.setItem(key, JSON.stringify({ ancoraCompressed: btoa(binary), routines: [], history: {} }));
+  }, { key: STORAGE_KEY, source });
+  await page.reload();
+  await waitAppReady(page);
+}
+
+test('configuração mantém Semanas e Mês independentes', async ({ page }) => {
+  await resetApp(page);
+  await expect(page.locator('#app-version')).toHaveText(/^v\d+$/);
+
+  await page.locator('[data-section="settings"]').click();
+  await expect(page.locator('.settings-columns.views-matrix span')).toHaveText([
+    'Elemento', 'Cronograma', 'Principal', 'Secundária',
+    'Semanal · Dias', 'Semanal · Semana', 'Mensal · Semanas', 'Mensal · Mês',
+  ]);
+
+  const weeks = page.locator('[data-view-group-monthly-weeks="actions"]');
+  const month = page.locator('[data-view-group-monthly="actions"]');
+  await expect(weeks).toBeChecked();
+  await expect(month).toBeChecked();
+  await weeks.uncheck({ force: true });
+  await page.getByRole('button', { name: 'Salvar alterações' }).click();
+
+  const saved = await readState(page);
+  expect(saved.dailyViews.actions.monthlyWeeks).toBe(false);
+  expect(saved.dailyViews.actions.monthly).toBe(true);
+
+  await page.reload();
+  await waitAppReady(page);
+  await page.locator('[data-section="settings"]').click();
+  await expect(page.locator('[data-view-group-monthly-weeks="actions"]')).not.toBeChecked();
+  await expect(page.locator('[data-view-group-monthly="actions"]')).toBeChecked();
+});
+
+test('tela de foco usa a descrição atual do cadastro', async ({ page }) => {
+  await resetApp(page);
+  const date = '2020-01-06';
+  await updateState(page, `data => {
+    data.tasks = data.tasks || [];
+    data.tasks.push({
+      id: 'task-desc-test', name: 'Tarefa com descrição', description: 'Descrição atual do cadastro.',
+      icon: '✓', color: '#6f9dc9', frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6],
+      startDate: '2020-01-01', endDate: '', consultation: false, kind: 'regular', items: [],
+      createdAt: '2020-01-01', updatedAt: new Date().toISOString(), deleted: false,
+    });
+    data.taskHistory = data.taskHistory || {};
+    data.taskHistory[${JSON.stringify(date)}] = {
+      tasks: {
+        'task-desc-test': {
+          taskId: 'task-desc-test', name: 'Tarefa com descrição', description: '', icon: '✓',
+          color: '#6f9dc9', frequency: 'weekly', scheduledTime: '', durationMinutes: 45,
+          consultation: false, kind: 'regular', items: [], done: false, doneTouched: false,
+          doneChangedAt: '', blockStatus: '',
+        },
+      },
+      excludedTasks: {}, finalized: false, updatedAt: new Date().toISOString(),
+    };
+  }`);
+
+  await page.locator('[data-section="planner"]').click();
+  await page.evaluate((value) => {
+    const input = document.querySelector('#selected-date');
+    input.value = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, date);
+  await expect(page.locator('#selected-date')).toHaveValue(date);
+  await page.locator('[data-section="planner-secondary"]').click();
+  await page.locator('[data-open-task="task-desc-test"]:visible').first().click();
+
+  await expect(page.locator('#task-focus-dialog')).toHaveJSProperty('open', true);
+  await expect(page.locator('#task-focus-description')).toHaveText('Descrição atual do cadastro.');
+  await expect(page.locator('#task-focus-description')).toBeVisible();
+});
+
+test('visão mensal por semanas renderiza os grupos configurados', async ({ page }) => {
+  await resetApp(page);
+  await updateState(page, `data => {
+    const now = new Date();
+    const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const day = value => monthKey + '-' + String(value).padStart(2, '0');
+    const nowStamp = new Date().toISOString();
+    const areaId = (data.actionAreas || []).find(area => !area.deleted)?.id || '';
+    const today = now.getDate();
+    data.actions = (data.actions || []).filter(action => !String(action.id).startsWith('smoke-'));
+    data.actions.push(
+      { id: 'smoke-action', title: 'Ação de fumaça', schedule: 'date', scheduledDate: day(today), areaId, completed: false, deleted: false, backlog: false, study: false, leisure: false, history: [], updatedAt: nowStamp },
+      { id: 'smoke-study', title: 'Estudo de fumaça', schedule: 'date', scheduledDate: day(today), areaId, completed: false, deleted: false, backlog: false, study: true, leisure: false, history: [], updatedAt: nowStamp },
+      { id: 'smoke-leisure', title: 'Lazer de fumaça', schedule: 'date', scheduledDate: day(today), areaId, completed: false, deleted: false, backlog: false, study: false, leisure: true, history: [], updatedAt: nowStamp },
+    );
+    data.occurrences = (data.occurrences || []).filter(item => !String(item.id).startsWith('smoke-occ-'));
+    ['reminder', 'event', 'holiday', 'birthday', 'cycle'].forEach((type) => {
+      const scheduledDate = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(today).padStart(2, '0');
+      data.occurrences.push({
+        id: 'smoke-occ-' + type, type, title: 'Acontecimento ' + type, schedule: 'date',
+        scheduledDate, completedDates: [], completionHistory: [], dateExceptions: [],
+        consultative: false, deleted: false, updatedAt: nowStamp,
+      });
+    });
+    data.tasks = (data.tasks || []).filter(task => task.id !== 'smoke-monthly-task');
+    data.tasks.push({
+      id: 'smoke-monthly-task', name: 'Tarefa mensal de fumaça', description: '', icon: '▦',
+      color: '#6f9dc9', frequency: 'monthly', monthWeek: 1, weekdays: [0, 1, 2, 3, 4, 5, 6],
+      startDate: '2020-01-01', endDate: '', consultation: false, kind: 'regular', items: [],
+      createdAt: '2020-01-01', updatedAt: nowStamp, deleted: false,
+    });
+    const project = (data.projects || []).find(item => !item.deleted);
+    if (project) {
+      project.tasks = (project.tasks || []).filter(task => task.id !== 'smoke-habit');
+      project.tasks.push({
+        id: 'smoke-habit', projectId: project.id, code: (project.code || 'P') + '-SMOKE', order: 999,
+        title: 'Hábito de fumaça', description: '', type: 'Hábito', recurring: true,
+        frequency: 'daily', status: 'Em andamento', progress: null, startDate: '2020-01-01',
+        endDate: '', icon: '↻', color: '#73a47e', notes: '', criteria: [],
+        occurrences: [{ date: day(1), result: 'realized' }, { date: day(2), result: 'realized' }],
+        history: {}, statusHistory: {}, habitTarget: 20, completed: false, updatedAt: nowStamp, deleted: false,
+      });
+    }
+  }`);
+
+  await page.locator('[data-section="monthly"]').click();
+  await page.locator('[data-monthly-view="weeks"]').click();
+  const seeded = await readState(page);
+  expect(seeded.actions.map(action => action.title)).toContain('Ação de fumaça');
+  expect(seeded.tasks.map(task => task.name)).toContain('Tarefa mensal de fumaça');
+  const labels = await page.locator('#monthly-grid tbody th').allTextContents();
+  for (const label of ['Tarefas mensais', 'Ações', 'Estudos', 'Lazer', 'Lembretes', 'Eventos', 'Feriados', 'Aniversários', 'Ciclos', 'Hábitos']) {
+    expect(labels.join(' ')).toContain(label);
+  }
+  await expect(page.locator('#monthly-grid')).toContainText('Tarefa mensal de fumaça');
+  await expect(page.locator('#monthly-grid')).toContainText('Ação de fumaça');
+  await expect(page.locator('#monthly-grid')).toContainText('Estudo de fumaça');
+  await expect(page.locator('#monthly-grid')).toContainText('Lazer de fumaça');
+  await expect(page.locator('#monthly-grid')).toContainText('Hábito de fumaça');
+
+  await page.locator('[data-section="settings"]').click();
+  await page.locator('[data-view-group-monthly-weeks="actions"]').uncheck({ force: true });
+  await page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await page.locator('[data-section="monthly"]').click();
+  await page.locator('[data-monthly-view="weeks"]').click();
+  await expect(page.locator('#monthly-grid')).not.toContainText('Ação de fumaça');
+  await page.locator('[data-monthly-view="groups"]').click();
+  await expect(page.locator('#monthly-groups')).toContainText('Ação de fumaça');
+
+  await page.locator('[data-section="weekly"]').click();
+  await page.locator('[data-weekly-view="groups"]').click();
+  await expect(page.locator('#weekly-groups')).toContainText('Ação de fumaça');
+  await expect(page.locator('#weekly-groups')).toContainText('Estudo de fumaça');
+  await expect(page.locator('#weekly-groups')).toContainText('Lazer de fumaça');
+  await expect(page.locator('#weekly-groups')).toContainText('Acontecimento reminder');
+  await expect(page.locator('#weekly-groups')).toContainText('Hábito de fumaça');
+});
+
+test('migração habilita acontecimentos mensais sem sobrescrever escolha posterior', async ({ page }) => {
+  await resetApp(page);
+  await updateState(page, `data => {
+    data.version = 16;
+    data.dailyViews['occurrence-reminder'].monthly = false;
+    data.dailyViews['occurrence-reminder'].monthlyWeeks = false;
+  }`);
+
+  const migrated = await readState(page);
+  expect(migrated.version).toBeGreaterThanOrEqual(17);
+  expect(migrated.dailyViews['occurrence-reminder'].monthly).toBe(true);
+  expect(migrated.dailyViews['occurrence-reminder'].monthlyWeeks).toBe(true);
+  expect(migrated.dailyViews['occurrences-overdue'].monthly).toBe(false);
+
+  await updateState(page, `data => {
+    data.dailyViews['occurrence-reminder'].monthly = false;
+    data.dailyViews['occurrence-reminder'].monthlyWeeks = false;
+  }`);
+  const configured = await readState(page);
+  expect(configured.dailyViews['occurrence-reminder'].monthly).toBe(false);
+  expect(configured.dailyViews['occurrence-reminder'].monthlyWeeks).toBe(false);
+});
