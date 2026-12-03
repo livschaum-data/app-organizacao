@@ -8,6 +8,17 @@ Além das áreas das âncoras, a seção **Grupos nas visões diárias** permite
 
 No computador, o botão no cabeçalho recolhe ou expande o menu lateral e lembra a escolha neste navegador. Na Visão diária, as áreas ficam à esquerda e as rotinas ocupam uma coluna inteira à direita; no celular, os blocos ficam em sequência. Quando o dia é concluído pelos botões **Concluir rotinas** ou **Concluir tarefas e blocos**, um ✓ aparece ao lado do título dos cartões correspondentes.
 
+## Mapa das seções
+
+As seções se organizam por função, mesmo que o menu lateral continue sendo uma lista única:
+
+- **Visualizar/acompanhar:** Cronograma, Visão diária, Visão secundária, Semanal, Mensal e Resumo.
+- **Planejar:** Ações, Estudos, Lazer, Projetos, Âncoras e Acontecimentos.
+- **Processos base:** Processos, Rotinas e Tarefas.
+- **Configuração:** preferências de visão, categorias e menu.
+
+A Configuração tem três abas: **Visões**, **Categorias** e **Menu**. Em Visões, uma única matriz define o que aparece no Cronograma, na Principal (Visão diária), na Secundária, na Semanal e na Mensal. Categorias reúne áreas do app, tipos de âncora e tipos de lazer. Menu permite ajustar ícones, ordem e visibilidade das seções; a Configuração permanece sempre visível no fim do menu. As alterações são aplicadas ao clicar em **Salvar alterações**.
+
 ## Configurar sincronização
 
 1. O app já aponta para o mesmo projeto Supabase usado por Cardápio, Despensa e Vestuário, com a chave pública do navegador. A tabela do aplicativo Âncora é separada das tabelas desses aplicativos.
@@ -55,7 +66,7 @@ A **Visão mensal** organiza as âncoras com semanas específicas nas colunas Se
 
 ## Lazer
 
-A seção **Lazer** organiza filmes, séries, livros, jogos e outros itens diretamente pelo tipo. Cada item tem um tipo — como Filme, Série ou Livro — e os itens sem tipo ficam no grupo **Sem tipo**. Os tipos são configuráveis na aba **Lazer** da Configuração: é possível criar, renomear, recolorir, reordenar e excluir tipos, além de marcar quais usam temporadas.
+A seção **Lazer** organiza filmes, séries, livros, jogos e outros itens diretamente pelo tipo. Cada item tem um tipo — como Filme, Série ou Livro — e os itens sem tipo ficam no grupo **Sem tipo**. Os tipos são configuráveis na aba **Categorias** da Configuração: é possível criar, renomear, recolorir, reordenar e excluir tipos, além de marcar quais usam temporadas.
 
 Use o botão **＋ Novo item** no topo da seção para adicionar um item. Na aba **Backlog**, o botão passa a ser **＋ Item no backlog**.
 
@@ -67,7 +78,7 @@ Nas visões anual, mensal e semanal, os meses do quadro anual são clicáveis, o
 
 ## Ações
 
-A seção **Ações** oferece um quadro com os meses do ano lado a lado e um calendário mensal. Cada ação pode ser agendada para um mês inteiro, para uma semana específica do mês ou para uma data, com nome, ícone, cor, área, descrição e notas opcionais. As **Áreas** são compartilhadas por ações, estudos, lazer e tarefas e ficam na aba **Áreas** da Configuração, onde podem ser criadas, editadas, excluídas e reordenadas com as setas; a ordem vale para os filtros e cadastros de todo o app. Os tipos de âncora continuam sendo um cadastro estrutural separado. A data de criação é registrada automaticamente. As ações do mês aparecem nos dias correspondentes na Visão secundária; as ações com data aparecem apenas na data escolhida. No cronograma diário, assim como no cartão de Ações do dia, só entram ações com data específica; ações de mês ou semana continuam nas visões de planejamento. É possível concluir ou reabrir uma ação nas visões e na edição. Ações não entram na contagem de dias incompletos, mesmo quando não são concluídas. Os cadastros e a conclusão são salvos junto com os demais dados e sincronizados entre dispositivos conectados à mesma conta.
+A seção **Ações** oferece um quadro com os meses do ano lado a lado e um calendário mensal. Cada ação pode ser agendada para um mês inteiro, para uma semana específica do mês ou para uma data, com nome, ícone, cor, área, descrição e notas opcionais. As **Áreas** são compartilhadas por ações, tarefas e projetos e ficam na aba **Categorias** da Configuração, onde podem ser criadas, editadas, excluídas e reordenadas com as setas; a ordem vale para os filtros e cadastros de todo o app. Os tipos de âncora continuam sendo um cadastro estrutural separado, na seção **Tipos de âncora** da mesma aba. A data de criação é registrada automaticamente. As ações do mês aparecem nos dias correspondentes na Visão secundária; as ações com data aparecem apenas na data escolhida. No cronograma diário, assim como no cartão de Ações do dia, só entram ações com data específica; ações de mês ou semana continuam nas visões de planejamento. É possível concluir ou reabrir uma ação nas visões e na edição. Ações não entram na contagem de dias incompletos, mesmo quando não são concluídas. Os cadastros e a conclusão são salvos junto com os demais dados e sincronizados entre dispositivos conectados à mesma conta.
 
 Uma ação comum também pode ficar em **Algum dia**. Nesse estado ela sai do calendário, do cronograma e das contagens de vencimento, e passa a ser listada por área na aba **Algum dia**, com um seletor de mês e o botão **Agendar** para levá-la ao calendário. Ao clicar em uma ação, abre-se uma tela de detalhe com descrição, notas, área, agendamento, vencimento, subações, histórico e as ações de concluir, agendar e editar.
 

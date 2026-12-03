@@ -343,7 +343,7 @@ No gráfico de uma **atividade recorrente**, barras mostram a **média simples d
 - Tipos combinados (**Hábito/Meta**, **Tarefa/Hábito**) correspondem exatamente ao tipo composto.
 - O progresso do projeto continua sendo calculado com **todas** as atividades; o filtro é visual.
 
-- Configuração → Visões permite escolher as visões do app e incluir **Ocorrências de projetos** em diária, secundária, semanal, mensal e cronograma.
+- Configuração → Visões permite escolher as visões do app e incluir **Atividades de projetos** em diária, secundária, semanal, mensal e cronograma.
 - A aba Recorrentes, o calendário e as visões do app compartilham `projectOccurrenceItems`, `recurringNextOccurrence` e `projectTaskNextDate`.
 - Na aba Tarefas recorrentes, clicar no título abre a tela da atividade; a seta ao lado continua expandindo/recolhendo as ocorrências.
 - Não há mais definições duplicadas de `recurringView` ou `projectCalendarView`; existe uma única função para cada tela.
