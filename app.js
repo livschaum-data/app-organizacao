@@ -44,7 +44,7 @@
   const SIDEBAR_KEY = 'ancora-sidebar-collapsed-v1';
   const SEED_TIMESTAMP = '2025-01-01T00:00:00.000Z';
   const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-  const DAILY_VIEW_GROUPS=[['routines','Rotinas','primary',true,true],['overdue','Tarefas vencidas','primary',false,false],['actions-overdue','Ações vencidas','primary',false,false],['occurrences-overdue','Acontecimentos vencidos','primary',false,false],['tasks-weekly','Tarefas semanais','secondary',true,true],['tasks-biweekly','Tarefas quinzenais','secondary',true,true],['tasks-monthly','Tarefas mensais','secondary',true,true],['blocks','Blocos','secondary',true,true],['consultations','Consultas','secondary',true,true],['actions','Ações','secondary',true,true],['studies','Estudos','secondary',true,true],['leisure','Lazer','secondary',true,true],['habits','Hábitos','secondary',true,false],['occurrence-reminder','Lembretes','secondary',true,true],['occurrence-event','Eventos','secondary',true,true],['occurrence-holiday','Feriados','secondary',true,true],['occurrence-birthday','Aniversários','secondary',true,true],['occurrence-cycle','Ciclos','secondary',true,true],['project-occurrences','Atividades de projetos','primary',true,true,true]];
+  const DAILY_VIEW_GROUPS=[['routines','Rotinas','primary',true,true],['overdue','Tarefas vencidas','primary',false,false],['actions-overdue','Ações vencidas','primary',false,false],['occurrences-overdue','Acontecimentos vencidos','primary',false,false],['tasks-weekly','Tarefas semanais','secondary',true,true],['tasks-biweekly','Tarefas quinzenais','secondary',true,true],['tasks-monthly','Tarefas mensais','secondary',true,true,true],['blocks','Blocos','secondary',true,true],['consultations','Consultas','secondary',true,true],['actions','Ações','secondary',true,true,true],['studies','Estudos','secondary',true,true,true],['leisure','Lazer','secondary',true,true,true],['habits','Hábitos','secondary',true,false,true],['occurrence-reminder','Lembretes','secondary',true,true,true],['occurrence-event','Eventos','secondary',true,true,true],['occurrence-holiday','Feriados','secondary',true,true,true],['occurrence-birthday','Aniversários','secondary',true,true,true],['occurrence-cycle','Ciclos','secondary',true,true,true],['project-occurrences','Atividades de projetos','primary',true,true,true]];
   const VIEW_GROUP_SECTIONS=[
     {label:'Rotinas',keys:['routines']},
     {label:'Tarefas',keys:['tasks-weekly','tasks-biweekly','tasks-monthly','blocks','consultations','overdue']},
@@ -334,13 +334,14 @@
   }
   function makeSeed() {
     const now = SEED_TIMESTAMP;
-    return {version:13, dailyViews:Object.fromEntries(DAILY_VIEW_GROUPS.map(([key,,view,weekly,timeline,monthly])=>[key,{view,weekly,timeline,monthly}])),dailyViewsUpdatedAt:'',menuIcons:{},menuIconsUpdatedAt:'',menuLayout:{order:[],hidden:[],updatedAt:''},leisureTypes:makeLeisureTypeSeed(), routines:SEED.map(([icon,name,color,items], i) => ({id:`routine-seed-${i+1}`,name,description:'',icon,color,scheduledTime:'',weekdays:[0,1,2,3,4,5,6],startDate:'',endDate:'',items:items.map((label,j)=>({id:`routine-seed-${i+1}-item-${j+1}`,label,description:'',active:true})),updatedAt:now,deleted:false})),tasks:[],actions:[],occurrences:[],actionAreas:[],projects:makeProjectSeedData(),taskHistory:{},dayNotes:{},weekNotes:{},monthNotes:{},weekRegistries:{},monthRegistries:{},recordTypes:[],globalEntries:{text:'',updatedAt:''},areas:makeAreaSeed(),anchors:makeAnchorSeed(),closedProjectMonths:{},everClosedProjectMonths:{},closedProjectMonthsUpdatedAt:'',history:{}};
+    return {version:13, dailyViews:Object.fromEntries(DAILY_VIEW_GROUPS.map(([key,,view,weekly,timeline,monthly])=>[key,{view,weekly,weeklyDays:weekly,weeklyGroups:weekly,timeline,monthly,monthlyWeeks:monthly}])),dailyViewsUpdatedAt:'',menuIcons:{},menuIconsUpdatedAt:'',menuLayout:{order:[],hidden:[],updatedAt:''},leisureTypes:makeLeisureTypeSeed(), routines:SEED.map(([icon,name,color,items], i) => ({id:`routine-seed-${i+1}`,name,description:'',icon,color,scheduledTime:'',weekdays:[0,1,2,3,4,5,6],startDate:'',endDate:'',items:items.map((label,j)=>({id:`routine-seed-${i+1}-item-${j+1}`,label,description:'',active:true})),updatedAt:now,deleted:false})),tasks:[],actions:[],occurrences:[],actionAreas:[],projects:makeProjectSeedData(),taskHistory:{},dayNotes:{},weekNotes:{},monthNotes:{},weekRegistries:{},monthRegistries:{},recordTypes:[],globalEntries:{text:'',updatedAt:''},areas:makeAreaSeed(),anchors:makeAnchorSeed(),closedProjectMonths:{},everClosedProjectMonths:{},closedProjectMonthsUpdatedAt:'',history:{}};
   }
   function makeAreaSeed(){return AREA_SEED.map(([id,name,color],order)=>({id:`area-${id}`,name,color,dailyView:'primary',weeklyView:true,timelineView:true,monthlyView:true,order:id==='tema-do-dia'?-1:order,updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function makeLeisureTypeSeed(){return LEISURE_TYPE_SEED.map(([id,name,icon,color,usesSeasons],order)=>({id,name,icon,color,usesSeasons,order,updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function makeAnchorSeed(){return ANCHOR_SEED.map(([area,icon,title,weekdays],index)=>({id:`anchor-seed-${index+1}`,areaId:`area-${area}`,icon,title,description:'',scheduleType:'day',weekdays,monthWeeks:[],scheduledMonths:[],startDate:'',endDate:'',updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function plannerNeedsUpgrade(data){
     return !Array.isArray(data.areas)||!Array.isArray(data.anchors)||!Array.isArray(data.occurrences)||!data.globalEntries||typeof data.globalEntries!=='object'||
+      Number(data.version)<17||
       makeAreaSeed().some(seed=>!data.areas.some(area=>area.id===seed.id))||
       makeAnchorSeed().some(seed=>!data.anchors.some(anchor=>anchor.id===seed.id))||
       actionAreasNeedDedupe(data);
@@ -400,7 +401,7 @@
     for(const [period,closed] of Object.entries(data.closedProjectMonths))if(closed)data.everClosedProjectMonths[period]=true;
     if(!data.dailyViews||typeof data.dailyViews!=='object')data.dailyViews={};
     if(typeof data.dailyViewsUpdatedAt!=='string')data.dailyViewsUpdatedAt='';
-    for(const [key,,view,weekly,timeline,monthly] of DAILY_VIEW_GROUPS){if(typeof data.dailyViews[key]==='string')data.dailyViews[key]={view:data.dailyViews[key],weekly,timeline,monthly};if(!data.dailyViews[key]||typeof data.dailyViews[key]!=='object')data.dailyViews[key]={view,weekly,timeline,monthly};if(data.dailyViews[key].view!=='primary'&&data.dailyViews[key].view!=='secondary')data.dailyViews[key].view=view;if(typeof data.dailyViews[key].weekly!=='boolean')data.dailyViews[key].weekly=weekly;if(typeof data.dailyViews[key].timeline!=='boolean')data.dailyViews[key].timeline=timeline;if(typeof data.dailyViews[key].monthly!=='boolean')data.dailyViews[key].monthly=monthly===true;}
+    for(const [key,,view,weekly,timeline,monthly] of DAILY_VIEW_GROUPS){if(typeof data.dailyViews[key]==='string')data.dailyViews[key]={view:data.dailyViews[key],weekly,timeline,monthly};if(!data.dailyViews[key]||typeof data.dailyViews[key]!=='object')data.dailyViews[key]={view,weekly,timeline,monthly};if(data.dailyViews[key].view!=='primary'&&data.dailyViews[key].view!=='secondary')data.dailyViews[key].view=view;if(typeof data.dailyViews[key].weekly!=='boolean')data.dailyViews[key].weekly=weekly;if(typeof data.dailyViews[key].weeklyDays!=='boolean')data.dailyViews[key].weeklyDays=data.dailyViews[key].weekly!==false;if(typeof data.dailyViews[key].weeklyGroups!=='boolean')data.dailyViews[key].weeklyGroups=data.dailyViews[key].weekly!==false;if(typeof data.dailyViews[key].timeline!=='boolean')data.dailyViews[key].timeline=timeline;if(typeof data.dailyViews[key].monthly!=='boolean')data.dailyViews[key].monthly=monthly===true;if(typeof data.dailyViews[key].monthlyWeeks!=='boolean')data.dailyViews[key].monthlyWeeks=data.dailyViews[key].monthly!==false;if(previousVersion<17&&Object.keys(OCCURRENCE_TYPES).some(type=>key===`occurrence-${type}`)){data.dailyViews[key].monthly=true;data.dailyViews[key].monthlyWeeks=true;}if(previousVersion<16&&['actions','studies','leisure','tasks-monthly','habits'].includes(key)){data.dailyViews[key].monthly=true;data.dailyViews[key].monthlyWeeks=true;}}
     if(!data.menuIcons||typeof data.menuIcons!=='object'||Array.isArray(data.menuIcons))data.menuIcons={};
     if(typeof data.menuIconsUpdatedAt!=='string')data.menuIconsUpdatedAt='';
     for(const [section,value] of Object.entries(data.menuIcons)){
@@ -476,7 +477,7 @@
     const activeActionIds=new Set(data.actions.filter(action=>!action.deleted).map(action=>action.id));
     for(const action of data.actions)if(action.parentId===action.id||action.parentId&&!activeActionIds.has(action.parentId))action.parentId='';
     for(const action of data.actions)if(action.seasonOf&&(action.seasonOf===action.id||!activeActionIds.has(action.seasonOf)))action.seasonOf='';
-    data.version=14;
+    data.version=17;
     const areaIds=new Set(data.areas.map(area=>area.id)),anchorIds=new Set(data.anchors.map(anchor=>anchor.id));
     for(const area of makeAreaSeed())if(!areaIds.has(area.id))data.areas.push(area);
     for(const area of data.areas){if(typeof area.weeklyView!=='boolean')area.weeklyView=true;if(typeof area.timelineView!=='boolean')area.timelineView=area.weeklyView;if(typeof area.monthlyView!=='boolean')area.monthlyView=true;}
@@ -587,9 +588,11 @@
     return Boolean(action)&&!action.deleted&&!action.backlog&&!action.study&&!action.leisure&&action.schedule==='date'&&action.scheduledDate===date;
   }
   function dailyViewOfGroup(group){return state.dailyViews?.[group]?.view==='primary'?'primary':'secondary';}
-  function groupInWeekly(group){return state.dailyViews?.[group]?.weekly!==false;}
+  function groupInWeeklyDays(group){const view=state.dailyViews?.[group];return typeof view?.weeklyDays==='boolean'?view.weeklyDays:view?.weekly!==false;}
+  function groupInWeeklyGroups(group){const view=state.dailyViews?.[group];return typeof view?.weeklyGroups==='boolean'?view.weeklyGroups:view?.weekly!==false;}
   function groupInTimeline(group){return state.dailyViews?.[group]?.timeline!==false;}
   function groupInMonthly(group){return state.dailyViews?.[group]?.monthly!==false;}
+  function groupInMonthlyWeeks(group){const view=state.dailyViews?.[group];return typeof view?.monthlyWeeks==='boolean'?view.monthlyWeeks:view?.monthly!==false;}
   function actionAreaName(action){return state.actionAreas.find(area=>area.id===action.areaId&&!area.deleted)?.name||'';}
   function actionIsBacklog(action){return Boolean(action)&&!action.deleted&&action.backlog===true&&!action.study&&!action.leisure;}
   const ACTION_HISTORY_LIMIT=30;
@@ -1100,9 +1103,10 @@
     $('#task-focus-name').textContent=task.name;
     $('#task-focus-day').textContent=({planner:'Voltar à visão diária','planner-secondary':'Voltar à visão secundária',weekly:'Voltar à visão semanal',monthly:'Voltar à visão mensal',registries:'Voltar aos processos'}[taskFocusOriginSection]||'Voltar ao dia');
     const done=(task.items||[]).filter(item=>item.done).length,total=task.items?.length||0;
+    const catalog=state.tasks.find(entry=>entry.id===(task.taskId||task.id)),description=(catalog?catalog.description:task.description)||'';
     $('#task-focus-count').textContent=(consultation?`Consulta ${taskFrequencyLabel(task.frequency).toLowerCase()} · sem conclusão necessária`:`${task.kind==='block'?'Bloco':'Tarefa'} ${taskFrequencyLabel(task.frequency).toLowerCase()}${total?` · ${done} de ${total} passos`:''}`)+(locked?' · dia concluído':'');
-    $('#task-focus-description').textContent=task.description||'';
-    $('#task-focus-description').classList.toggle('hidden',!task.description);
+    $('#task-focus-description').textContent=description;
+    $('#task-focus-description').classList.toggle('hidden',!description);
     const focusArea=taskArea(task),areaTag=$('#task-focus-area');
     areaTag.classList.toggle('hidden',!focusArea);areaTag.textContent=focusArea?.name||'';
     if(focusArea){areaTag.style.setProperty('--tag-color',focusArea.color||'#dcebe7');areaTag.style.setProperty('--tag-ink',plannerHeadingInk(focusArea.color));}
@@ -1303,7 +1307,7 @@
     const projectOccurrenceBlock=view=>{
       if(dailyViewOfGroup('project-occurrences')!==view)return'';
       const entries=projectOccurrenceEntriesForDate(selectedDate);if(!entries.length)return'';
-      return `<section class="planner-block planner-project-occurrences"><h2><span class="planner-heading-icon" aria-hidden="true">◈</span><span>Atividades de projetos</span><span class="planner-overdue-count" title="${entries.length} ${entries.length===1?'atividade':'atividades'}">${entries.length}</span></h2><div class="planner-block-body"><div class="project-occurrence-cards">${entries.map(entry=>projectOccurrenceCard(entry)).join('')}</div></div></section>`;
+      return `<section class="planner-block planner-project-occurrences"><h2><span class="planner-heading-icon" aria-hidden="true">◈</span><span>Atividades de projetos</span><span class="planner-overdue-count" title="${entries.length} ${entries.length===1?'atividade':'atividades'}">${entries.length}</span></h2><div class="planner-block-body">${entries.map(entry=>projectOccurrencePlannerRow(entry)).join('')}</div></section>`;
     };
     const habitBlock=view=>{const entries=dailyViewOfGroup('habits')===view?activeHabits():[];if(!entries.length)return'';return `<section class="planner-block planner-habits"><h2><span class="planner-heading-icon" aria-hidden="true">↻</span><span>Hábitos</span></h2><div class="planner-block-body">${entries.map(({project,task})=>{const done=habitDoneOn(task,selectedDate),future=selectedDate>isoToday(),progress=habitProgress(task,selectedDate.slice(0,7));return `<div class="planner-habit${done?' is-done':''}" style="--habit-color:${escapeHTML(projectAreaColor(project))}"><button type="button" class="planner-habit-toggle" data-toggle-habit="${escapeHTML(task.id)}" data-habit-project="${escapeHTML(project.id)}" data-habit-date="${selectedDate}" ${future?'disabled':''} aria-label="${done?'Desmarcar':'Marcar'} ${escapeHTML(task.title)} em ${escapeHTML(fmtDate(selectedDate))}"><span class="planner-habit-check" aria-hidden="true">${done?'✓':''}</span></button><button type="button" class="planner-habit-open" data-open-habit="${escapeHTML(task.id)}" data-open-habit-month="${selectedDate.slice(0,7)}" data-project-id="${escapeHTML(project.id)}" aria-label="Abrir a tela do hábito ${escapeHTML(task.title)}" title="Abrir a tela do hábito"><span class="planner-habit-name">${escapeHTML(task.icon||'↻')} ${escapeHTML(task.title)}</span></button><button type="button" class="planner-habit-percent" data-toggle-habit="${escapeHTML(task.id)}" data-habit-project="${escapeHTML(project.id)}" data-habit-date="${selectedDate}" ${future?'disabled':''} aria-label="${done?'Desmarcar':'Marcar'} ${escapeHTML(task.title)} em ${escapeHTML(fmtDate(selectedDate))}"><small>${progress.percent===null?'—':`${Math.round(progress.percent)}%`}</small></button></div>`;}).join('')}</div></section>`;};
     const occurrences=state.occurrences.filter(item=>occurrenceAppearsOn(item,selectedDate)&&occurrenceVisibleOnDate(item,selectedDate)).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
@@ -1388,7 +1392,7 @@
     $('#weekly-grid').classList.toggle('hidden',groupsView);
     $('#weekly-groups').classList.toggle('hidden',!groupsView);
     $('#weekly-heading').textContent=groupsView?'Sua semana por grupos.':'Sua semana, de relance.';
-    $('#weekly-subtitle').textContent=groupsView?'Ações, tarefas e acontecimentos da semana, organizados por grupo.':'As âncoras de cada tipo distribuídas pelos dias da semana.';
+    $('#weekly-subtitle').textContent=groupsView?'Itens da semana organizados por grupo.':'Itens da semana organizados por dia.';
     if(groupsView){renderWeeklyGroups(dates);return;}
     const areas=orderedAreas().filter(area=>area.weeklyView!==false);
     const headers=weeklyHeaders(dates);
@@ -1412,14 +1416,14 @@
       ['actions','Ações','#f3e6d7','✦',(date)=>state.actions.filter(item=>!item.deleted&&!item.backlog&&!item.study&&!item.leisure&&item.schedule==='date'&&actionIsScheduled(item,date)).map(item=>card(item.icon,actionDisplayTitle(item),`data-open-action="${escapeHTML(item.id)}"`))],
       ['studies','Estudos','#e8e7f3','✎',(date)=>state.actions.filter(item=>!item.deleted&&item.study&&item.schedule==='date'&&actionIsScheduled(item,date)).map(item=>card(item.icon||'✎',actionDisplayTitle(item),`data-open-study="${escapeHTML(item.id)}"`))],
       ['leisure','Lazer','#f4e1e9','♡',(date)=>state.actions.filter(item=>!item.deleted&&item.leisure&&leisureIsScheduled(item,date)).map(item=>card(item.icon||'♡',leisureDisplayTitle(item),`data-open-leisure="${escapeHTML(item.id)}"`))],
-      ['project-occurrences','Atividades de projetos','#e6eef7','◈',(date)=>projectOccurrenceEntriesForDate(date).map(entry=>projectOccurrenceCard(entry))],
+      ['project-occurrences','Atividades de projetos','#e6eef7','◈',(date)=>projectOccurrenceEntriesForDate(date).map(entry=>projectOccurrenceCompactChip(entry,date,'weekly-global-item'))],
       ...Object.entries(OCCURRENCE_TYPES).map(([type,kind])=>[`occurrence-${type}`,`${kind.label}${type==='holiday'?'s':'s'}`,'#e8eeee',kind.icon,(date)=>state.occurrences.filter(item=>!item.deleted&&item.type===type&&occurrenceAppearsOn(item,date)&&occurrenceVisibleOnDate(item,date)).map(item=>card(item.icon||kind.icon,item.title,`data-open-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${date}"`))])
     ];
-    const groupRows=groupDefinitions.filter(([key])=>groupInWeekly(key)).map(([,label,color,icon,entriesFor])=>{
+    const groupRows=groupDefinitions.filter(([key])=>groupInWeeklyDays(key)).map(([,label,color,icon,entriesFor])=>{
       const cells=dates.map((date,index)=>`<td>${entriesFor(date,index).join('')}</td>`).join('');
       return `<tr class="weekly-global-row" style="--area-color:${color}"><th scope="row"><span class="weekly-area-icon" aria-hidden="true">${icon}</span><span>${escapeHTML(label)}</span></th>${cells}</tr>`;
     }).join('');
-    const habitRows=groupInWeekly('habits')?(habits=>{const cells=dates.map(date=>{const entries=habits.filter(({task})=>!task.startDate||date>=task.startDate);return `<td>${entries.map(({project,task})=>{const future=date>isoToday(),done=habitDoneOn(task,date),label=`${done?'Desmarcar':'Marcar'} ${task.title} em ${fmtDate(date)}`;return `<button type="button" class="weekly-anchor weekly-global-item weekly-habit${done?' is-done':future?' is-off':' is-missed'}" style="--habit-color:${escapeHTML(projectAreaColor(project))}" data-toggle-habit="${escapeHTML(task.id)}" data-habit-project="${escapeHTML(project.id)}" data-habit-date="${date}" ${future?'disabled':''} aria-label="${escapeHTML(label)}" title="${escapeHTML(`${task.title} · ${project.title}`)}"><span class="weekly-habit-mark" aria-hidden="true">${done?'✓':future?'·':'×'}</span><span>${escapeHTML(task.title)}</span></button>`;}).join('')}</td>`;}).join('');return `<tr class="weekly-global-row weekly-habit-row" style="--area-color:#e8f1ec"><th scope="row"><span class="weekly-area-icon" aria-hidden="true">↻</span><span>Hábitos</span></th>${cells}</tr>`;})(activeHabits()):'';
+    const habitRows=groupInWeeklyDays('habits')?(habits=>{const cells=dates.map(date=>{const entries=habits.filter(({task})=>!task.startDate||date>=task.startDate);return `<td>${entries.map(({project,task})=>{const future=date>isoToday(),done=habitDoneOn(task,date),label=`${done?'Desmarcar':'Marcar'} ${task.title} em ${fmtDate(date)}`;return `<button type="button" class="weekly-anchor weekly-global-item weekly-habit${done?' is-done':future?' is-off':' is-missed'}" style="--habit-color:${escapeHTML(projectAreaColor(project))}" data-toggle-habit="${escapeHTML(task.id)}" data-habit-project="${escapeHTML(project.id)}" data-habit-date="${date}" ${future?'disabled':''} aria-label="${escapeHTML(label)}" title="${escapeHTML(`${task.title} · ${project.title}`)}"><span class="weekly-habit-mark" aria-hidden="true">${done?'✓':future?'·':'×'}</span><span>${escapeHTML(task.title)}</span></button>`;}).join('')}</td>`;}).join('');return `<tr class="weekly-global-row weekly-habit-row" style="--area-color:#e8f1ec"><th scope="row"><span class="weekly-area-icon" aria-hidden="true">↻</span><span>Hábitos</span></th>${cells}</tr>`;})(activeHabits()):'';
     $('#weekly-grid').innerHTML=`<table class="weekly-table"><thead><tr><th scope="col" class="weekly-corner">Tipo / grupo</th>${headers}</tr></thead><tbody>${areaRows}${groupRows}${habitRows}</tbody></table>`;
   }
   function renderWeeklyGroups(dates){
@@ -1453,16 +1457,16 @@
       return [...found.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.source.name.localeCompare(b.source.name,'pt-BR'));
     };
     const taskItem=({id,date,source})=>{const completed=taskOccurrenceStatus(source)==='completed';return `<button type="button" class="monthly-group-item${completed?' is-done':''}" data-open-task="${escapeHTML(id)}" data-task-date="${date}"><span class="monthly-group-date">${dateLabel(date)}</span><span class="monthly-group-copy"><strong>${escapeHTML(source.name)}</strong></span>${completed?'<span class="monthly-group-done" aria-hidden="true">✓</span>':''}</button>`;};
-    const taskCards=MONTHLY_TASK_FREQUENCIES.map(frequency=>card(`Tarefas ${TASK_FREQUENCY_PLURAL[frequency].toLowerCase()}`,'▦','#e6e9f3',collectTasks(task=>!task.consultation&&task.kind!=='block'&&task.frequency===frequency).map(taskItem)));
+    const taskCards=groupInWeeklyGroups('tasks-monthly')?MONTHLY_TASK_FREQUENCIES.map(frequency=>card(`Tarefas ${TASK_FREQUENCY_PLURAL[frequency].toLowerCase()}`,'▦','#e6e9f3',collectTasks(task=>!task.consultation&&task.kind!=='block'&&task.frequency===frequency).map(taskItem))):[];
     const occurrenceCards=Object.entries(OCCURRENCE_TYPES).map(([type,kind])=>{
+      if(!groupInWeeklyGroups(`occurrence-${type}`))return'';
       const items=state.occurrences.filter(item=>!item.deleted&&item.type===type).map(item=>({item,dates:dates.filter(date=>occurrenceAppearsOn(item,date)&&occurrenceVisibleOnDate(item,date))})).filter(entry=>entry.dates.length).sort((a,b)=>a.dates[0].localeCompare(b.dates[0])||a.item.title.localeCompare(b.item.title,'pt-BR'));
       return card(`${kind.label}s`,kind.icon,'#e8e6f2',items.map(({item,dates:occurrenceDates})=>`<button type="button" class="monthly-group-item" data-open-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${occurrenceDates[0]}"><span class="monthly-group-date">${dateLabel(occurrenceDates[0])}</span><span class="monthly-group-copy"><strong>${escapeHTML(item.title)}</strong>${occurrenceDates.length>1?`<small>até ${dateLabel(occurrenceDates[occurrenceDates.length-1])}</small>`:''}</span></button>`));
     });
-    const weekHabits=groupInWeekly('habits')?activeHabits():[];
-    const habitCard=card('Hábitos','↻','#e8f1ec',weekHabits.map(({project,task})=>{const progress=habitProgress(task,dates[3].slice(0,7));return `<button type="button" class="monthly-group-item habit-item" style="--habit-color:${escapeHTML(projectAreaColor(project))}" data-open-habit="${escapeHTML(task.id)}" data-open-habit-month="${dates[3].slice(0,7)}" data-project-id="${escapeHTML(project.id)}"><span class="monthly-group-date">${progress.expected?`${progress.done}/${progress.expected}`:'—'}</span><span class="monthly-group-copy"><strong>${escapeHTML(task.title)}</strong><small>${escapeHTML(project.title)} · ${progress.prorated?'esperado até hoje':'esperado mensal'}</small></span>${progress.percent===100?'<span class="monthly-group-done" aria-hidden="true">✓</span>':''}</button>`;}));
-    const weekProjectOccurrences=groupInWeekly('project-occurrences')?dates.flatMap(date=>projectOccurrenceEntriesForDate(date).map(entry=>projectOccurrenceGroupItem(entry,date))):[];
+    const habitCard=groupInWeeklyGroups('habits')?card('Hábitos','↻','#e8f1ec',activeHabits().map(({project,task})=>{const progress=habitProgress(task,dates[3].slice(0,7));return `<button type="button" class="monthly-group-item habit-item" style="--habit-color:${escapeHTML(projectAreaColor(project))}" data-open-habit="${escapeHTML(task.id)}" data-open-habit-month="${dates[3].slice(0,7)}" data-project-id="${escapeHTML(project.id)}"><span class="monthly-group-date">${progress.expected?`${progress.done}/${progress.expected}`:'—'}</span><span class="monthly-group-copy"><strong>${escapeHTML(task.title)}</strong><small>${escapeHTML(project.title)} · ${progress.prorated?'esperado até hoje':'esperado mensal'}</small></span>${progress.percent===100?'<span class="monthly-group-done" aria-hidden="true">✓</span>':''}</button>`;})):'';
+    const weekProjectOccurrences=groupInWeeklyGroups('project-occurrences')?dates.flatMap(date=>projectOccurrenceEntriesForDate(date).map(entry=>projectOccurrenceGroupItem(entry,date))):[];
     const weekProjectOccurrenceCard=card('Atividades de projetos','◈','#e6eef7',weekProjectOccurrences);
-    const cards=[actionCard('action','Ações','✦','#f3e6d7'),actionCard('study','Estudos','✎','#e8e7f3'),actionCard('leisure','Lazer','♡','#f4e1e9'),...taskCards,...occurrenceCards,habitCard,weekProjectOccurrenceCard].filter(Boolean);
+    const cards=[groupInWeeklyGroups('actions')?actionCard('action','Ações','✦','#f3e6d7'):'',groupInWeeklyGroups('studies')?actionCard('study','Estudos','✎','#e8e7f3'):'',groupInWeeklyGroups('leisure')?actionCard('leisure','Lazer','♡','#f4e1e9'):'',...taskCards,...occurrenceCards,habitCard,weekProjectOccurrenceCard].filter(Boolean);
     $('#weekly-groups').innerHTML=cards.length?cards.join(''):'<div class="empty-state"><span>▦</span><h3>Nenhum item nesta semana</h3><p>Ações, tarefas e acontecimentos da semana aparecem aqui.</p></div>';
   }
   function renderMonthly(){
@@ -1478,24 +1482,80 @@
     $('#monthly-grid').classList.toggle('hidden',groupsView);
     $('#monthly-groups').classList.toggle('hidden',!groupsView);
     $('#monthly-heading').textContent=groupsView?'Seu mês por grupos.':'Suas semanas do mês.';
-    $('#monthly-subtitle').textContent=groupsView?'Ações, tarefas e acontecimentos do mês, organizados por grupo.':'Âncoras programadas para semanas específicas, organizadas por tipo.';
+    $('#monthly-subtitle').textContent=groupsView?'Itens do mês organizados por grupo.':'Itens do mês organizados por semana.';
     if(groupsView){renderMonthlyGroups(monthDates);return;}
     const datesByWeek=new Map(weeks.map(week=>[week,monthDates.filter(date=>monthWeekMatches(week,date))]));
     const specificAnchors=state.anchors.filter(anchor=>!anchor.deleted&&anchor.scheduleType==='week'&&Array.isArray(anchor.monthWeeks)&&anchor.monthWeeks.length>0&&anchorAppearsInMonth(anchor,selectedMonthlyMonth));
-    const areas=orderedAreas().filter(area=>area.monthlyView!==false&&specificAnchors.some(anchor=>anchor.areaId===area.id));
+    const recurringAnchors=state.anchors.filter(anchor=>!anchor.deleted&&anchor.scheduleType!=='week'&&anchorAppearsInMonth(anchor,selectedMonthlyMonth)).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
+    const areas=orderedAreas().filter(area=>area.monthlyView!==false&&(specificAnchors.some(anchor=>anchor.areaId===area.id)||recurringAnchors.some(anchor=>anchor.areaId===area.id)));
     const headers=weeks.map(week=>{
       const days=datesByWeek.get(week),[start,end]=monthWeekRange(selectedMonthlyMonth,week),key=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`,range=days.length?`${fmtDate(key(start),{day:'numeric',month:'short'})} a ${fmtDate(key(end),{day:'numeric',month:'short'})}`:'Sem dias neste mês',content=`<span class="monthly-week-pill">${monthWeekLabel(week).toLowerCase()}</span><small>${escapeHTML(range)}</small>`;
       return `<th scope="col" class="monthly-week monthly-week-${week}${days.length?'':' is-empty'}">${days.length?`<button type="button" class="monthly-week-link" data-open-month-week="${key(start)}" aria-label="Abrir semana de ${escapeHTML(fmtDate(key(start),{day:'numeric',month:'long'}))}">${content}</button>`:content}</th>`;
     }).join('');
-    const projectRow=groupInMonthly('project-occurrences')?(()=>{const seen=new Set(),cells=weeks.map(week=>{const days=datesByWeek.get(week)||[],items=days.flatMap(date=>projectOccurrenceEntriesForDate(date).map(entry=>{const key=`${date}|${entry.project.id}|${entry.task.id}`;if(seen.has(key))return'';seen.add(key);return projectOccurrenceGroupItem(entry,date);}));return `<td>${items.join('')}</td>`;}).join('');return `<tr class="weekly-global-row project-occurrence-row" style="--area-color:#e6eef7"><th scope="row"><span class="weekly-area-icon" aria-hidden="true">◈</span><span>Atividades de projetos</span></th>${cells}</tr>`;})():'';
-    if(!areas.length&&!projectRow){$('#monthly-grid').innerHTML=`<table class="weekly-table monthly-table"><thead><tr><th scope="col" class="weekly-corner">Tipo</th>${headers}</tr></thead><tbody><tr><td colspan="${weeks.length+1}" class="monthly-empty">Nenhuma âncora de semanas específicas neste mês. Edite uma âncora e escolha as semanas para vê-la aqui.</td></tr></tbody></table>`;return;}
-    const rows=projectRow+areas.map(area=>{
+    const daysOfWeek=week=>datesByWeek.get(week)||[];
+    const chip=(icon,title,attrs='',extraClass='')=>`<button type="button" class="weekly-anchor weekly-global-item${extraClass?` ${extraClass}`:''}" ${attrs}><span aria-hidden="true">${escapeHTML(icon||'✦')}</span><span>${escapeHTML(title)}</span></button>`;
+    const groupRow=(label,icon,color,cells)=>`<tr class="weekly-global-row" style="--area-color:${color}"><th scope="row"><span class="weekly-area-icon" aria-hidden="true">${icon}</span><span>${escapeHTML(label)}</span></th>${cells.map(content=>`<td>${content}</td>`).join('')}</tr>`;
+    const monthlyTaskEntries=days=>{
+      const found=new Map();
+      for(const date of days){
+        const day=state.taskHistory[date],snapshots=day?.tasks||{},excluded=day?.excludedTasks||{};
+        for(const [id,snapshot] of Object.entries(snapshots)){
+          if(excluded[id]||found.has(id))continue;
+          const catalog=state.tasks.find(task=>task.id===id);if(catalog?.deleted)continue;
+          const source={...snapshot,taskId:id};
+          if(source.consultation||source.kind==='block'||!MONTHLY_TASK_FREQUENCIES.includes(source.frequency))continue;
+          found.set(id,{id,date,source});
+        }
+        for(const task of state.tasks){
+          if(task.deleted||excluded[task.id]||found.has(task.id)||task.consultation||task.kind==='block'||!MONTHLY_TASK_FREQUENCIES.includes(task.frequency))continue;
+          if(taskIsScheduled(task,date))found.set(task.id,{id:task.id,date,source:{...task,taskId:task.id}});
+        }
+      }
+      return [...found.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.source.name.localeCompare(b.source.name,'pt-BR'));
+    };
+    const taskChip=({id,date,source})=>{const completed=taskOccurrenceStatus(source)==='completed';return chip(completed?'✓':source.icon,source.name,`data-open-task="${escapeHTML(id)}" data-task-date="${date}"`,`weekly-task${completed?' is-done':''}`);};
+    const actionEntries=(days,kind)=>{
+      const found=new Map();
+      for(const date of days)for(const item of state.actions){
+        if(item.deleted||item.backlog||found.has(item.id))continue;
+        if(kind==='action'&&(item.study||item.leisure))continue;
+        if(kind==='study'&&!item.study)continue;
+        if(kind==='leisure'&&(!item.leisure||!leisureInCalendar(item)))continue;
+        if(kind==='leisure'?leisureIsScheduled(item,date):actionIsScheduled(item,date))found.set(item.id,{item,date});
+      }
+      return [...found.values()].sort((a,b)=>a.date.localeCompare(b.date)||String(a.item.title||'').localeCompare(String(b.item.title||''),'pt-BR'));
+    };
+    const actionChip=({item,date},kind)=>{
+      const label=kind==='leisure'?leisureDisplayTitle(item):actionDisplayTitle(item),attrs=kind==='study'?`data-open-study="${escapeHTML(item.id)}"`:kind==='leisure'?`data-open-leisure="${escapeHTML(item.id)}"`:`data-open-action="${escapeHTML(item.id)}"`;
+      return chip(item.icon||(kind==='study'?'✎':kind==='leisure'?'♡':'✦'),label,attrs,item.completed?'is-done':'');
+    };
+    const occurrenceEntries=(days,type)=>{
+      const found=new Map();
+      for(const date of days)for(const item of state.occurrences){
+        if(item.deleted||item.type!==type||found.has(item.id))continue;
+        if(occurrenceAppearsOn(item,date)&&occurrenceVisibleOnDate(item,date))found.set(item.id,{item,date});
+      }
+      return [...found.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.item.title.localeCompare(b.item.title,'pt-BR'));
+    };
+    const habitEntries=days=>activeHabits().map(({project,task})=>({project,task,done:days.filter(date=>habitDoneOn(task,date)).length,started:Boolean(days.length)&&(!task.startDate||days[days.length-1]>=task.startDate)})).filter(entry=>entry.started);
+    const habitChip=({project,task,done})=>`<button type="button" class="weekly-anchor weekly-global-item weekly-habit${done?' has-marks':''}" style="--habit-color:${escapeHTML(projectAreaColor(project))}" data-open-habit="${escapeHTML(task.id)}" data-open-habit-month="${selectedMonthlyMonth}" data-project-id="${escapeHTML(project.id)}" title="${escapeHTML(`${task.title} · ${done} ${done===1?'marcação':'marcações'} na semana`)}"><span class="weekly-habit-mark" aria-hidden="true">${done?'✓':'↻'}</span><span>${escapeHTML(task.title)}</span></button>`;
+    const projectRow=groupInMonthlyWeeks('project-occurrences')?(()=>{const seen=new Set(),cells=weeks.map(week=>{const items=daysOfWeek(week).flatMap(date=>projectOccurrenceEntriesForDate(date).map(entry=>{const key=`${date}|${entry.project.id}|${entry.task.id}`;if(seen.has(key))return'';seen.add(key);return projectOccurrenceCompactChip(entry,date,'monthly-anchor');}));return items.join('');});return groupRow('Atividades de projetos','◈','#e6eef7',cells);})():'';
+    const groupRows=[];
+    if(groupInMonthlyWeeks('tasks-monthly'))groupRows.push(groupRow('Tarefas mensais','▦','#e6e9f3',weeks.map(week=>monthlyTaskEntries(daysOfWeek(week)).map(taskChip).join(''))));
+    if(groupInMonthlyWeeks('actions'))groupRows.push(groupRow('Ações','✦','#f3e6d7',weeks.map(week=>actionEntries(daysOfWeek(week),'action').map(entry=>actionChip(entry,'action')).join(''))));
+    if(groupInMonthlyWeeks('studies'))groupRows.push(groupRow('Estudos','✎','#e8e7f3',weeks.map(week=>actionEntries(daysOfWeek(week),'study').map(entry=>actionChip(entry,'study')).join(''))));
+    if(groupInMonthlyWeeks('leisure'))groupRows.push(groupRow('Lazer','♡','#f4e1e9',weeks.map(week=>actionEntries(daysOfWeek(week),'leisure').map(entry=>actionChip(entry,'leisure')).join(''))));
+    for(const [type,kind] of Object.entries(OCCURRENCE_TYPES))if(groupInMonthlyWeeks(`occurrence-${type}`))groupRows.push(groupRow(`${kind.label}s`,kind.icon,'#e8eeee',weeks.map(week=>occurrenceEntries(daysOfWeek(week),type).map(({item,date})=>chip(item.icon||kind.icon,item.title,`data-open-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${date}"`)).join(''))));
+    if(groupInMonthlyWeeks('habits'))groupRows.push(groupRow('Hábitos','↻','#e8f1ec',weeks.map(week=>habitEntries(daysOfWeek(week)).map(habitChip).join(''))));
+    if(!areas.length&&!projectRow&&!groupRows.length){$('#monthly-grid').innerHTML=`<table class="weekly-table monthly-table"><thead><tr><th scope="col" class="weekly-corner">Tipo</th>${headers}</tr></thead><tbody><tr><td colspan="${weeks.length+1}" class="monthly-empty">Nenhum item configurado para esta visão neste mês.</td></tr></tbody></table>`;return;}
+    const rows=areas.map(area=>{
       const cells=weeks.map(week=>{
-        const entries=specificAnchors.filter(anchor=>anchor.areaId===area.id&&anchor.monthWeeks.includes(week)).sort((left,right)=>left.title.localeCompare(right.title,'pt-BR'));
+        const weekDates=datesByWeek.get(week)||[];
+        const entries=[...specificAnchors.filter(anchor=>anchor.areaId===area.id&&anchor.monthWeeks.includes(week)),...recurringAnchors.filter(anchor=>anchor.areaId===area.id&&weekDates.some(date=>dayIsScheduled(anchor,date)))].sort((left,right)=>left.title.localeCompare(right.title,'pt-BR'));
         return `<td>${entries.map(anchor=>`<div class="weekly-anchor monthly-anchor" title="${escapeHTML(anchor.description||anchor.title)}"><span aria-hidden="true">${escapeHTML(anchor.icon||'✦')}</span><span>${escapeHTML(anchor.title)}</span></div>`).join('')}</td>`;
       }).join('');
       return `<tr style="--area-color:${escapeHTML(area.color)}"><th scope="row">${anchorAreaLink(area)}</th>${cells}</tr>`;
-    }).join('');
+    }).join('')+projectRow+groupRows.join('');
     $('#monthly-grid').innerHTML=`<table class="weekly-table monthly-table"><thead><tr><th scope="col" class="weekly-corner">Tipo</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
   }
   function renderMonthlyGroups(monthDates){
@@ -1531,16 +1591,16 @@
       return [...found.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.source.name.localeCompare(b.source.name,'pt-BR'));
     };
     const taskItem=({id,date,source})=>{const completed=taskOccurrenceStatus(source)==='completed';return `<button type="button" class="monthly-group-item${completed?' is-done':''}" data-open-task="${escapeHTML(id)}" data-task-date="${date}"><span class="monthly-group-date">${dateLabel(date)}</span><span class="monthly-group-copy"><strong>${escapeHTML(source.name)}</strong></span>${completed?'<span class="monthly-group-done" aria-hidden="true">✓</span>':''}</button>`;};
-    const monthlyCards=MONTHLY_TASK_FREQUENCIES.map(frequency=>card(`Tarefas ${TASK_FREQUENCY_PLURAL[frequency].toLowerCase()}`,'▦','#e6e9f3',collectTasks(task=>!task.consultation&&task.kind!=='block'&&task.frequency===frequency).map(taskItem)));
+    const monthlyCards=groupInMonthly('tasks-monthly')?MONTHLY_TASK_FREQUENCIES.map(frequency=>card(`Tarefas ${TASK_FREQUENCY_PLURAL[frequency].toLowerCase()}`,'▦','#e6e9f3',collectTasks(task=>!task.consultation&&task.kind!=='block'&&task.frequency===frequency).map(taskItem))):[];
     const occurrenceCards=Object.entries(OCCURRENCE_TYPES).map(([type,kind])=>{
+      if(!groupInMonthly(`occurrence-${type}`))return'';
       const items=state.occurrences.filter(item=>!item.deleted&&item.type===type).map(item=>({item,dates:occurrenceViewDatesInMonth(item,monthKey).filter(date=>occurrenceVisibleOnDate(item,date))})).filter(entry=>entry.dates.length).sort((a,b)=>a.dates[0].localeCompare(b.dates[0])||a.item.title.localeCompare(b.item.title,'pt-BR'));
       return card(`${kind.label}s`,kind.icon,'#e8e6f2',items.map(({item,dates})=>`<button type="button" class="monthly-group-item" data-open-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${dates[0]}"><span class="monthly-group-date">${dateLabel(dates[0])}</span><span class="monthly-group-copy"><strong>${escapeHTML(item.title)}</strong>${dates.length>1?`<small>até ${dateLabel(dates[dates.length-1])}</small>`:''}</span></button>`));
     });
-    const monthHabits=activeHabits();
-    const habitCard=card('Hábitos','↻','#e8f1ec',monthHabits.map(({project,task})=>{const progress=habitProgress(task,monthKey);return `<button type="button" class="monthly-group-item habit-item" style="--habit-color:${escapeHTML(projectAreaColor(project))}" data-open-habit="${escapeHTML(task.id)}" data-open-habit-month="${monthKey}" data-project-id="${escapeHTML(project.id)}"><span class="monthly-group-date">${progress.percent===null?'—':`${Math.round(progress.percent)}%`}</span><span class="monthly-group-copy"><strong>${escapeHTML(task.title)}</strong><small>${progress.expected?`${progress.done}/${progress.expected}${progress.prorated?' até hoje':' no mês'}`:'sem esperado'} · ${escapeHTML(project.title)}</small></span></button>`;}));
+    const habitCard=groupInMonthly('habits')?card('Hábitos','↻','#e8f1ec',activeHabits().map(({project,task})=>{const progress=habitProgress(task,monthKey);return `<button type="button" class="monthly-group-item habit-item" style="--habit-color:${escapeHTML(projectAreaColor(project))}" data-open-habit="${escapeHTML(task.id)}" data-open-habit-month="${monthKey}" data-project-id="${escapeHTML(project.id)}"><span class="monthly-group-date">${progress.percent===null?'—':`${Math.round(progress.percent)}%`}</span><span class="monthly-group-copy"><strong>${escapeHTML(task.title)}</strong><small>${progress.expected?`${progress.done}/${progress.expected}${progress.prorated?' até hoje':' no mês'}`:'sem esperado'} · ${escapeHTML(project.title)}</small></span></button>`;})):'';
     const monthProjectOccurrences=groupInMonthly('project-occurrences')?monthDates.flatMap(date=>projectOccurrenceEntriesForDate(date).map(entry=>projectOccurrenceGroupItem(entry,date))):[];
     const monthProjectOccurrenceCard=card('Atividades de projetos','◈','#e6eef7',monthProjectOccurrences);
-    const cards=[actionCard('action','Ações','✦','#f3e6d7'),actionCard('study','Estudos','✎','#e8e7f3'),actionCard('leisure','Lazer','♡','#f4e1e9'),...monthlyCards,...occurrenceCards,habitCard,monthProjectOccurrenceCard].filter(Boolean);
+    const cards=[groupInMonthly('actions')?actionCard('action','Ações','✦','#f3e6d7'):'',groupInMonthly('studies')?actionCard('study','Estudos','✎','#e8e7f3'):'',groupInMonthly('leisure')?actionCard('leisure','Lazer','♡','#f4e1e9'):'',...monthlyCards,...occurrenceCards,habitCard,monthProjectOccurrenceCard].filter(Boolean);
     $('#monthly-groups').innerHTML=cards.length?cards.join(''):'<div class="empty-state"><span>▦</span><h3>Nenhum item neste mês</h3><p>Ações, tarefas e acontecimentos do mês aparecem aqui.</p></div>';
   }
   function recordTypeTargetOptions(kind){
@@ -2445,17 +2505,21 @@
   function viewMatrixToggle(type,attrs,checked,label){
     return `<label class="matrix-toggle"><input type="${type}" ${attrs} ${checked?'checked':''}><span class="settings-check" aria-hidden="true"></span><span class="sr-only">${escapeHTML(label)}</span></label>`;
   }
-  function viewMatrixEmpty(){return '<span class="matrix-na" aria-hidden="true">—</span>';}
+  function viewMatrixEmpty(){return '<span class="matrix-na" title="Este elemento não aparece nesta visão" aria-label="Não se aplica">—</span>';}
   function renderViewSettings(){
     const meta=new Map(DAILY_VIEW_GROUPS.map(([key,label,,weekly,timeline,monthly])=>[key,{label,weekly,timeline,monthly}])),areas=orderedAreas();
     const groupRow=key=>{
       const data=meta.get(key);if(!data)return'';
       const primary=dailyViewOfGroup(key)==='primary',id=escapeHTML(key);
-      return `<div class="daily-view-group-row views-matrix" data-view-group-row="${id}"><strong>${escapeHTML(data.label)}</strong>${data.timeline?viewMatrixToggle('checkbox',`data-view-group-timeline="${id}"`,groupInTimeline(key),'Cronograma'):viewMatrixEmpty()}${viewMatrixToggle('radio',`name="view-day-${id}" value="primary" data-view-group-day="${id}"`,primary,'Principal')}${viewMatrixToggle('radio',`name="view-day-${id}" value="secondary" data-view-group-day="${id}"`,!primary,'Secundária')}${data.weekly?viewMatrixToggle('checkbox',`data-view-group-weekly="${id}"`,groupInWeekly(key),'Semanal'):viewMatrixEmpty()}${data.monthly?viewMatrixToggle('checkbox',`data-view-group-monthly="${id}"`,groupInMonthly(key),'Mensal'):viewMatrixEmpty()}</div>`;
+      const weeklyDays=data.weekly?viewMatrixToggle('checkbox',`data-view-group-weekly-days="${id}"`,groupInWeeklyDays(key),'Semanal · Dias'):viewMatrixEmpty();
+      const weeklyGroups=data.weekly?viewMatrixToggle('checkbox',`data-view-group-weekly-groups="${id}"`,groupInWeeklyGroups(key),'Semanal · Semana'):viewMatrixEmpty();
+      const monthlyWeeks=data.monthly?viewMatrixToggle('checkbox',`data-view-group-monthly-weeks="${id}"`,groupInMonthlyWeeks(key),'Mensal · Semanas'):viewMatrixEmpty();
+      const monthlyGroups=data.monthly?viewMatrixToggle('checkbox',`data-view-group-monthly="${id}"`,groupInMonthly(key),'Mensal · Mês'):viewMatrixEmpty();
+      return `<div class="daily-view-group-row views-matrix" data-view-group-row="${id}"><strong>${escapeHTML(data.label)}</strong>${data.timeline?viewMatrixToggle('checkbox',`data-view-group-timeline="${id}"`,groupInTimeline(key),'Cronograma'):viewMatrixEmpty()}${viewMatrixToggle('radio',`name="view-day-${id}" value="primary" data-view-group-day="${id}"`,primary,'Principal')}${viewMatrixToggle('radio',`name="view-day-${id}" value="secondary" data-view-group-day="${id}"`,!primary,'Secundária')}${weeklyDays}${weeklyGroups}${monthlyWeeks}${monthlyGroups}</div>`;
     };
     const anchorRow=area=>{
       const id=escapeHTML(area.id),primary=area.dailyView!=='secondary';
-      return `<div class="daily-view-group-row views-matrix" data-view-anchor-row="${id}"><strong>${escapeHTML(area.name)}</strong>${viewMatrixToggle('checkbox',`data-view-anchor-timeline="${id}"`,area.timelineView!==false,'Cronograma')}${viewMatrixToggle('radio',`name="view-anchor-day-${id}" value="primary" data-view-anchor-day="${id}"`,primary,'Principal')}${viewMatrixToggle('radio',`name="view-anchor-day-${id}" value="secondary" data-view-anchor-day="${id}"`,!primary,'Secundária')}${viewMatrixToggle('checkbox',`data-view-anchor-weekly="${id}"`,area.weeklyView!==false,'Semanal')}${viewMatrixToggle('checkbox',`data-view-anchor-monthly="${id}"`,area.monthlyView!==false,'Mensal')}</div>`;
+      return `<div class="daily-view-group-row views-matrix" data-view-anchor-row="${id}"><strong>${escapeHTML(area.name)}</strong>${viewMatrixToggle('checkbox',`data-view-anchor-timeline="${id}"`,area.timelineView!==false,'Cronograma')}${viewMatrixToggle('radio',`name="view-anchor-day-${id}" value="primary" data-view-anchor-day="${id}"`,primary,'Principal')}${viewMatrixToggle('radio',`name="view-anchor-day-${id}" value="secondary" data-view-anchor-day="${id}"`,!primary,'Secundária')}${viewMatrixToggle('checkbox',`data-view-anchor-weekly="${id}"`,area.weeklyView!==false,'Semanal · Dias')}${viewMatrixEmpty()}${viewMatrixToggle('checkbox',`data-view-anchor-monthly="${id}"`,area.monthlyView!==false,'Mensal · Semanas')}${viewMatrixEmpty()}</div>`;
     };
     $('#daily-view-groups').innerHTML=VIEW_GROUP_SECTIONS.map(section=>`<div class="settings-matrix-group">${escapeHTML(section.label)}</div>${section.anchors?(areas.map(anchorRow).join('')||'<p class="planner-empty">Nenhum tipo de âncora cadastrado.</p>'):section.keys.map(groupRow).join('')}`).join('');
   }
@@ -3520,8 +3584,10 @@
     for(const [key,,defaultView,weeklySupported,timelineSupported,monthlySupported] of DAILY_VIEW_GROUPS){
       const previous=state.dailyViews[key]||{};
       const primary=Boolean($(`[data-view-group-day="${key}"][value="primary"]`)?.checked),secondary=Boolean($(`[data-view-group-day="${key}"][value="secondary"]`)?.checked);
-      const next={view:primary?'primary':secondary?'secondary':(previous.view==='primary'?'primary':'secondary'),weekly:weeklySupported?Boolean($(`[data-view-group-weekly="${key}"]`)?.checked):false,timeline:timelineSupported?Boolean($(`[data-view-group-timeline="${key}"]`)?.checked):false,monthly:monthlySupported?Boolean($(`[data-view-group-monthly="${key}"]`)?.checked):false};
-      const updated=previous.view!==next.view||previous.weekly!==next.weekly||previous.timeline!==next.timeline||previous.monthly!==next.monthly;
+      const weeklyDays=weeklySupported?Boolean($(`[data-view-group-weekly-days="${key}"]`)?.checked):false,weeklyGroups=weeklySupported?Boolean($(`[data-view-group-weekly-groups="${key}"]`)?.checked):false;
+      const monthlyWeeks=monthlySupported?Boolean($(`[data-view-group-monthly-weeks="${key}"]`)?.checked):false,monthlyGroups=monthlySupported?Boolean($(`[data-view-group-monthly="${key}"]`)?.checked):false;
+      const next={view:primary?'primary':secondary?'secondary':(previous.view==='primary'?'primary':'secondary'),weekly:weeklyDays&&weeklyGroups,weeklyDays,weeklyGroups,timeline:timelineSupported?Boolean($(`[data-view-group-timeline="${key}"]`)?.checked):false,monthly:monthlyGroups,monthlyWeeks};
+      const updated=previous.view!==next.view||previous.weeklyDays!==next.weeklyDays||previous.weeklyGroups!==next.weeklyGroups||previous.weekly!==next.weekly||previous.timeline!==next.timeline||previous.monthly!==next.monthly||previous.monthlyWeeks!==next.monthlyWeeks;
       state.dailyViews[key]={...next,updatedAt:updated?now:(previous.updatedAt||'')};
       if(updated)changed=true;
     }
@@ -5234,7 +5300,7 @@
     const menuLayout=structuredClone((useRightMenuLayout?b.menuLayout:a.menuLayout)||{order:[],hidden:[],updatedAt:''});
     if(!Array.isArray(menuLayout.order))menuLayout.order=[];
     if(!Array.isArray(menuLayout.hidden))menuLayout.hidden=[];
-    return {version:14,dailyViews,dailyViewsUpdatedAt,menuIcons,menuIconsUpdatedAt,menuLayout,leisureTypes,routines:[...routines.values()],tasks,actions,occurrences,actionAreas,projects,areas,anchors,closedProjectMonths,everClosedProjectMonths,closedProjectMonthsUpdatedAt,history,taskHistory,dayNotes,weekNotes,monthNotes,weekRegistries,monthRegistries,recordTypes,globalEntries};
+    return {version:17,dailyViews,dailyViewsUpdatedAt,menuIcons,menuIconsUpdatedAt,menuLayout,leisureTypes,routines:[...routines.values()],tasks,actions,occurrences,actionAreas,projects,areas,anchors,closedProjectMonths,everClosedProjectMonths,closedProjectMonthsUpdatedAt,history,taskHistory,dayNotes,weekNotes,monthNotes,weekRegistries,monthRegistries,recordTypes,globalEntries};
   }
   function configured() { const c=window.ANCORA_SUPABASE;return Boolean(window.supabase?.createClient&&c?.url&&c?.anonKey); }
   function configureSupabase() {
@@ -5610,12 +5676,24 @@
   function projectOccurrenceCard(entry,options={}){
     const{project,task,occurrence,date}=entry,virtual=!occurrence,result=virtual?'scheduled':(occurrence.result||'scheduled'),value=virtual?null:projectValue(occurrence.progress),color=projectAreaColor(project)||task.color||'#6657e8',rescheduled=!virtual&&occurrence.expectedDate&&occurrence.expectedDate!==occurrence.date;
     const attrs=virtual?`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-date="${escapeHTML(date)}"`:`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-id="${escapeHTML(occurrence.id)}" data-app-occurrence-date="${escapeHTML(date||occurrence.date)}"`;
-    return `<button type="button" class="project-occurrence-card is-${escapeHTML(result)}${virtual?' is-next':''}${rescheduled?' is-rescheduled':''}" style="--project-occ-color:${escapeHTML(color)}" ${attrs} title="${escapeHTML(`${task.title||''} · ${project.title||''}${rescheduled?` · Remarcada de ${occurrence.expectedDate}`:''}`)}"><span class="project-occurrence-card-top"><small>${escapeHTML(task.code||'')}</small><span class="project-occurrence-card-status">${escapeHTML(PROJECT_OCCURRENCE_RESULT_LABELS[result]||result)}</span></span><strong>${escapeHTML(task.title||'Atividade')}</strong>${virtual?'<span class="occurrence-flag is-next">Próxima</span>':''}${rescheduled?'<span class="occurrence-flag is-rescheduled">Remarcada</span>':''}<small class="project-occurrence-card-meta">${options.showDate?`${escapeHTML(fmtDate(date,{day:'2-digit',month:'short'}))} · `:''}${escapeHTML(project.title||'')}${value!==null?` · ${Math.round(value)}%`:''}</small></button>`;
+    return `<button type="button" class="project-occurrence-card is-${escapeHTML(result)}${result!=='scheduled'?' is-done':''}${virtual?' is-next':''}${rescheduled?' is-rescheduled':''}" style="--project-occ-color:${escapeHTML(color)}" ${attrs} title="${escapeHTML(`${task.title||''} · ${project.title||''}${rescheduled?` · Remarcada de ${occurrence.expectedDate}`:''}`)}"><span class="project-occurrence-card-top"><small>${escapeHTML(task.code||'')}</small><span class="project-occurrence-card-status">${escapeHTML(PROJECT_OCCURRENCE_RESULT_LABELS[result]||result)}</span></span><strong>${escapeHTML(task.title||'Atividade')}</strong>${virtual?'<span class="occurrence-flag is-next">Próxima</span>':''}${rescheduled?'<span class="occurrence-flag is-rescheduled">Remarcada</span>':''}<small class="project-occurrence-card-meta">${options.showDate?`${escapeHTML(fmtDate(date,{day:'2-digit',month:'short'}))} · `:''}${escapeHTML(project.title||'')}${value!==null?` · ${Math.round(value)}%`:''}</small></button>`;
+  }
+  function projectOccurrencePlannerRow(entry){
+    const{project,task,occurrence,date}=entry,virtual=!occurrence,result=virtual?'scheduled':(occurrence.result||'scheduled'),value=virtual?null:projectValue(occurrence.progress),rescheduled=!virtual&&occurrence.expectedDate&&occurrence.expectedDate!==occurrence.date,status=PROJECT_OCCURRENCE_RESULT_LABELS[result]||result;
+    const attrs=virtual?`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-date="${escapeHTML(date)}"`:`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-id="${escapeHTML(occurrence.id)}" data-app-occurrence-date="${escapeHTML(date||occurrence.date)}"`;
+    const meta=[task.code,project.title].filter(Boolean).join(' · '),valueText=value!==null?`${Math.round(value)}%`:'',detail=[meta,valueText].filter(Boolean).join(' · ');
+    return `<button type="button" class="planner-item project-occurrence-planner is-${escapeHTML(result)}${result!=='scheduled'?' is-done':''}${virtual?' is-next':''}${rescheduled?' is-rescheduled':''}" ${attrs}><span class="planner-item-icon" aria-hidden="true">◈</span><span class="project-occurrence-planner-copy"><span class="project-occurrence-planner-title"><strong>${escapeHTML(task.title||'Atividade')}</strong>${virtual?'<small class="occurrence-flag is-next">Próxima</small>':''}${rescheduled?'<small class="occurrence-flag is-rescheduled">Remarcada</small>':''}</span>${detail?`<small>${escapeHTML(detail)}</small>`:''}</span><span class="project-occurrence-planner-status is-${escapeHTML(result)}">${escapeHTML(status)}</span></button>`;
+  }
+  function projectOccurrenceCompactChip(entry,date,extraClass=''){
+    const{project,task,occurrence}=entry,virtual=!occurrence,result=virtual?'scheduled':(occurrence.result||'scheduled'),rescheduled=!virtual&&occurrence.expectedDate&&occurrence.expectedDate!==occurrence.date,status=PROJECT_OCCURRENCE_RESULT_LABELS[result]||result;
+    const attrs=virtual?`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-date="${escapeHTML(date)}"`:`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-id="${escapeHTML(occurrence.id)}" data-app-occurrence-date="${escapeHTML(date||occurrence.date)}"`;
+    const title=`${task.title||'Atividade'} · ${status}${project.title?` · ${project.title}`:''}${rescheduled?' · Remarcada':''}${virtual?' · Próxima':''}`;
+    return `<button type="button" class="weekly-anchor${extraClass?` ${extraClass}`:''} project-occurrence-compact-chip is-${escapeHTML(result)}${result!=='scheduled'?' is-done':''}" ${attrs} title="${escapeHTML(title)}"><span aria-hidden="true">◈</span><span>${escapeHTML(task.title||'Atividade')}</span></button>`;
   }
   function projectOccurrenceGroupItem(entry,date){
     const{project,task,occurrence}=entry,virtual=!occurrence,result=occurrence?.result||'scheduled',value=occurrence?projectValue(occurrence.progress):null,rescheduled=!virtual&&occurrence.expectedDate&&occurrence.expectedDate!==occurrence.date;
     const attrs=occurrence?`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-id="${escapeHTML(occurrence.id)}" data-app-occurrence-date="${escapeHTML(date)}"`:`data-app-project-occurrence="${escapeHTML(task.id)}" data-app-project-id="${escapeHTML(project.id)}" data-app-occurrence-date="${escapeHTML(date)}"`;
-    return `<button type="button" class="monthly-group-item project-occurrence-group-item is-${escapeHTML(result)}${virtual?' is-next':''}${rescheduled?' is-rescheduled':''}" ${attrs}><span class="monthly-group-date">${escapeHTML(fmtDate(date,{day:'2-digit',month:'short'}))}</span><span class="monthly-group-copy"><strong>${escapeHTML(task.title||'Atividade')}</strong><small>${escapeHTML(task.code||'')} · ${escapeHTML(project.title||'')} · ${escapeHTML(PROJECT_OCCURRENCE_RESULT_LABELS[result]||result)}${virtual?' · Próxima':''}${rescheduled?` · Remarcada de ${escapeHTML(fmtDate(occurrence.expectedDate,{day:'2-digit',month:'short'}))}`:''}${value!==null?` · ${Math.round(value)}%`:''}</small></span></button>`;
+    return `<button type="button" class="monthly-group-item project-occurrence-group-item is-${escapeHTML(result)}${result!=='scheduled'?' is-done':''}${virtual?' is-next':''}${rescheduled?' is-rescheduled':''}" ${attrs}><span class="monthly-group-date">${escapeHTML(fmtDate(date,{day:'2-digit',month:'short'}))}</span><span class="monthly-group-copy"><strong>${escapeHTML(task.title||'Atividade')}</strong><small>${escapeHTML(task.code||'')} · ${escapeHTML(project.title||'')} · ${escapeHTML(PROJECT_OCCURRENCE_RESULT_LABELS[result]||result)}${virtual?' · Próxima':''}${rescheduled?` · Remarcada de ${escapeHTML(fmtDate(occurrence.expectedDate,{day:'2-digit',month:'short'}))}`:''}${value!==null?` · ${Math.round(value)}%`:''}</small></span></button>`;
   }
   function projectOccurrenceItems(task){
     const occurrences=(task.occurrences||[]).filter(item=>item.date).map(item=>({...item,virtual:false})),covered=new Set(occurrences.map(item=>item.expectedDate||item.date)),next=task.status==='Concluída'?null:recurringNextOccurrence(task),items=[...occurrences,...(next&&!covered.has(next.date)?[next]:[])];

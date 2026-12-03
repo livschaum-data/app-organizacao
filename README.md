@@ -17,7 +17,7 @@ As seções se organizam por função, mesmo que o menu lateral continue sendo u
 - **Processos base:** Processos, Rotinas e Tarefas.
 - **Configuração:** preferências de visão, categorias e menu.
 
-A Configuração tem três abas: **Visões**, **Categorias** e **Menu**. Em Visões, uma única matriz define o que aparece no Cronograma, na Principal (Visão diária), na Secundária, na Semanal e na Mensal. Categorias reúne áreas do app, tipos de âncora e tipos de lazer. Menu permite ajustar ícones, ordem e visibilidade das seções; a Configuração permanece sempre visível no fim do menu. As alterações são aplicadas ao clicar em **Salvar alterações**.
+A Configuração tem três abas: **Visões**, **Categorias** e **Menu**. Em Visões, uma única matriz define o que aparece no Cronograma, na Principal, na Secundária, na Semanal · Dias, na Semanal · Semana, na Mensal · Semanas e na Mensal · Mês. As colunas **Semanal · Dias** e **Semanal · Semana** controlam, respectivamente, a grade semanal e os cartões da aba Semana. As colunas **Mensal · Semanas** e **Mensal · Mês** controlam, respectivamente, a grade de âncoras/atividades de projetos e os cartões do mês. Categorias reúne áreas do app, tipos de âncora e tipos de lazer. Menu permite ajustar ícones, ordem e visibilidade das seções; a Configuração permanece sempre visível no fim do menu. As alterações são aplicadas ao clicar em **Salvar alterações**.
 
 ## Configurar sincronização
 
@@ -62,7 +62,7 @@ Todas as semanas do app vão de **segunda a domingo**. A **Semana 1** é a prime
 
 A **Visão semanal** distribui as âncoras pelos dias. O cabeçalho indica a semana do mês (Semana 1, 2 etc.), usando a mesma regra de semanas do restante do app. A aba **Semana** mostra o mesmo período em cartões por grupo: ações, estudos, lazer, tarefas com frequência mensal ou maior e cada tipo de acontecimento, com a data de cada item. Âncoras, rotinas, consultas, tarefas semanais, quinzenais e blocos ficam de fora dessa aba.
 
-A **Visão mensal** organiza as âncoras com semanas específicas nas colunas Semana 1 a Semana 5 e as áreas nas linhas. Âncoras configuradas para todas as semanas não entram nessa visão. As semanas seguem a mesma regra do cadastro de âncoras: de segunda a domingo, com a Semana 1 sendo a primeira que tem pelo menos quatro dias no mês escolhido. Os cabeçalhos usam a paleta azul enviada como referência. A aba **Mês** mostra o mesmo período em cartões por grupo: ações, estudos, lazer, tarefas com frequência mensal ou maior e cada tipo de acontecimento, com a data de cada item. Âncoras, rotinas, consultas, tarefas semanais, quinzenais e blocos ficam de fora dessa aba.
+A **Visão mensal** organiza as âncoras com semanas específicas nas colunas Semana 1 a Semana 5 e repete as âncoras por dia da semana ou por mês em cada semana em que ocorrem, com as áreas nas linhas. As semanas seguem a mesma regra do cadastro de âncoras: de segunda a domingo, com a Semana 1 sendo a primeira que tem pelo menos quatro dias no mês escolhido. Os cabeçalhos usam a paleta azul enviada como referência. A aba **Semanas** também pode mostrar, em linhas próprias, tarefas mensais, ações, estudos, lazer, acontecimentos e hábitos, conforme a configuração. A aba **Mês** mostra o mesmo período em cartões por grupo: ações, estudos, lazer, tarefas com frequência mensal ou maior e cada tipo de acontecimento, com a data de cada item. Âncoras, rotinas, consultas, tarefas semanais, quinzenais e blocos ficam de fora dos cartões do mês.
 
 ## Lazer
 
