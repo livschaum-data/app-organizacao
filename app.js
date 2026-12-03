@@ -312,6 +312,7 @@
   let activeOccurrenceId = null;
   let activeOccurrenceDate = '';
   let activeOccurrenceKey = '';
+  let activeActionId = null;
   let currentSection = 'timeline';
   let taskFocusOriginSection = 'planner';
   let supabaseClient = null, session = null, syncTimer = null, saving = false, saveAgain = false, recoveryMode = false, pendingRecovery = false;
@@ -404,9 +405,14 @@
       if(typeof action.seasonOf!=='string')action.seasonOf='';
       if(!Number.isFinite(Number(action.season)))action.season=null;
       if(typeof action.parentId!=='string')action.parentId='';
+      if(!Array.isArray(action.history))action.history=[];
+      if(action.history.length>30)action.history=action.history.slice(-30);
       if(!action.createdAt)action.createdAt=action.updatedAt||SEED_TIMESTAMP;
       if(action.completed&&!action.completedAt)action.completedAt=action.completionChangedAt||action.updatedAt||'';
       if(!action.completed)action.completedAt='';
+      if(action.backlog&&!action.leisure&&!action.study){
+        action.schedule='month';action.scheduledMonth='';action.scheduledDate='';action.week=null;action.dueDate='';action.scheduledTime='';action.durationMinutes=null;
+      }
     }
     for(const series of data.actions.filter(action=>!action.deleted&&action.leisure&&!action.seasonOf&&action.season&&action.parentId)){
       const number=Number(series.season);if(!number)continue;
@@ -554,16 +560,38 @@
   function taskFrequencyLabel(frequency){return TASK_FREQUENCY_LABELS[frequency]||'Semanal';}
   function taskFrequencyGroup(frequency){return MONTHLY_TASK_FREQUENCIES.includes(frequency)?'tasks-monthly':frequency==='biweekly'?'tasks-biweekly':'tasks-weekly';}
   function actionIsScheduled(action,date){
-    if(action.deleted)return false;
+    if(action.deleted||action.backlog)return false;
     if(action.schedule==='date')return action.scheduledDate===date;
     if(!action.week)return action.scheduledMonth===date.slice(0,7);
     return action.scheduledMonth===monthWeekPeriod(date).monthKey&&monthWeekMatches(action.week,date);
+  }
+  function actionAppearsOnDay(action,date){
+    return Boolean(action)&&!action.deleted&&!action.backlog&&!action.study&&!action.leisure&&action.schedule==='date'&&action.scheduledDate===date;
   }
   function dailyViewOfGroup(group){return state.dailyViews?.[group]?.view==='primary'?'primary':'secondary';}
   function groupInWeekly(group){return state.dailyViews?.[group]?.weekly!==false;}
   function groupInTimeline(group){return state.dailyViews?.[group]?.timeline!==false;}
   function groupInMonthly(group){return state.dailyViews?.[group]?.monthly!==false;}
   function actionAreaName(action){return state.actionAreas.find(area=>area.id===action.areaId&&!area.deleted)?.name||'';}
+  function actionIsBacklog(action){return Boolean(action)&&!action.deleted&&action.backlog===true&&!action.study&&!action.leisure;}
+  const ACTION_HISTORY_LIMIT=30;
+  function pushActionHistory(action,label,type='update',at=stamp()){
+    if(!action)return;
+    if(!Array.isArray(action.history))action.history=[];
+    action.history.push({at,type,label});
+    if(action.history.length>ACTION_HISTORY_LIMIT)action.history=action.history.slice(-ACTION_HISTORY_LIMIT);
+  }
+  function actionHistoryEntries(action){
+    if(!action)return[];
+    const logged=(Array.isArray(action.history)?action.history:[]).filter(entry=>entry&&entry.at).map(entry=>({at:entry.at,label:entry.label||'Atualização'}));
+    if(logged.length)return logged.sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,ACTION_HISTORY_LIMIT);
+    const fallback=[];
+    if(action.createdAt)fallback.push({at:action.createdAt,label:'Ação criada'});
+    if(action.completedAt)fallback.push({at:action.completedAt,label:'Ação concluída'});
+    else if(action.completionChangedAt)fallback.push({at:action.completionChangedAt,label:'Conclusão atualizada'});
+    if(action.updatedAt&&(!action.createdAt||String(action.updatedAt)>String(action.createdAt)))fallback.push({at:action.updatedAt,label:'Última atualização'});
+    return fallback.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  }
   function orderedActionAreas(){return state.actionAreas.filter(area=>!area.deleted).sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||a.name.localeCompare(b.name,'pt-BR'));}
   function areaNameKey(name){return String(name||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');}
   function areaSlug(name){return areaNameKey(name).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
@@ -578,8 +606,15 @@
     data.actionAreas.push(area);project.areaId=area.id;
   }
   function actionScheduleLabel(action){
+    if(action.backlog)return 'Algum dia';
     if(action.schedule==='date'&&action.scheduledDate)return fmtDate(action.scheduledDate,{day:'numeric',month:'short'});
     return action.week?monthWeekLabel(action.week):'';
+  }
+  function actionScheduleDetail(action){
+    if(action.backlog)return 'Algum dia';
+    if(action.schedule==='date'&&action.scheduledDate)return fmtDate(action.scheduledDate,{day:'numeric',month:'short'});
+    if(action.schedule==='month'&&action.scheduledMonth)return `${action.week?monthWeekLabel(action.week):'Mês inteiro'} · ${fmtDate(`${action.scheduledMonth}-01`,{month:'short',year:'numeric'})}`;
+    return '';
   }
   function taskIsConsultation(task){
     const catalog=state.tasks.find(entry=>entry.id===(task.taskId||task.id));
@@ -901,7 +936,7 @@
   }
   function overdueActions(date=selectedDate){
     const cutoff=date<isoToday()?date:isoToday();
-    return state.actions.filter(action=>!action.deleted&&!action.completed&&!action.study&&!action.leisure&&actionDueDate(action)&&actionDueDate(action)<cutoff).sort((a,b)=>actionDueDate(a).localeCompare(actionDueDate(b))||a.title.localeCompare(b.title,'pt-BR'));
+    return state.actions.filter(action=>!action.deleted&&!action.completed&&!action.study&&!action.leisure&&!action.backlog&&actionDueDate(action)&&actionDueDate(action)<cutoff).sort((a,b)=>actionDueDate(a).localeCompare(actionDueDate(b))||a.title.localeCompare(b.title,'pt-BR'));
   }
   function taskReviewOccurrences(){
     const today=isoToday(),period=$('#task-review-period').value,end=safeDate(today);end.setDate(end.getDate()-1);let start=new Date(end);
@@ -1098,7 +1133,7 @@
     const scheduledRoutines=groupInTimeline('routines')?Object.values(day.routines||{}):[];
     const taskGroup=task=>task.kind==='block'?'blocks':taskIsConsultation(task)?'consultations':taskFrequencyGroup(task.frequency);
     const visibleTasks=Object.values(taskDay.tasks||{}).filter(task=>taskIsVisibleOnDay(task,date)&&groupInTimeline(taskGroup(task)));
-    const scheduledActions=groupInTimeline('actions')?state.actions.filter(action=>!action.study&&!action.leisure&&actionIsScheduled(action,date)):[];
+    const scheduledActions=groupInTimeline('actions')?state.actions.filter(action=>actionAppearsOnDay(action,date)):[];
     const scheduledStudies=groupInTimeline('studies')?state.actions.filter(action=>action.study&&actionIsScheduled(action,date)):[];
     const scheduledLeisure=groupInTimeline('leisure')?state.actions.filter(action=>action.leisure&&leisureIsScheduled(action,date)):[];
     const timed=[...scheduledRoutines.map(routine=>({...routine,type:'routine',id:routine.routineId})),...visibleTasks.map(task=>({...task,type:'task',id:task.taskId})),...scheduledAnchors.map(anchor=>({...anchor,type:'anchor',name:anchor.title,color:areaById.get(anchor.areaId)?.color||'#8eada8'})),...scheduledActions.map(action=>({...action,type:'action',name:actionDisplayTitle(action)})),...scheduledStudies.map(action=>({...action,type:'study',name:actionDisplayTitle(action)})),...scheduledLeisure.map(action=>({...action,type:'leisure',name:leisureDisplayTitle(action)}))].filter(hasTime).sort((a,b)=>a.scheduledTime.localeCompare(b.scheduledTime));
@@ -1205,7 +1240,7 @@
       const list=[...groups.values()].sort((a,b)=>a.instances[0].date.localeCompare(b.instances[0].date)||a.item.title.localeCompare(b.item.title,'pt-BR')),short=value=>fmtDate(value,{day:'2-digit',month:'2-digit'});
       return `<section class="planner-block planner-block-occurrences planner-overdue planner-overdue-occurrences"><h2><span class="planner-heading-icon" aria-hidden="true">◉</span><span>Acontecimentos vencidos</span><span class="planner-overdue-count" title="${list.length} ${list.length===1?'acontecimento':'acontecimentos'} · ${entries.length} ${entries.length===1?'pendência':'pendências'}">${list.length}</span></h2><div class="planner-block-body">${list.map(({item,instances})=>{const kind=OCCURRENCE_TYPES[item.type]||OCCURRENCE_TYPES.reminder,count=instances.length,first=instances[0],subtitle=count===1?`1 pendência em ${short(first.date)}`:`${count} pendências · desde ${short(first.date)}`;return `<details class="planner-overdue-item"><summary aria-label="${escapeHTML(item.title)} — ${count} ${count===1?'pendência':'pendências'}. Mostrar datas."><span class="planner-item-icon" aria-hidden="true">${escapeHTML(item.icon||kind.icon)}</span><span class="planner-overdue-copy"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(subtitle)} · ${escapeHTML(kind.label)}</small></span><span class="planner-overdue-arrow" aria-hidden="true">⌄</span></summary><div class="planner-overdue-dates">${instances.map(instance=>`<button type="button" class="planner-overdue-date" data-open-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${escapeHTML(instance.date)}" data-occurrence-key="${escapeHTML(instance.key)}" title="${escapeHTML(fmtDate(instance.date))}" aria-label="${escapeHTML(item.title)} — pendente em ${escapeHTML(fmtDate(instance.date))}. Abrir acontecimento.">${short(instance.date)}</button>`).join('')}</div></details>`;}).join('')}</div></section>`;
     };
-    const actions=state.actions.filter(action=>!action.deleted&&action.schedule==='date'&&action.scheduledDate===selectedDate&&!action.study&&!action.leisure).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
+    const actions=state.actions.filter(action=>actionAppearsOnDay(action,selectedDate)).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
     const studies=state.actions.filter(action=>!action.deleted&&action.study&&action.schedule==='date'&&action.scheduledDate===selectedDate).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
     const leisure=state.actions.filter(action=>!action.deleted&&action.leisure&&leisureIsScheduled(action,selectedDate)).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
     const actionBlock=view=>{const entries=dailyViewOfGroup('actions')===view?actions:[];return entries.length?`<section class="planner-block planner-block-actions"><h2><span class="planner-heading-icon" aria-hidden="true">✦</span><span>Ações</span></h2><div class="planner-block-body">${entries.map(action=>{const area=state.actionAreas.find(entry=>entry.id===action.areaId&&!entry.deleted);return `<div class="planner-item planner-action-item${action.parentId?' is-subaction':''}"><button type="button" class="planner-action-link" data-open-action="${escapeHTML(action.id)}">${escapeHTML(actionDisplayTitle(action))}</button>${area?`<span class="planner-action-area-tag" style="--tag-color:${escapeHTML(area.color||'#dcebe7')};--tag-ink:${plannerHeadingInk(area.color)}">${escapeHTML(area.name)}</span>`:''}</div>`;}).join('')}</div></section>`:'';};
@@ -1320,7 +1355,7 @@
       ['tasks-monthly','Tarefas mensais','#e6e9f3','▦',(_,index)=>MONTHLY_TASK_FREQUENCIES.flatMap(frequency=>taskEntries(index,frequency).map(item=>card(item.done?'✓':item.icon,item.name,`data-open-task="${escapeHTML(item.taskId)}" data-task-week-date="${dates[index]}" aria-label="${escapeHTML(item.name)}${item.done?' — concluída':' — não concluída'}"`,`weekly-task${item.done?' is-done':''}`)))],
       ['blocks','Blocos','#e6edf2','▣',(_,index)=>taskEntries(index,null,'block',false).map(item=>{const result=blockStatusOf(item);return card(result?'✓':item.icon,item.name,`data-open-task="${escapeHTML(item.taskId)}" data-task-week-date="${dates[index]}"`,`weekly-task${result?' is-done':''}`);} )],
       ['consultations','Consultas','#edf0e5','◌',(_,index)=>taskEntries(index,null,'regular',true).map(item=>card(item.icon,item.name,`data-open-task="${escapeHTML(item.taskId)}" data-task-week-date="${dates[index]}"`))],
-      ['actions','Ações','#f3e6d7','✦',(date)=>state.actions.filter(item=>!item.deleted&&!item.study&&!item.leisure&&item.schedule==='date'&&actionIsScheduled(item,date)).map(item=>card(item.icon,actionDisplayTitle(item),`data-open-action="${escapeHTML(item.id)}"`))],
+      ['actions','Ações','#f3e6d7','✦',(date)=>state.actions.filter(item=>!item.deleted&&!item.backlog&&!item.study&&!item.leisure&&item.schedule==='date'&&actionIsScheduled(item,date)).map(item=>card(item.icon,actionDisplayTitle(item),`data-open-action="${escapeHTML(item.id)}"`))],
       ['studies','Estudos','#e8e7f3','✎',(date)=>state.actions.filter(item=>!item.deleted&&item.study&&item.schedule==='date'&&actionIsScheduled(item,date)).map(item=>card(item.icon||'✎',actionDisplayTitle(item),`data-open-study="${escapeHTML(item.id)}"`))],
       ['leisure','Lazer','#f4e1e9','♡',(date)=>state.actions.filter(item=>!item.deleted&&item.leisure&&leisureIsScheduled(item,date)).map(item=>card(item.icon||'♡',leisureDisplayTitle(item),`data-open-leisure="${escapeHTML(item.id)}"`))],
       ['project-occurrences','Ocorrências de projetos','#e6eef7','◈',(date)=>projectOccurrenceEntriesForDate(date).map(entry=>projectOccurrenceCard(entry))],
@@ -1420,7 +1455,7 @@
     };
     const actionSortKey=action=>action.schedule==='date'?action.scheduledDate||'':`${action.scheduledMonth||''}-${String(action.week||0).padStart(2,'0')}`;
     const actionCard=(kind,title,icon,color)=>{
-      const list=state.actions.filter(action=>!action.deleted&&(kind==='action'?!action.study&&!action.leisure:kind==='study'?action.study:action.leisure)&&(kind!=='leisure'||leisureInCalendar(action))&&((action.schedule==='date'&&(action.scheduledDate||'').startsWith(monthKey))||(action.schedule==='month'&&action.scheduledMonth===monthKey))).sort((a,b)=>actionSortKey(a).localeCompare(actionSortKey(b))||a.title.localeCompare(b.title,'pt-BR'));
+      const list=state.actions.filter(action=>!action.deleted&&!action.backlog&&(kind==='action'?!action.study&&!action.leisure:kind==='study'?action.study:action.leisure)&&(kind!=='leisure'||leisureInCalendar(action))&&((action.schedule==='date'&&(action.scheduledDate||'').startsWith(monthKey))||(action.schedule==='month'&&action.scheduledMonth===monthKey))).sort((a,b)=>actionSortKey(a).localeCompare(actionSortKey(b))||a.title.localeCompare(b.title,'pt-BR'));
       return card(title,icon,color,list.map(action=>actionItem(action,kind)));
     };
     const collectTasks=filter=>{
@@ -1891,12 +1926,13 @@
   function actionParentHint(action){const parent=actionParent(action);return parent?`<small class="action-parent-hint">↳ ${escapeHTML(parent.title)}</small>`:'';}
   function actionCard(action){
     const schedule=actionScheduleLabel(action),children=actionChildren(action),parent=actionParent(action);
-    const childList=children.map(child=>`<div class="action-card-child${child.completed?' is-complete':''}"><button type="button" data-toggle-action="${escapeHTML(child.id)}" aria-label="${child.completed?'Reabrir':'Concluir'} ${escapeHTML(child.title)}">${child.completed?'✓':'○'}</button><button type="button" data-edit-action="${escapeHTML(child.id)}"><strong>${child.icon?`${escapeHTML(child.icon)} `:''}${escapeHTML(child.title)}</strong><small>${escapeHTML(actionScheduleLabel(child)||'Sem período')}</small></button></div>`).join('');
-    return `<div class="action-card${action.completed?' is-complete':''}${parent?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action="${escapeHTML(action.id)}"><button type="button" class="action-card-main" data-edit-action="${escapeHTML(action.id)}" title="Abrir ou arrastar para outro mês"><span class="action-card-title">${action.icon?`<span class="action-card-mark">${escapeHTML(action.icon)}</span>`:''}<strong>${escapeHTML(action.title)}</strong></span>${parent?`<small class="action-parent-hint">↳ ${escapeHTML(parent.title)}</small>`:''}${schedule?`<small>${escapeHTML(schedule)}</small>`:''}</button>${children.length?`<details class="action-card-children"><summary>${children.length} ${children.length===1?'subação':'subações'}</summary><div>${childList}<button type="button" class="action-card-add-child" data-add-subaction="${escapeHTML(action.id)}">＋ Nova subação</button></div></details>`:''}</div>`;
+    const childList=children.map(child=>`<div class="action-card-child${child.completed?' is-complete':''}"><button type="button" data-toggle-action="${escapeHTML(child.id)}" aria-label="${child.completed?'Reabrir':'Concluir'} ${escapeHTML(child.title)}">${child.completed?'✓':'○'}</button><button type="button" data-open-action="${escapeHTML(child.id)}"><strong>${child.icon?`${escapeHTML(child.icon)} `:''}${escapeHTML(child.title)}</strong><small>${escapeHTML(actionScheduleDetail(child)||'Sem período')}</small></button></div>`).join('');
+    return `<div class="action-card${action.completed?' is-complete':''}${parent?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action="${escapeHTML(action.id)}"><button type="button" class="action-card-main" data-open-action="${escapeHTML(action.id)}" title="Abrir detalhes ou arrastar para outro mês"><span class="action-card-title">${action.icon?`<span class="action-card-mark">${escapeHTML(action.icon)}</span>`:''}<strong>${escapeHTML(action.title)}</strong></span>${parent?`<small class="action-parent-hint">↳ ${escapeHTML(parent.title)}</small>`:''}${schedule?`<small>${escapeHTML(schedule)}</small>`:''}</button>${children.length?`<details class="action-card-children"><summary>${children.length} ${children.length===1?'subação':'subações'}</summary><div>${childList}<button type="button" class="action-card-add-child" data-add-subaction="${escapeHTML(action.id)}">＋ Nova subação</button></div></details>`:''}</div>`;
   }
   function actionMonth(action){return action.schedule==='date'?action.scheduledDate?.slice(0,7)||'':action.scheduledMonth||'';}
   function actionWeek(action){return action.schedule==='date'&&action.scheduledDate?monthWeekNumber(action.scheduledDate):Number(action.week)||null;}
   function actionDueDate(action){
+    if(action.backlog)return '';
     if(action.dueDate)return action.dueDate;
     if(action.schedule==='date')return action.scheduledDate||'';
     if(!/^\d{4}-\d{2}$/.test(action.scheduledMonth||''))return '';
@@ -1905,7 +1941,7 @@
     for(let day=last;day>=1;day--){const date=`${action.scheduledMonth}-${String(day).padStart(2,'0')}`;if(monthWeekMatches(action.week,date))return date;}
     return '';
   }
-  function actionStatus(action){return action.completed?'Concluída':actionDueDate(action)<isoToday()&&actionDueDate(action)?'Vencida':'Em aberto';}
+  function actionStatus(action){if(action.completed)return 'Concluída';if(action.backlog)return 'Algum dia';return actionDueDate(action)<isoToday()&&actionDueDate(action)?'Vencida':'Em aberto';}
   function renderActionWeekly(actions){
     const dates=weekDates(selectedActionWeekDate);
     $('#action-week-date').value=selectedActionWeekDate;
@@ -1913,9 +1949,9 @@
     const months=new Set(dates.map(date=>date.slice(0,7))),datedActions=actions.filter(action=>action.schedule==='date'&&dates.includes(action.scheduledDate)),undatedActions=actions.filter(action=>action.schedule==='month'&&months.has(action.scheduledMonth)&&(!Number(action.week)||dates.some(date=>monthWeekMatches(action.week,date))));
     const cells=dates.map(date=>{
       const entries=datedActions.filter(action=>actionIsScheduled(action,date));
-      return `<td data-action-week-date="${date}"><div class="weekly-action-dropzone">${entries.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-week="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-edit-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}</button></div>`).join('')}</div></td>`;
+      return `<td data-action-week-date="${date}"><div class="weekly-action-dropzone">${entries.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-week="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-open-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}</button></div>`).join('')}</div></td>`;
     }).join('');
-    const undatedCards=undatedActions.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-week="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-edit-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}<small>${action.week?monthWeekLabel(action.week):'Mês inteiro'}</small></button></div>`).join('');
+    const undatedCards=undatedActions.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-week="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-open-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}<small>${action.week?monthWeekLabel(action.week):'Mês inteiro'}</small></button></div>`).join('');
     $('#actions-content').innerHTML=`<h3 class="action-period-title">${escapeHTML(fmtDate(dates[0],{day:'numeric',month:'short'}))} a ${escapeHTML(fmtDate(dates[6],{day:'numeric',month:'short',year:'numeric'}))}</h3><div class="weekly-scroll"><table class="weekly-table action-week-table action-weekly-table"><thead><tr><th scope="col" class="weekly-corner">Ações</th>${weeklyHeaders(dates,'actions')}<th scope="col" class="monthly-week monthly-week-undated"><span class="monthly-week-pill">não agendadas</span><small>mês ou semana</small></th></tr></thead><tbody><tr style="--area-color:#f3e6d7"><th scope="row"><span class="weekly-area-icon" aria-hidden="true">✦</span><span>Com data</span></th>${cells}<td class="monthly-undated-cell">${undatedCards||'<span class="planner-empty">Nenhuma ação nesta categoria.</span>'}</td></tr></tbody></table></div>`;
   }
   function renderActionMonthly(actions){
@@ -1923,8 +1959,8 @@
     const headers=weeks.map(week=>monthlyWeekHeader(selectedActionMonth,week)).join('');
     const inMonth=action=>action.schedule==='date'?action.scheduledDate?.slice(0,7)===selectedActionMonth:action.scheduledMonth===selectedActionMonth;
     const datedActions=actions.filter(action=>inMonth(action)&&(action.schedule==='date'||(action.schedule==='month'&&Number(action.week)>0))),undatedActions=actions.filter(action=>inMonth(action)&&action.schedule==='month'&&!Number(action.week));
-    const cells=weeks.map(week=>{const weekActions=datedActions.filter(action=>actionWeek(action)===week);return `<td data-action-month-week="${week}">${weekActions.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-monthly="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-edit-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}</button></div>`).join('')}</td>`;}).join('');
-    const undatedCards=undatedActions.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-monthly="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-edit-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}<small>${action.week?monthWeekLabel(action.week):'Mês inteiro'}</small></button></div>`).join('');
+    const cells=weeks.map(week=>{const weekActions=datedActions.filter(action=>actionWeek(action)===week);return `<td data-action-month-week="${week}">${weekActions.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-monthly="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-open-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}</button></div>`).join('')}</td>`;}).join('');
+    const undatedCards=undatedActions.map(action=>`<div class="weekly-action${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-monthly="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-open-action="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${actionParentHint(action)}<small>${action.week?monthWeekLabel(action.week):'Mês inteiro'}</small></button></div>`).join('');
     $('#actions-content').innerHTML=`<h3 class="action-period-title">${escapeHTML(fmtDate(`${selectedActionMonth}-01`,{month:'long',year:'numeric'}))}</h3><div class="weekly-scroll"><table class="weekly-table monthly-table action-monthly-table"><thead><tr><th scope="col" class="weekly-corner">Ações</th>${headers}<th scope="col" class="monthly-week monthly-week-undated"><span class="monthly-week-pill">sem data</span><small>mês inteiro</small></th></tr></thead><tbody>${datedActions.length||undatedActions.length?`<tr style="--area-color:#f3e6d7"><th scope="row"><span class="weekly-area-icon" aria-hidden="true">✦</span><span>Com data</span></th>${cells}<td class="monthly-undated-cell">${undatedCards||'<span class="planner-empty">Nenhuma ação</span>'}</td></tr>`:'<tr><td colspan="${weeks.length+2}" class="monthly-empty">Nenhuma ação neste mês.</td></tr>'}</tbody></table></div>`;
   }
   function renderActionList(actions){
@@ -1945,18 +1981,87 @@
       return (!search||[action.title,action.description,action.notes,actionAreaName(action),actionParent(action)?.title].some(value=>String(value||'').toLocaleLowerCase('pt-BR').includes(search)))
         &&statusMatches
         &&(!selectedAreas.length||selectedAreas.includes(action.areaId))
-        &&(!schedules.length||schedules.includes(action.schedule))
+        &&(!schedules.length||schedules.includes(action.backlog?'backlog':action.schedule))
         &&(!month||actionMonth(action)===month)
         &&(!weeks.length||(action.schedule==='date'&&action.scheduledDate?weeks.some(week=>monthWeekMatches(Number(week),action.scheduledDate)):actionWeekValue!==null&&weeks.includes(String(actionWeekValue))))
         &&within(due,dueFrom,dueTo);
     });
     const multiplier=actionListSort.dir==='desc'?-1:1,missing=value=>value===''||value===null||value===undefined;
-    const sortValue=action=>({title:action.title,parent:actionParent(action)?.title||'',area:actionAreaName(action),month:actionMonth(action),week:actionWeek(action)||'',due:actionDueDate(action),created:(action.createdAt||'').slice(0,10),completed:(action.completedAt||'').slice(0,10),status:{'Vencida':0,'Em aberto':1,'Concluída':2}[actionStatus(action)]??3})[actionListSort.key]??'';
+    const sortValue=action=>({title:action.title,parent:actionParent(action)?.title||'',area:actionAreaName(action),month:actionMonth(action),week:actionWeek(action)||'',due:actionDueDate(action),created:(action.createdAt||'').slice(0,10),completed:(action.completedAt||'').slice(0,10),status:{'Vencida':0,'Em aberto':1,'Algum dia':1,'Concluída':2}[actionStatus(action)]??3})[actionListSort.key]??'';
     filtered.sort((a,b)=>{const left=sortValue(a),right=sortValue(b);if(missing(left)!==missing(right))return missing(left)?1:-1;const result=typeof left==='number'&&typeof right==='number'?left-right:String(left).localeCompare(String(right),'pt-BR',{numeric:true});return result*multiplier||a.title.localeCompare(b.title,'pt-BR');});
     const columns=[['title','Ação'],['parent','Ação mãe'],['area','Área'],['month','Mês'],['week','Semana'],['due','Vencimento'],['created','Criação'],['completed','Conclusão'],['status','Estado']],headers=columns.map(([key,label])=>{const active=actionListSort.key===key,mark=active?(actionListSort.dir==='asc'?'↑':'↓'):'↕';return `<th scope="col" aria-sort="${active?(actionListSort.dir==='asc'?'ascending':'descending'):'none'}"><button type="button" class="record-sort-button${active?' is-sorted':''}" data-sort-action="${key}">${label}<span class="record-sort-mark" aria-hidden="true">${mark}</span></button></th>`;}).join('');
     const dateLabel=value=>value?escapeHTML(fmtDate(value.slice(0,10),{day:'2-digit',month:'2-digit',year:'numeric'})):'—';
-    const rows=filtered.map(action=>{const due=actionDueDate(action),stateLabel=actionStatus(action),parent=actionParent(action);return `<tr class="${action.completed?'is-complete':''}${parent?' is-subaction':''}"><td><div class="action-list-title"><button type="button" class="action-complete-toggle" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}" aria-pressed="${action.completed?'true':'false'}">${action.completed?'✓':''}</button><span>${parent?'<span class="action-tree-mark">↳</span> ':''}${action.icon?`${escapeHTML(action.icon)} `:''}<strong>${escapeHTML(action.title)}</strong></span></div></td><td>${parent?`<button type="button" class="action-parent-link" data-edit-action="${escapeHTML(parent.id)}">${escapeHTML(parent.title)}</button>`:'—'}</td><td>${escapeHTML(actionAreaName(action)||'—')}</td><td>${actionMonth(action)?escapeHTML(fmtDate(`${actionMonth(action)}-01`,{month:'short',year:'numeric'})):'—'}</td><td>${actionWeek(action)?monthWeekLabel(actionWeek(action)):'—'}</td><td>${dateLabel(due)}</td><td>${dateLabel(action.createdAt||'')}</td><td>${dateLabel(action.completedAt||'')}</td><td><span class="action-status is-${stateLabel==='Concluída'?'done':stateLabel==='Vencida'?'late':'open'}">${stateLabel}</span></td><td><button type="button" class="small-edit" data-edit-action="${escapeHTML(action.id)}">Editar</button></td></tr>`;}).join('');
+    const rows=filtered.map(action=>{const due=actionDueDate(action),stateLabel=actionStatus(action),parent=actionParent(action),statusClass=stateLabel==='Concluída'?'done':stateLabel==='Vencida'?'late':stateLabel==='Algum dia'?'backlog':'open';return `<tr class="${action.completed?'is-complete':''}${parent?' is-subaction':''}"><td><div class="action-list-title"><button type="button" class="action-complete-toggle" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}" aria-pressed="${action.completed?'true':'false'}">${action.completed?'✓':''}</button><span>${parent?'<span class="action-tree-mark">↳</span> ':''}${action.icon?`${escapeHTML(action.icon)} `:''}<button type="button" class="action-list-open" data-open-action="${escapeHTML(action.id)}"><strong>${escapeHTML(action.title)}</strong></button></span></div></td><td>${parent?`<button type="button" class="action-parent-link" data-open-action="${escapeHTML(parent.id)}">${escapeHTML(parent.title)}</button>`:'—'}</td><td>${escapeHTML(actionAreaName(action)||'—')}</td><td>${actionMonth(action)?escapeHTML(fmtDate(`${actionMonth(action)}-01`,{month:'short',year:'numeric'})):'—'}</td><td>${actionWeek(action)?monthWeekLabel(actionWeek(action)):'—'}</td><td>${dateLabel(due)}</td><td>${dateLabel(action.createdAt||'')}</td><td>${dateLabel(action.completedAt||'')}</td><td><span class="action-status is-${statusClass}">${stateLabel}</span></td><td><button type="button" class="small-edit" data-edit-action="${escapeHTML(action.id)}">Editar</button></td></tr>`;}).join('');
     $('#actions-content').innerHTML=`<p class="action-list-count">${filtered.length} ${filtered.length===1?'ação encontrada':'ações encontradas'}</p><div class="action-list-scroll action-list-list-scroll"><table class="action-list-table action-list-sortable-table"><thead><tr>${headers}<th scope="col" aria-label="Ações"></th></tr></thead><tbody>${rows||'<tr><td colspan="10" class="action-list-empty">Nenhuma ação corresponde aos filtros.</td></tr>'}</tbody></table></div>`;
+  }
+  function renderActionBacklog(actions){
+    const items=actions.filter(action=>!action.deleted&&actionIsBacklog(action)).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
+    const areaOrder=new Map(orderedActionAreas().map((area,index)=>[area.id,index])),groups=new Map();
+    for(const action of items){const key=action.areaId||'';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(action);}
+    const sorted=[...groups.entries()].sort(([a],[b])=>{if(!a)return 1;if(!b)return -1;return (areaOrder.get(a)??999)-(areaOrder.get(b)??999)||a.localeCompare(b);});
+    const groupHtml=sorted.map(([areaId,entries])=>{
+      const area=state.actionAreas.find(item=>item.id===areaId&&!item.deleted),name=area?.name||'Sem área',color=area?.color||'#dcebe7';
+      return `<section class="action-backlog-group" style="--area-color:${escapeHTML(color)}"><header><span class="area-swatch" style="background:${escapeHTML(color)}"></span><h3>${escapeHTML(name)}</h3><b>${entries.length}</b></header><div class="action-backlog-list">${entries.map(action=>`<article class="action-backlog-card${action.completed?' is-complete':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}"><button type="button" class="action-backlog-check" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}" aria-pressed="${action.completed?'true':'false'}">${action.completed?'✓':'○'}</button><button type="button" class="action-backlog-main" data-open-action="${escapeHTML(action.id)}"><span class="action-backlog-title">${action.icon?`${escapeHTML(action.icon)} `:''}<strong>${escapeHTML(actionDisplayTitle(action))}</strong></span><small>${escapeHTML(action.description||'Sem descrição')}</small></button><button type="button" class="action-backlog-schedule" data-schedule-action="${escapeHTML(action.id)}">Agendar</button></article>`).join('')}</div></section>`;
+    }).join('');
+    const monthLabel=fmtDate(`${selectedActionMonth}-01`,{month:'long',year:'numeric'});
+    return `<div class="action-backlog-intro"><div><div class="eyebrow">FORA DO CALENDÁRIO</div><h3>Algum dia</h3><p>Planos que ainda não têm data. Escolha “Agendar” para levar uma ação ao mês de ${escapeHTML(monthLabel)}.</p></div><div class="action-backlog-tools"><span class="action-backlog-count">${items.length} ${items.length===1?'ação':'ações'}</span><label class="action-backlog-month"><span>Mês para agendar</span><input type="month" id="action-backlog-month" value="${escapeHTML(selectedActionMonth)}" aria-label="Mês para agendar ações do Algum dia"></label></div></div>${groupHtml||'<div class="empty-state"><span>✦</span><h3>Nada guardado para algum dia</h3><p>Use “＋ Nova ação” e marque “Guardar em Algum dia” para tirar um plano do calendário sem perdê-lo.</p></div>'}`;
+  }
+  function actionFocusStamp(value){
+    if(!value)return '—';
+    const text=String(value),hasTime=/T\d{2}:\d{2}/.test(text),parsed=hasTime?new Date(text):safeDate(text);
+    if(Number.isNaN(parsed.getTime()))return '—';
+    return fmtDate(parsed,{day:'2-digit',month:'2-digit',year:'numeric',...(hasTime?{hour:'2-digit',minute:'2-digit'}:{})});
+  }
+  function actionFocusStatusClass(status){return status==='Concluída'?'done':status==='Vencida'?'late':status==='Algum dia'?'backlog':'open';}
+  function renderActionFocus(){
+    if(!activeActionId)return;
+    const action=state.actions.find(entry=>entry.id===activeActionId&&!entry.deleted);
+    if(!action){$('#action-focus-dialog').close();return;}
+    const parent=actionParent(action),area=state.actionAreas.find(item=>item.id===action.areaId&&!item.deleted),children=actionChildren(action),done=children.filter(child=>child.completed).length,status=actionStatus(action),due=actionDueDate(action),statusClass=actionFocusStatusClass(status);
+    $('#action-focus-dialog').style.setProperty('--routine-color',action.color||'#bbdcd8');
+    $('#action-focus-eyebrow').textContent=`${parent?'SUBAÇÃO':'AÇÃO'} · ${status.toLocaleUpperCase('pt-BR')}`;
+    $('#action-focus-icon').textContent=action.icon||'✦';
+    $('#action-focus-name').textContent=action.title;
+    $('#action-focus-count').textContent=[actionScheduleDetail(action)||'Sem período',parent?`subação de ${parent.title}`:'',children.length?`${done} de ${children.length} subações` : ''].filter(Boolean).join(' · ');
+    const progress=children.length?Math.round(done/children.length*100):0;
+    $('#action-focus-progress-wrap').classList.toggle('hidden',!children.length);
+    $('#action-focus-progress-bar').style.width=`${progress}%`;
+    $('#action-focus-description-section').classList.toggle('hidden',!action.description);
+    $('#action-focus-description').textContent=action.description||'';
+    const rows=[
+      ['Área',area?`<span class="planner-action-area-tag" style="--tag-color:${escapeHTML(area.color||'#dcebe7')};--tag-ink:${escapeHTML(plannerHeadingInk(area.color))}">${escapeHTML(area.name)}</span>`:'—'],
+      ['Agendamento',escapeHTML(actionScheduleDetail(action)||'—')],
+      ['Vencimento',due?escapeHTML(fmtDate(due,{day:'2-digit',month:'2-digit',year:'numeric'})):'—'],
+      ['Horário',action.scheduledTime?`${escapeHTML(action.scheduledTime)}${action.durationMinutes?` · ${escapeHTML(String(action.durationMinutes))} min`:''}`:'—'],
+      ['Ação mãe',parent?`<button type="button" class="action-parent-link" data-open-action="${escapeHTML(parent.id)}">${escapeHTML(parent.title)}</button>`:'—'],
+      ['Situação',`<span class="action-status is-${statusClass}">${escapeHTML(status)}</span>`],
+      ['Criada em',escapeHTML(actionFocusStamp(action.createdAt))],
+      ['Concluída em',action.completedAt?escapeHTML(actionFocusStamp(action.completedAt)):'—']
+    ];
+    $('#action-focus-details').innerHTML=rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    const showSubactions=!action.parentId;
+    $('#action-focus-subactions-section').classList.toggle('hidden',!showSubactions);
+    if(showSubactions){
+      $('#action-focus-subactions-label').textContent=children.length?`SUBAÇÕES · ${done}/${children.length}`:'SUBAÇÕES';
+      $('#action-focus-subactions').innerHTML=children.length?children.map(child=>`<div class="action-focus-subaction${child.completed?' is-complete':''}"><button type="button" class="action-focus-subaction-toggle" data-focus-toggle-action="${escapeHTML(child.id)}" aria-label="${child.completed?'Reabrir':'Concluir'} ${escapeHTML(child.title)}" aria-pressed="${child.completed?'true':'false'}">${child.completed?'✓':'○'}</button><button type="button" class="action-focus-subaction-open" data-focus-child-action="${escapeHTML(child.id)}"><strong>${child.icon?`${escapeHTML(child.icon)} `:''}${escapeHTML(child.title)}</strong><small>${escapeHTML(actionScheduleDetail(child)||'Sem período')}</small></button></div>`).join(''):'<p class="planner-empty">Nenhuma subação cadastrada.</p>';
+      $('#action-focus-add-subaction').classList.remove('hidden');
+    }
+    $('#action-focus-notes-section').classList.toggle('hidden',!action.notes);
+    $('#action-focus-notes').textContent=action.notes||'';
+    const history=actionHistoryEntries(action);
+    $('#action-focus-history-section').classList.toggle('hidden',!history.length);
+    $('#action-focus-history').innerHTML=history.map(entry=>`<li><time datetime="${escapeHTML(entry.at)}">${escapeHTML(actionFocusStamp(entry.at))}</time><span>${escapeHTML(entry.label)}</span></li>`).join('');
+    $('#action-focus-complete').checked=action.completed;
+    const scheduleButton=$('#action-focus-schedule');
+    scheduleButton.classList.toggle('hidden',!action.backlog);
+    scheduleButton.textContent=`Agendar em ${fmtDate(`${selectedActionMonth}-01`,{month:'long'})}`;
+    $('#action-focus-edit').textContent=action.parentId?'Editar subação':'Editar ação';
+  }
+  function openActionFocus(id){
+    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);
+    if(!action)return;
+    if(action.study||action.leisure){openActionDialog(action.id,'',action.study,action.leisure);return;}
+    activeActionId=id;renderActionFocus();if(!$('#action-focus-dialog').open)$('#action-focus-dialog').showModal();
   }
   function studyActions(){return state.actions.filter(action=>!action.deleted&&action.study);}
   function studyCard(action,options={}){const drag=options.drag===true?` draggable="true" data-drag-study="${escapeHTML(action.id)}"`:'';return `<div class="weekly-action study-item${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}"${drag} style="--action-color:${escapeHTML(action.color||'#8e7cae')}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-edit-study="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${action.parentId?`<small>↳ ${escapeHTML(actionParent(action)?.title||'Matéria')}</small>`:''}${action.schedule==='month'&&action.week?`<small>${escapeHTML(monthWeekLabel(action.week))}</small>`:''}</button></div>`;}
@@ -2126,7 +2231,8 @@
     state.actions=originalActions.filter(action=>!action.study&&!action.leisure);
     $('#action-month').value=selectedActionMonth;
     $('#action-current-month').classList.toggle('hidden',selectedActionMonth===isoToday().slice(0,7));
-    $('.action-month-navigator').classList.toggle('hidden',actionView==='list'||actionView==='week');
+    const isBacklogView=actionView==='backlog';
+    $('.action-month-navigator').classList.toggle('hidden',actionView==='list'||actionView==='week'||isBacklogView);
     $('.action-week-navigator').classList.toggle('hidden',actionView!=='week');
     $('#action-list-filters').classList.toggle('hidden',actionView!=='list');
     const completedToggle=$('#action-toggle-completed'),supportsCompletedToggle=actionView!=='list';
@@ -2134,13 +2240,14 @@
     completedToggle.setAttribute('aria-pressed',String(hideCompletedActions));
     $('#action-toggle-completed-label').textContent=hideCompletedActions?'Mostrar concluídas':'Ocultar concluídas';
     $$('.action-tab').forEach(button=>{const active=button.dataset.actionView===actionView;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
-    const actions=state.actions.filter(action=>!action.deleted).sort((a,b)=>(a.scheduledDate||`${a.scheduledMonth}-01`).localeCompare(b.scheduledDate||`${b.scheduledMonth}-01`)||a.title.localeCompare(b.title,'pt-BR'));
+    const actions=state.actions.filter(action=>!action.deleted).sort((a,b)=>(a.scheduledDate||`${a.scheduledMonth||'9999-12'}-01`).localeCompare(b.scheduledDate||`${b.scheduledMonth||'9999-12'}-01`)||a.title.localeCompare(b.title,'pt-BR'));
     const viewActions=supportsCompletedToggle&&hideCompletedActions?actions.filter(action=>!action.completed):actions;
+    const calendarViewActions=viewActions.filter(action=>!action.backlog);
     const monthOf=action=>action.schedule==='date'?action.scheduledDate?.slice(0,7):action.scheduledMonth;
     const [year,month]=selectedActionMonth.split('-').map(Number);
     if(actionView==='annual'){
       const columns=Array.from({length:12},(_,i)=>{
-        const key=`${year}-${String(i+1).padStart(2,'0')}`,entries=viewActions.filter(action=>monthOf(action)===key);
+        const key=`${year}-${String(i+1).padStart(2,'0')}`,entries=calendarViewActions.filter(action=>monthOf(action)===key);
         const name=fmtDate(`${key}-01`,{month:'short'});
         return `<section class="action-month-column${key===selectedActionMonth?' is-selected':''}" data-action-month="${key}"><header><button type="button" class="annual-month-link" data-open-action-month="${key}"><span class="annual-month-label annual-month-${i+1}">${escapeHTML(name)}</span></button><b>${entries.length}</b></header><div class="action-card-list">${entries.map(actionCard).join('')}<button type="button" class="action-add-inline" data-add-action-month="${key}">＋ Adicionar ação</button></div></section>`;
       });
@@ -2149,18 +2256,20 @@
       if(selected)board.scrollLeft=Math.max(0,selected.offsetLeft-board.offsetLeft-12);
       setupTopScroll(board);
     }else if(actionView==='monthly'){
-      renderActionMonthly(viewActions);
+      renderActionMonthly(calendarViewActions);
     }else if(actionView==='week'){
-      renderActionWeekly(viewActions);
+      renderActionWeekly(calendarViewActions);
     }else if(actionView==='date'){
       const first=new Date(year,month-1,1),start=new Date(year,month-1,1-(first.getDay()+6)%7),last=new Date(year,month,0),weeks=Math.ceil(((first.getDay()+6)%7+last.getDate())/7);
       const dateKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
       const heads=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'].map(label=>`<div class="action-calendar-heading">${label}</div>`).join('');
       const cells=Array.from({length:weeks*7},(_,index)=>{
-        const day=new Date(start);day.setDate(start.getDate()+index);const key=dateKey(day),entries=viewActions.filter(action=>action.schedule==='date'&&action.scheduledDate===key);
-        return `<div class="action-calendar-day${day.getMonth()!==month-1?' is-outside':''}${key===isoToday()?' is-today':''}" data-action-calendar-date="${key}"><div class="action-calendar-day-head"><span>${day.getDate()}</span><button type="button" data-add-action-date="${key}" aria-label="Adicionar ação em ${escapeHTML(fmtDate(key))}">＋</button></div><div class="action-calendar-items">${entries.map(action=>`<div class="action-calendar-item${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-calendar="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}" aria-pressed="${action.completed?'true':'false'}">${action.completed?'✓':'○'}</button><button type="button" data-edit-action="${escapeHTML(action.id)}">${action.icon?`<span>${escapeHTML(action.icon)}</span>`:''}${escapeHTML(action.title)}${actionParentHint(action)}<small>${escapeHTML([actionAreaName(action),`Semana ${monthWeekNumber(key)}`].filter(Boolean).join(' · '))}</small></button></div>`).join('')}</div></div>`;
+        const day=new Date(start);day.setDate(start.getDate()+index);const key=dateKey(day),entries=calendarViewActions.filter(action=>action.schedule==='date'&&action.scheduledDate===key);
+        return `<div class="action-calendar-day${day.getMonth()!==month-1?' is-outside':''}${key===isoToday()?' is-today':''}" data-action-calendar-date="${key}"><div class="action-calendar-day-head"><span>${day.getDate()}</span><button type="button" data-add-action-date="${key}" aria-label="Adicionar ação em ${escapeHTML(fmtDate(key))}">＋</button></div><div class="action-calendar-items">${entries.map(action=>`<div class="action-calendar-item${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-calendar="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}" aria-pressed="${action.completed?'true':'false'}">${action.completed?'✓':'○'}</button><button type="button" data-open-action="${escapeHTML(action.id)}">${action.icon?`<span>${escapeHTML(action.icon)}</span>`:''}${escapeHTML(action.title)}${actionParentHint(action)}<small>${escapeHTML([actionAreaName(action),`Semana ${monthWeekNumber(key)}`].filter(Boolean).join(' · '))}</small></button></div>`).join('')}</div></div>`;
       }).join('');
       $('#actions-content').innerHTML=`<h3 class="action-period-title">${escapeHTML(fmtDate(`${selectedActionMonth}-01`,{month:'long',year:'numeric'}))}</h3><div class="action-calendar-scroll"><div class="action-calendar">${heads}${cells}</div></div>`;
+    }else if(actionView==='backlog'){
+      $('#actions-content').innerHTML=renderActionBacklog(viewActions);
     }else{
       renderActionList(actions);
     }
@@ -2311,6 +2420,7 @@
     $('#action-season').value=action?.season||'';
     $('#action-series-seasons').value=action?leisureSeasonsOf(action).length:1;
     $('#action-leisure-backlog').checked=action?action.backlog===true:Boolean(backlogMode);
+    $('#action-regular-backlog').checked=action?(action.backlog===true&&!action.study&&!action.leisure):Boolean(!studyMode&&!leisureMode&&(backlogMode||suggestedParent?.backlog));
     const studyActive=$('#action-study').value==='true',leisureActive=$('#action-leisure').value==='true',isChild=Boolean(action?.parentId||suggestedParent?.id),isSeries=leisureActive&&!editingSeason&&(leisureHasSeasons(action)||leisureTypeUsesSeasons(typeSelect.value));
     $('#action-dialog-title').textContent=action?(action.study?(action.parentId?'Editar tópico':'Editar matéria'):action.leisure?(editingSeason?'Editar temporada':leisureHasSeasons(action)?'Editar série':'Editar item'):'Editar ação'):(studyMode||suggestedParent?.study?(suggestedParent?'Novo tópico':'Nova matéria'):leisureMode||suggestedParent?.leisure?'Novo item':suggestedParent?'Nova subação':'Nova ação');
     $('#action-title').value=action?.title||'';$('#action-description').value=action?.description||'';
@@ -2358,7 +2468,7 @@
       $('#action-subactions-list').innerHTML=seriesSeasons.length?seriesSeasons.map(season=>`<button type="button" class="action-dialog-child${season.completed?' is-complete':''}" data-edit-subaction="${escapeHTML(season.id)}"><span>${season.completed?'✓':'○'}</span><strong>Temporada ${escapeHTML(season.season)}</strong><small>${escapeHTML(leisureScheduleSummary(season))}</small></button>`).join(''):'<p class="planner-empty">Adicione temporadas para agendar cada uma separadamente.</p>';
     }else{
       $('#action-subactions-count').textContent=children.length?`${children.length} ${children.length===1?childSingular:childPlural}`:(studyActive?'Nenhum tópico':leisureActive?'Nenhum item':'Nenhuma subação');
-      $('#action-subactions-list').innerHTML=children.length?children.map(child=>`<button type="button" class="action-dialog-child${child.completed?' is-complete':''}" data-edit-subaction="${escapeHTML(child.id)}"><span>${child.completed?'✓':'○'}</span><strong>${escapeHTML(child.title)}</strong><small>${escapeHTML(actionScheduleLabel(child)||'Sem período')}</small></button>`).join(''):`<p class="planner-empty">${studyActive?'Crie tópicos para organizar a matéria.':leisureActive?'Crie temporadas para organizar a série.':'Crie ações menores, cada uma com seu próprio planejamento.'}</p>`;
+      $('#action-subactions-list').innerHTML=children.length?children.map(child=>`<button type="button" class="action-dialog-child${child.completed?' is-complete':''}" data-edit-subaction="${escapeHTML(child.id)}"><span>${child.completed?'✓':'○'}</span><strong>${escapeHTML(child.title)}</strong><small>${escapeHTML(actionScheduleDetail(child)||'Sem período')}</small></button>`).join(''):`<p class="planner-empty">${studyActive?'Crie tópicos para organizar a matéria.':leisureActive?'Crie temporadas para organizar a série.':'Crie ações menores, cada uma com seu próprio planejamento.'}</p>`;
     }
     updateActionSchedule();updateLeisureFields();refreshColorPalettes();if(!$('#action-dialog').open)$('#action-dialog').showModal();
   }
@@ -2366,10 +2476,12 @@
     const form=$('#action-form'),leisureActive=$('#action-leisure').value==='true',isSeason=form.dataset.editingSeason==='true',typeId=$('#action-leisure-type').value,usesSeasons=leisureTypeUsesSeasons(typeId);
     $('#action-schedule-fields').classList.remove('hidden');
     $('#action-backlog-hint').classList.add('hidden');
+    $('#action-regular-backlog-hint').classList.add('hidden');
     $('#action-series-container-hint').classList.add('hidden');
     $('#action-time-fields').classList.remove('hidden');
     $('#action-due-field').classList.remove('hidden');
     $('#action-completed-field').classList.remove('hidden');
+    $('#action-regular-backlog-field').classList.toggle('hidden',leisureActive||$('#action-study').value==='true');
     $('#leisure-extra-fields').classList.toggle('hidden',!leisureActive);
     if(!leisureActive){updateActionSchedule();return;}
     const current=state.actions.find(entry=>entry.id===$('#action-id').value&&!entry.deleted),existingSeasons=current?leisureSeasonsOf(current):[];
@@ -2390,7 +2502,12 @@
   }
 
   function updateActionSchedule(){
-    const date=$('#action-schedule').value==='date';
+    const studyActive=$('#action-study').value==='true',leisureActive=$('#action-leisure').value==='true',backlog=!studyActive&&!leisureActive&&$('#action-regular-backlog').checked,date=$('#action-schedule').value==='date';
+    $('#action-regular-backlog-hint').classList.toggle('hidden',!backlog);
+    $('#action-schedule-fields').classList.toggle('hidden',backlog);
+    $('#action-time-fields').classList.toggle('hidden',backlog);
+    $('#action-due-field').classList.toggle('hidden',backlog);
+    if(backlog)return;
     $('#action-month-field').classList.toggle('hidden',date);
     $('#action-date-field').classList.toggle('hidden',!date);
     $('#action-date-week').textContent=date&&$('#action-scheduled-date').value?`Semana ${monthWeekNumber($('#action-scheduled-date').value)} · calculada a partir da data`:'';
@@ -2398,7 +2515,7 @@
   function saveAction(event){
     event.preventDefault();
     const title=$('#action-title').value.trim(),schedule=$('#action-schedule').value,scheduledMonth=$('#action-scheduled-month').value,scheduledDate=$('#action-scheduled-date').value;
-    const studyFlag=$('#action-study').value==='true',leisureFlag=$('#action-leisure').value==='true',hasParent=Boolean($('#action-parent').value),editingSeason=$('#action-form').dataset.editingSeason==='true',backlogFlag=leisureFlag&&$('#action-leisure-backlog').checked;
+    const studyFlag=$('#action-study').value==='true',leisureFlag=$('#action-leisure').value==='true',hasParent=Boolean($('#action-parent').value),editingSeason=$('#action-form').dataset.editingSeason==='true',backlogFlag=leisureFlag?$('#action-leisure-backlog').checked:(!studyFlag&&$('#action-regular-backlog').checked);
     const contextNoun=studyFlag?(hasParent?'tópico':'matéria'):leisureFlag?(editingSeason?'temporada':'item'):(hasParent?'subação':'ação'),contextArticle=['tópico','item'].includes(contextNoun)?'ao':'à';
     if(!title){toast(`Dê um nome ${contextArticle} ${contextNoun}.`);return;}
     const existingId=$('#action-id').value,existing=state.actions.find(action=>action.id===existingId),leisureTypeValue=$('#action-leisure-type').value,existingSeasonCount=existing?leisureSeasonsOf(existing).length:0,seriesContainerFlag=leisureFlag&&!editingSeason&&(existingSeasonCount>0||(leisureTypeUsesSeasons(leisureTypeValue)&&(Number($('#action-series-seasons').value)||0)>0)),containerLike=seriesContainerFlag;
@@ -2413,10 +2530,19 @@
     if(editingSeason&&(!Number.isInteger(season)||season<1)){toast('Informe um número de temporada válido.');return;}
     if(editingSeason){const series=leisureSeriesOf(existing),duplicate=series?leisureSeasonsOf(series).find(item=>item.id!==existing.id&&Number(item.season)===season):null;if(duplicate){toast(`A Temporada ${season} já existe nesta série.`);return;}}
     const previousTitle=existing?.title||'',previousIcon=existing?.icon||'',previousColor=existing?.color||'';
-    const next={id,parentId:parent?.id||'',study,leisure,leisureType:leisure?leisureType:'',backlog:seriesContainerFlag?true:(leisure?backlogFlag:false),seasonOf:existing?.seasonOf||'',season,title,description:$('#action-description').value.trim(),notes:$('#action-notes').value.trim(),icon:$('#action-icon').value.trim(),color:$('#action-color').value,areaId:(study||leisure)?'':$('#action-area').value,scheduledTime:containerLike?'':$('#action-time').value,durationMinutes:containerLike?null:($('#action-duration').value?Number($('#action-duration').value):null),schedule:containerLike?'month':schedule,scheduledMonth:containerLike?'':(schedule==='month'?scheduledMonth:''),scheduledDate:containerLike?'':(schedule==='date'?scheduledDate:''),week:containerLike?null:(schedule==='month'?Number($('#action-week').value)||null:null),dueDate:containerLike?'':$('#action-due').value,createdAt:existing?.createdAt||isoToday(),completed,completedAt:completed?(existing?.completed?existing.completedAt||existing.completionChangedAt||isoToday():isoToday()):'',completionChangedAt:existing?.completed===completed?existing?.completionChangedAt||'':now,updatedAt:now,deleted:false};
+    const next={id,parentId:parent?.id||'',study,leisure,leisureType:leisure?leisureType:'',backlog:seriesContainerFlag||backlogFlag,seasonOf:existing?.seasonOf||'',season,title,description:$('#action-description').value.trim(),notes:$('#action-notes').value.trim(),icon:$('#action-icon').value.trim(),color:$('#action-color').value,areaId:(study||leisure)?'':$('#action-area').value,scheduledTime:(containerLike||backlogFlag)?'':$('#action-time').value,durationMinutes:(containerLike||backlogFlag)?null:($('#action-duration').value?Number($('#action-duration').value):null),schedule:(containerLike||backlogFlag)?'month':schedule,scheduledMonth:(containerLike||backlogFlag)?'':(schedule==='month'?scheduledMonth:''),scheduledDate:(containerLike||backlogFlag)?'':(schedule==='date'?scheduledDate:''),week:(containerLike||backlogFlag)?null:(schedule==='month'?Number($('#action-week').value)||null:null),dueDate:(containerLike||backlogFlag)?'':$('#action-due').value,createdAt:existing?.createdAt||isoToday(),completed,completedAt:completed?(existing?.completed?existing.completedAt||existing.completionChangedAt||isoToday():isoToday()):'',completionChangedAt:existing?.completed===completed?existing?.completionChangedAt||'':now,history:Array.isArray(existing?.history)?existing.history.slice():[],updatedAt:now,deleted:false};
     const index=state.actions.findIndex(action=>action.id===id);
     if(index<0)state.actions.push(next);else state.actions[index]=next;
     const saved=state.actions.find(action=>action.id===id)||next;
+    if(!existing){
+      pushActionHistory(saved,saved.backlog?'Ação criada em Algum dia':saved.study?'Tópico criado':saved.leisure?'Item criado':'Ação criada','created',now);
+    }else{
+      if(existing.completed!==saved.completed)pushActionHistory(saved,saved.completed?'Concluída':'Reaberta',saved.completed?'completed':'reopened',now);
+      if(!existing.backlog&&saved.backlog)pushActionHistory(saved,'Movida para Algum dia','backlog',now);
+      else if(existing.backlog&&!saved.backlog)pushActionHistory(saved,`Agendada para ${actionScheduleDetail(saved)||'o calendário'}`,'scheduled',now);
+      else if(!saved.backlog&&(existing.schedule!==saved.schedule||existing.scheduledMonth!==saved.scheduledMonth||existing.scheduledDate!==saved.scheduledDate||Number(existing.week||0)!==Number(saved.week||0)))pushActionHistory(saved,`Agendamento atualizado: ${actionScheduleDetail(saved)||'sem período'}`,'schedule',now);
+      else pushActionHistory(saved,'Dados atualizados','updated',now);
+    }
     if(saved.leisure&&!saved.seasonOf){
       for(const seasonItem of leisureSeasonsOf(saved)){
         if(!previousTitle||seasonItem.title===previousTitle)seasonItem.title=saved.title;
@@ -2436,7 +2562,7 @@
       if(leisureHasSeasons(saved))syncLeisureSeriesCompletion(saved.id);
     }
     if(saved.seasonOf)syncLeisureSeriesCompletion(saved.seasonOf);
-    const monthKey=containerLike?'':(schedule==='date'?scheduledDate:scheduledMonth).slice(0,7);
+    const monthKey=(containerLike||backlogFlag)?'':(schedule==='date'?scheduledDate:scheduledMonth).slice(0,7);
     if(/^\d{4}-\d{2}$/.test(monthKey)){selectedActionMonth=monthKey;if(leisure)selectedLeisureMonth=monthKey;}
     saveLocal();$('#action-dialog').close();renderActions();renderStudies();renderLeisure();renderPlanner();
     toast(saved.study?(saved.parentId?'Tópico salvo.':'Matéria salva.'):saved.leisure?(saved.seasonOf?'Temporada salva.':leisureHasSeasons(saved)?'Série salva.':saved.backlog?'Item salvo no backlog.':'Item salvo.'):(saved.parentId?'Subação salva.':'Ação salva.'));
@@ -2457,10 +2583,12 @@
   }
   function toggleAction(id){
     const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);if(!action)return;
-    const scroll=$('.action-month-board')?.scrollLeft;
-    action.completed=!action.completed;action.completionChangedAt=stamp();action.completedAt=action.completed?isoToday():'';action.updatedAt=action.completionChangedAt;
+    const scroll=$('.action-month-board')?.scrollLeft,now=stamp();
+    action.completed=!action.completed;action.completionChangedAt=now;action.completedAt=action.completed?isoToday():'';action.updatedAt=now;
+    pushActionHistory(action,action.completed?'Concluída':'Reaberta',action.completed?'completed':'reopened',now);
     if(action.seasonOf)syncLeisureSeriesCompletion(action.seasonOf);
     saveLocal();renderActions();renderStudies();renderLeisure();if(scroll!==undefined&&$('.action-month-board'))$('.action-month-board').scrollLeft=scroll;renderPlanner();
+    if($('#action-focus-dialog')?.open)renderActionFocus();
   }
 
   function moveActionToMonth(id,monthKey){
@@ -2478,16 +2606,20 @@
         action.week=Math.min(Number(action.week),Math.max(...weeks));
       }
     }
+    action.backlog=false;
     action.updatedAt=stamp();selectedActionMonth=monthKey;
+    pushActionHistory(action,`Movida para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}`,'moved',action.updatedAt);
     saveLocal();renderActions();renderPlanner();
+    if($('#action-focus-dialog')?.open)renderActionFocus();
     toast(`Ação movida para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}.`);
   }
   function moveActionToWeekDate(id,date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
     const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);if(!action)return;
     if(action.schedule==='date'&&action.scheduledDate===date&&!action.scheduledMonth&&!action.week)return;
-    action.schedule='date';action.scheduledDate=date;action.scheduledMonth='';action.week=null;
+    action.schedule='date';action.scheduledDate=date;action.scheduledMonth='';action.week=null;action.backlog=false;
     action.updatedAt=stamp();selectedActionWeekDate=date;selectedActionMonth=date.slice(0,7);
+    pushActionHistory(action,`Movida para ${fmtDate(date,{day:'2-digit',month:'2-digit',year:'numeric'})}`,'moved',action.updatedAt);
     saveLocal();renderActions();renderPlanner();toast('Ação movida para a semana escolhida.');
   }
   function moveActionToMonthlyWeek(id,week){
@@ -2497,8 +2629,21 @@
     if(!targetDay)return;
     const date=`${selectedActionMonth}-${String(targetDay).padStart(2,'0')}`;
     if(action.schedule==='date'&&action.scheduledDate===date)return;
-    action.schedule='date';action.scheduledDate=date;action.scheduledMonth='';action.week=null;action.updatedAt=stamp();
+    action.schedule='date';action.scheduledDate=date;action.scheduledMonth='';action.week=null;action.backlog=false;action.updatedAt=stamp();
+    pushActionHistory(action,`Movida para ${monthWeekLabel(targetWeek).toLowerCase()}`,'moved',action.updatedAt);
     saveLocal();renderActions();renderPlanner();toast(`Ação movida para ${monthWeekLabel(targetWeek).toLowerCase()}.`);
+  }
+  function scheduleActionItem(id){
+    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&!entry.study&&!entry.leisure);
+    if(!action)return;
+    const input=$('#action-backlog-month'),monthKey=String(input?.value||selectedActionMonth||isoToday().slice(0,7)).slice(0,7);
+    if(!/^\d{4}-\d{2}$/.test(monthKey)){toast('Escolha um mês para agendar.');return;}
+    const now=stamp();
+    action.backlog=false;action.schedule='month';action.scheduledMonth=monthKey;action.scheduledDate='';action.week=null;action.dueDate='';action.updatedAt=now;
+    pushActionHistory(action,`Agendada para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}`,'scheduled',now);
+    selectedActionMonth=monthKey;saveLocal();renderActions();renderPlanner();
+    if($('#action-focus-dialog')?.open)renderActionFocus();
+    toast(`“${action.title}” agendada para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}.`);
   }
   function moveStudyToMonth(id,monthKey){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey))return;
@@ -4527,7 +4672,7 @@
   }
   function toggleProjectTask(id,projectId){const{project,task}=findProjectTask(projectId,id);if(!task)return;task.completed=task.status!=='Concluída';task.status=task.completed?'Concluída':'Em andamento';task.progress=task.completed?100:0;if(task.completed&&!task.endDate)task.endDate=isoToday();task.updatedAt=stamp();project.updatedAt=stamp();saveLocal();renderProjects();}
   function moveProjectTask(projectId,taskId,direction){const project=projectList().find(item=>item.id===projectId);if(!project)return;const tasks=project.tasks.filter(task=>!task.deleted).sort((a,b)=>(a.order??0)-(b.order??0)),index=tasks.findIndex(task=>task.id===taskId),other=index+(direction==='up'?-1:1);if(index<0||other<0||other>=tasks.length)return;[tasks[index].order,tasks[other].order]=[tasks[other].order,tasks[index].order];project.updatedAt=stamp();saveLocal();renderProjects();}
-  function render() { applyMenuIcons(); renderDay(); renderManage(); renderHistory(); renderTasks(); renderTaskReview(); renderPlanner(); renderWeekly(); renderMonthly(); renderRegistries(); renderTaskWeekly(); renderTaskMonthly(); renderTaskAnnual(); renderTaskCalendar(); renderSummaryWorkspace(); renderAnchors(); renderActions(); renderStudies(); renderLeisure(); renderProjects(); renderOccurrences(); if($('#routine-focus-dialog').open)renderFocusRoutine(); if($('#task-focus-dialog').open)renderTaskFocus(); }
+  function render() { applyMenuIcons(); renderDay(); renderManage(); renderHistory(); renderTasks(); renderTaskReview(); renderPlanner(); renderWeekly(); renderMonthly(); renderRegistries(); renderTaskWeekly(); renderTaskMonthly(); renderTaskAnnual(); renderTaskCalendar(); renderSummaryWorkspace(); renderAnchors(); renderActions(); renderStudies(); renderLeisure(); renderProjects(); renderOccurrences(); if($('#routine-focus-dialog').open)renderFocusRoutine(); if($('#task-focus-dialog').open)renderTaskFocus(); if($('#action-focus-dialog')?.open)renderActionFocus(); }
   function setSection(section){
     currentSection=section;
     $$('.workspace-view').forEach(view=>view.classList.toggle('active-workspace',view.id===`${section}-workspace`));
@@ -5240,7 +5385,7 @@
   $$('.weekly-tab').forEach(button=>button.onclick=()=>{selectedWeeklyView=button.dataset.weeklyView==='groups'?'groups':'days';renderWeekly();});
   $('#weekly-groups').addEventListener('click',event=>{
     const task=event.target.closest('[data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskDate);return;}
-    const action=event.target.closest('[data-open-action]');if(action){openActionDialog(action.dataset.openAction);return;}
+    const action=event.target.closest('[data-open-action]');if(action){openActionFocus(action.dataset.openAction);return;}
     const study=event.target.closest('[data-open-study]');if(study){openActionDialog(study.dataset.openStudy,'',true);return;}
     const leisure=event.target.closest('[data-open-leisure]');if(leisure){openActionDialog(leisure.dataset.openLeisure,'',false,true);return;}
     const occurrence=event.target.closest('[data-open-occurrence]');if(occurrence)openOccurrenceFocusFromElement(occurrence);
@@ -5252,7 +5397,7 @@
   $$('.monthly-tab').forEach(button=>button.onclick=()=>{selectedMonthlyView=button.dataset.monthlyView==='groups'?'groups':'weeks';renderMonthly();});
   $('#monthly-groups').addEventListener('click',event=>{
     const task=event.target.closest('[data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskDate);return;}
-    const action=event.target.closest('[data-open-action]');if(action){openActionDialog(action.dataset.openAction);return;}
+    const action=event.target.closest('[data-open-action]');if(action){openActionFocus(action.dataset.openAction);return;}
     const study=event.target.closest('[data-open-study]');if(study){openActionDialog(study.dataset.openStudy,'',true);return;}
     const leisure=event.target.closest('[data-open-leisure]');if(leisure){openActionDialog(leisure.dataset.openLeisure,'',false,true);return;}
     const occurrence=event.target.closest('[data-open-occurrence]');if(occurrence)openOccurrenceFocusFromElement(occurrence);
@@ -5539,7 +5684,7 @@
   $('#habit-detail-dialog').addEventListener('click',event=>{const shift=event.target.closest('[data-habit-detail-month-shift]');if(shift){selectedHabitMonth=shiftProgressMonth(selectedHabitMonth,Number(shift.dataset.habitDetailMonthShift));renderHabitDetail();return;}if(event.target.closest('[data-habit-detail-month-today]')){selectedHabitMonth=isoToday().slice(0,7);renderHabitDetail();return;}if(event.target.closest('#habit-detail-edit')){openProjectTaskDialog(activeHabitId,activeHabitProjectId);}});
   $('#habit-detail-month').addEventListener('change',event=>{const value=String(event.target.value||'');if(/^\d{4}-\d{2}$/.test(value)){selectedHabitMonth=value;renderHabitDetail();}});
   document.addEventListener('click',event=>{const openHabit=event.target.closest('[data-open-habit]');if(openHabit){openHabitDetail(openHabit.dataset.openHabit,openHabit.dataset.projectId,openHabit.dataset.openHabitMonth);return;}const editHabit=event.target.closest('[data-edit-habit]');if(editHabit){openProjectTaskDialog(editHabit.dataset.editHabit,editHabit.dataset.projectId);return;}const habit=event.target.closest('[data-toggle-habit]');if(habit)toggleHabitDate(habit.dataset.habitProject,habit.dataset.toggleHabit,habit.dataset.habitDate);});
-  $('#add-action').onclick=()=>openActionDialog();
+  $('#add-action').onclick=()=>openActionDialog(null,'',false,false,actionView==='backlog');
   $('#add-study').onclick=()=>openActionDialog(null,'',true);
   $('#add-leisure-item').onclick=()=>openNewLeisureItem(leisureView==='backlog');
   $$('.study-tab').forEach(button=>button.onclick=()=>{studyView=button.dataset.studyView;renderStudies();});
@@ -5774,6 +5919,7 @@
   $('#action-area-list').addEventListener('click',event=>{const move=event.target.closest('[data-move-action-area]');if(move){moveActionArea(move.dataset.areaId,move.dataset.moveActionArea);return;}const edit=event.target.closest('[data-edit-action-area]');if(edit)openActionAreaDialog(edit.dataset.editActionArea);});
   $('#leisure-content').addEventListener('change',event=>{if(event.target.id==='leisure-backlog-month'&&event.target.value){selectedLeisureMonth=event.target.value;renderLeisure();}});
   $('#action-schedule').onchange=updateActionSchedule;
+  $('#action-regular-backlog').onchange=updateActionSchedule;
   $('#action-leisure-type').onchange=updateLeisureFields;
   $('#action-leisure-backlog').onchange=updateLeisureFields;
   $('#action-parent').onchange=updateLeisureFields;
@@ -5915,12 +6061,15 @@
     if(active){ignoreActionClickUntil=Date.now()+500;if(drag.monthly&&week)moveActionToMonthlyWeek(id,week);else if(drag.weekly&&date)moveActionToWeekDate(id,date);else if(month)moveActionToMonth(id,month);}
   });
   actionsContent.addEventListener('touchcancel',finishTouchActionDrag);
+  $('#actions-content').addEventListener('change',event=>{if(event.target.id==='action-backlog-month'&&event.target.value){selectedActionMonth=event.target.value;renderActions();}});
   $('#actions-content').addEventListener('click',event=>{
     if(Date.now()<ignoreActionClickUntil){event.preventDefault();return;}
     const sort=event.target.closest('[data-sort-action]');if(sort){const key=sort.dataset.sortAction;actionListSort=actionListSort.key===key?{key,dir:actionListSort.dir==='asc'?'desc':'asc'}:{key,dir:'asc'};renderActions();return;}
     const annualMonth=event.target.closest('[data-open-action-month]');if(annualMonth){selectedActionMonth=annualMonth.dataset.openActionMonth;actionView='monthly';renderActions();return;}
     const addChild=event.target.closest('[data-add-subaction]');if(addChild){openActionDialog(null,addChild.dataset.addSubaction);return;}
     const toggle=event.target.closest('[data-toggle-action]');if(toggle){toggleAction(toggle.dataset.toggleAction);return;}
+    const open=event.target.closest('[data-open-action]');if(open){openActionFocus(open.dataset.openAction);return;}
+    const schedule=event.target.closest('[data-schedule-action]');if(schedule){scheduleActionItem(schedule.dataset.scheduleAction);return;}
     const edit=event.target.closest('[data-edit-action]');if(edit){openActionDialog(edit.dataset.editAction);return;}
     const month=event.target.closest('[data-add-action-month]');if(month){openActionDialog();$('#action-schedule').value='month';$('#action-scheduled-month').value=month.dataset.addActionMonth;updateActionSchedule();return;}
     const date=event.target.closest('[data-add-action-date]');if(date){openActionDialog();$('#action-schedule').value='date';$('#action-scheduled-date').value=date.dataset.addActionDate;updateActionSchedule();}
@@ -5929,13 +6078,13 @@
     if(event.target.closest('[data-open-action-week]')){openActionsWeek();return;}
     if(event.target.closest('[data-open-routine-day]')){setSection('routines');setView('day');window.scrollTo({top:0,behavior:'smooth'});return;}
     if(event.target.closest('[data-open-task-day]')){setSection('tasks');setTaskView('day');window.scrollTo({top:0,behavior:'smooth'});return;}
-    const routine=event.target.closest('[data-planner-routine]'),task=event.target.closest('[data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(routine)openFocusRoutine(routine.dataset.plannerRoutine);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskOverdueDate||selectedDate);else if(action)openActionDialog(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.openLeisure,'',false,true);else if(occurrence)openOccurrenceFocusFromElement(occurrence,selectedDate);
+    const routine=event.target.closest('[data-planner-routine]'),task=event.target.closest('[data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(routine)openFocusRoutine(routine.dataset.plannerRoutine);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskOverdueDate||selectedDate);else if(action)openActionFocus(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.openLeisure,'',false,true);else if(occurrence)openOccurrenceFocusFromElement(occurrence,selectedDate);
   });
-  $('#planner-timeline').addEventListener('click',event=>{const routine=event.target.closest('[data-timeline-routine]'),task=event.target.closest('[data-timeline-task]'),action=event.target.closest('[data-timeline-action]'),study=event.target.closest('[data-timeline-study]'),leisure=event.target.closest('[data-timeline-leisure]');if(routine)openFocusRoutine(routine.dataset.timelineRoutine);else if(task)openTaskFocus(task.dataset.timelineTask);else if(action)openActionDialog(action.dataset.timelineAction);else if(study)openActionDialog(study.dataset.timelineStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.timelineLeisure,'',false,true);});
+  $('#planner-timeline').addEventListener('click',event=>{const routine=event.target.closest('[data-timeline-routine]'),task=event.target.closest('[data-timeline-task]'),action=event.target.closest('[data-timeline-action]'),study=event.target.closest('[data-timeline-study]'),leisure=event.target.closest('[data-timeline-leisure]');if(routine)openFocusRoutine(routine.dataset.timelineRoutine);else if(task)openTaskFocus(task.dataset.timelineTask);else if(action)openActionFocus(action.dataset.timelineAction);else if(study)openActionDialog(study.dataset.timelineStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.timelineLeisure,'',false,true);});
   for(const selector of ['#planner-secondary-grid','#task-day-list'])$(selector).addEventListener('click',event=>{
     if(event.target.closest('[data-open-action-week]')){openActionsWeek();return;}
     if(event.target.closest('[data-open-task-day]')){setSection('tasks');setTaskView('day');window.scrollTo({top:0,behavior:'smooth'});return;}
-    const openAction=event.target.closest('[data-open-action]');if(openAction){openActionDialog(openAction.dataset.openAction);return;}
+    const openAction=event.target.closest('[data-open-action]');if(openAction){openActionFocus(openAction.dataset.openAction);return;}
     const openOccurrence=event.target.closest('[data-open-occurrence]');if(openOccurrence){openOccurrenceFocusFromElement(openOccurrence,selectedDate);return;}
     const action=event.target.closest('[data-toggle-action]');if(action){toggleAction(action.dataset.toggleAction);return;}
     const remove=event.target.closest('[data-remove-task-day]');if(remove){removeTaskFromDay(remove.dataset.removeTaskDay);return;}
@@ -5945,7 +6094,7 @@
   for(const selector of ['#task-month-grid','#task-annual-grid'])$(selector).addEventListener('click',event=>{const month=event.target.closest('[data-open-task-month]');if(month){selectedTaskMonth=month.dataset.openTaskMonth;setTaskView('month');return;}const button=event.target.closest('[data-edit-task]');if(button)openTaskDialog(button.dataset.editTask);});
   $('#task-annual-grid').addEventListener('click',event=>{if(!event.target.closest('[data-toggle-task-annual-monthly]'))return;taskAnnualMonthlyHidden=!taskAnnualMonthlyHidden;renderTaskAnnual();});
   $('#task-calendar-grid').addEventListener('click',event=>{const task=event.target.closest('[data-task-calendar-task-date][data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskCalendarTaskDate,true);return;}const day=event.target.closest('[data-task-calendar-date]');if(day){setSelectedDate(day.dataset.taskCalendarDate);setTaskView('day');window.scrollTo({top:0,behavior:'smooth'});}});
-  $('#weekly-grid').addEventListener('click',event=>{const day=event.target.closest('[data-weekly-open-date]'),routine=event.target.closest('[data-weekly-routine]'),task=event.target.closest('[data-task-week-date][data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(day){setSelectedDate(day.dataset.weeklyOpenDate);setSection('planner');window.scrollTo({top:0,behavior:'smooth'});}else if(routine)openFocusRoutine(routine.dataset.weeklyRoutine,routine.dataset.weeklyRoutineDate);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskWeekDate,true);else if(action)openActionDialog(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.openLeisure,'',false,true);else if(occurrence)openOccurrenceFocusFromElement(occurrence);});
+  $('#weekly-grid').addEventListener('click',event=>{const day=event.target.closest('[data-weekly-open-date]'),routine=event.target.closest('[data-weekly-routine]'),task=event.target.closest('[data-task-week-date][data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(day){setSelectedDate(day.dataset.weeklyOpenDate);setSection('planner');window.scrollTo({top:0,behavior:'smooth'});}else if(routine)openFocusRoutine(routine.dataset.weeklyRoutine,routine.dataset.weeklyRoutineDate);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskWeekDate,true);else if(action)openActionFocus(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.openLeisure,'',false,true);else if(occurrence)openOccurrenceFocusFromElement(occurrence);});
   $('#task-focus-complete').onchange=event=>mutateTaskDay(day=>{const task=day.tasks[activeTaskId];if(task&&task.kind!=='block'&&!taskIsConsultation(task)){task.done=event.target.checked;task.doneTouched=true;task.doneChangedAt=stamp();}});
   $('#task-focus-remove-day').onclick=()=>{if(activeTaskId)removeTaskFromDay(activeTaskId,activeTaskDate||selectedDate);};
   $('#task-focus-postpone').onclick=()=>{
@@ -5979,6 +6128,23 @@
   $('#task-focus-dialog').addEventListener('close',()=>{activeTaskId=null;activeTaskDate=null;taskFocusOriginSection=currentSection;if(currentSection==='registries')renderRegistries();});
   $('#close-occurrence-focus').onclick=()=>$('#occurrence-focus-dialog').close();
   $('#occurrence-focus-edit').onclick=()=>{const id=activeOccurrenceId;$('#occurrence-focus-dialog').close();openOccurrenceDialog(id);};
+  $('#close-action-focus').onclick=()=>$('#action-focus-dialog').close();
+  $('#action-focus-edit').onclick=()=>{const id=activeActionId;$('#action-focus-dialog').close();openActionDialog(id);};
+  $('#action-focus-schedule').onclick=()=>{
+    const id=activeActionId;if(!id)return;
+    $('#action-focus-dialog').close();openActionDialog(id);
+    $('#action-regular-backlog').checked=false;
+    if(!$('#action-scheduled-month').value)$('#action-scheduled-month').value=selectedActionMonth;
+    updateActionSchedule();
+  };
+  $('#action-focus-complete').addEventListener('change',()=>{if(activeActionId)toggleAction(activeActionId);});
+  $('#action-focus-add-subaction').onclick=()=>{const id=activeActionId;if(!id)return;$('#action-focus-dialog').close();openActionDialog(null,id);};
+  $('#action-focus-subactions').addEventListener('click',event=>{
+    const toggle=event.target.closest('[data-focus-toggle-action]');if(toggle){toggleAction(toggle.dataset.focusToggleAction);return;}
+    const open=event.target.closest('[data-focus-child-action]');if(open)openActionFocus(open.dataset.focusChildAction);
+  });
+  $('#action-focus-dialog').addEventListener('click',event=>{const open=event.target.closest('[data-open-action]');if(open)openActionFocus(open.dataset.openAction);});
+  $('#action-focus-dialog').addEventListener('close',()=>{activeActionId=null;});
   $('#occurrence-focus-complete').addEventListener('change',()=>{
     const item=state.occurrences.find(entry=>entry.id===activeOccurrenceId&&!entry.deleted);if(!item||item.consultative)return;
     const key=activeOccurrenceKey||occurrenceFocusKey(item,activeOccurrenceDate||'');if(!key)return;

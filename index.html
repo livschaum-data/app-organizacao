@@ -7,14 +7,14 @@
   <title>Âncora — minha rotina</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261202-progress-trend-v321">
+  <link rel="stylesheet" href="styles.css?v=20261203-actions-timeline-v324">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
   <script>if(!window.pako)document.write('<script src="https://unpkg.com/pako@2.1.0/dist/pako.min.js"><\/script>');</script>
   <script src="supabase-config.js"></script>
   <script src="project-seed-data.js?v=20261102-projects-v2"></script>
   <script src="esmaltes-data.js?v=20261122-esmaltes-v1"></script>
-  <script defer src="app.js?v=20261202-progress-trend-v321"></script>
+  <script defer src="app.js?v=20261203-actions-timeline-v324"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -206,9 +206,9 @@
       </section>
 
       <section id="actions-workspace" class="workspace-view">
-        <div class="planner-hero"><div class="eyebrow">AÇÕES</div><h1>Planos em movimento.</h1><p>Ações agendadas para um mês inteiro ou para uma data específica.</p></div>
+        <div class="planner-hero"><div class="eyebrow">AÇÕES</div><h1>Planos em movimento.</h1><p>Ações agendadas para um mês, uma data específica ou guardadas para algum dia.</p></div>
         <div class="section-heading"><div><div class="eyebrow">SEU PLANEJAMENTO</div><h2>Ações</h2></div><button type="button" class="primary-button" id="add-action">＋ Nova ação</button></div>
-        <nav class="tabs" aria-label="Visões de ações"><button type="button" class="tab action-tab active" data-action-view="annual">Visão anual</button><button type="button" class="tab action-tab" data-action-view="monthly">Visão mensal</button><button type="button" class="tab action-tab" data-action-view="week">Visão semanal</button><button type="button" class="tab action-tab" data-action-view="date">Calendário</button><button type="button" class="tab action-tab" data-action-view="list">Lista</button></nav>
+        <nav class="tabs action-view-tabs" aria-label="Visões de ações"><button type="button" class="tab action-tab active" data-action-view="annual">Visão anual</button><button type="button" class="tab action-tab" data-action-view="monthly">Visão mensal</button><button type="button" class="tab action-tab" data-action-view="week">Visão semanal</button><button type="button" class="tab action-tab" data-action-view="date">Calendário</button><button type="button" class="tab action-tab" data-action-view="list">Lista</button><button type="button" class="tab action-tab" data-action-view="backlog">Algum dia</button></nav>
         <div class="date-navigator action-month-navigator"><button type="button" id="action-prev-month" class="round-button" aria-label="Período anterior">←</button><input id="action-month" type="month" aria-label="Escolher mês ou ano das ações"><button type="button" id="action-next-month" class="round-button" aria-label="Próximo período">→</button><button type="button" id="action-current-month" class="today-button">Atual</button></div>
         <div class="date-navigator action-week-navigator hidden"><button type="button" id="action-week-prev" class="round-button" aria-label="Semana anterior">←</button><input id="action-week-date" type="date" aria-label="Escolher semana das ações"><button type="button" id="action-week-next" class="round-button" aria-label="Próxima semana">→</button><button type="button" id="action-week-today" class="today-button">Esta semana</button></div>
         <div class="action-view-options"><button type="button" class="action-completed-toggle" id="action-toggle-completed" aria-pressed="false"><span id="action-toggle-completed-label">Ocultar concluídas</span></button></div>
@@ -217,7 +217,7 @@
             <label>Buscar<input id="action-filter-search" class="text-input" type="search" placeholder="Nome, descrição ou notas"></label>
             <div class="filter-field"><span>Estado</span><div class="multi-select" id="action-filter-status" data-multi-select data-placeholder="Todos"><button type="button" class="multi-select-toggle" aria-expanded="false">Todos</button><div class="multi-select-menu hidden"><label class="multi-select-option"><input type="checkbox" value="open"><span>Em aberto</span></label><label class="multi-select-option"><input type="checkbox" value="completed"><span>Concluídas</span></label><label class="multi-select-option"><input type="checkbox" value="overdue"><span>Vencidas</span></label><button type="button" class="multi-select-clear">Limpar seleção</button></div></div></div>
             <div class="filter-field"><span>Área</span><div class="multi-select" id="action-filter-area" data-multi-select data-placeholder="Todas"><button type="button" class="multi-select-toggle" aria-expanded="false">Todas</button><div class="multi-select-menu hidden"><button type="button" class="multi-select-clear">Limpar seleção</button></div></div></div>
-            <div class="filter-field"><span>Agendamento</span><div class="multi-select" id="action-filter-schedule" data-multi-select data-placeholder="Todos"><button type="button" class="multi-select-toggle" aria-expanded="false">Todos</button><div class="multi-select-menu hidden"><label class="multi-select-option"><input type="checkbox" value="month"><span>Por mês</span></label><label class="multi-select-option"><input type="checkbox" value="date"><span>Por data</span></label><button type="button" class="multi-select-clear">Limpar seleção</button></div></div></div>
+            <div class="filter-field"><span>Agendamento</span><div class="multi-select" id="action-filter-schedule" data-multi-select data-placeholder="Todos"><button type="button" class="multi-select-toggle" aria-expanded="false">Todos</button><div class="multi-select-menu hidden"><label class="multi-select-option"><input type="checkbox" value="month"><span>Por mês</span></label><label class="multi-select-option"><input type="checkbox" value="date"><span>Por data</span></label><label class="multi-select-option"><input type="checkbox" value="backlog"><span>Algum dia</span></label><button type="button" class="multi-select-clear">Limpar seleção</button></div></div></div>
             <label>Mês<input id="action-filter-month" class="text-input" type="month"></label>
             <div class="filter-field"><span>Semana</span><div class="multi-select" id="action-filter-week" data-multi-select data-placeholder="Todas"><button type="button" class="multi-select-toggle" aria-expanded="false">Todas</button><div class="multi-select-menu hidden"><label class="multi-select-option"><input type="checkbox" value="1"><span>Semana 1</span></label><label class="multi-select-option"><input type="checkbox" value="2"><span>Semana 2</span></label><label class="multi-select-option"><input type="checkbox" value="3"><span>Semana 3</span></label><label class="multi-select-option"><input type="checkbox" value="4"><span>Semana 4</span></label><label class="multi-select-option"><input type="checkbox" value="5"><span>Semana 5</span></label><label class="multi-select-option"><input type="checkbox" value="6"><span>Última semana</span></label><button type="button" class="multi-select-clear">Limpar seleção</button></div></div></div>
             <label>Vencimento de<input id="action-filter-due-from" class="text-input" type="date"></label>
@@ -277,7 +277,7 @@
         <div id="occurrences-content"></div>
       </section>
     </main>
-    <footer class="footer">Um ponto de apoio para cada dia. <span id="app-version" class="footer-version">v321</span></footer>
+    <footer class="footer">Um ponto de apoio para cada dia. <span id="app-version" class="footer-version">v324</span></footer>
   </div>
   </div>
 
@@ -318,6 +318,24 @@
     </div>
   </dialog>
 
+  <dialog id="action-focus-dialog" class="focus-dialog" aria-labelledby="action-focus-name">
+    <div class="focus-shell">
+      <div class="focus-topbar"><span class="focus-brand">âncora<span>·</span></span><button type="button" class="focus-close" id="close-action-focus" aria-label="Fechar ação">×</button></div>
+      <div class="focus-content">
+        <div class="eyebrow" id="action-focus-eyebrow"></div>
+        <div class="focus-title-row"><span id="action-focus-icon" class="focus-icon"></span><div><h2 id="action-focus-name"></h2><p id="action-focus-count"></p></div></div>
+        <div class="focus-progress hidden" id="action-focus-progress-wrap"><div id="action-focus-progress-bar"></div></div>
+        <section id="action-focus-description-section" class="occurrence-focus-section hidden"><div class="focus-section-label">DESCRIÇÃO</div><p id="action-focus-description" class="occurrence-focus-text"></p></section>
+        <dl id="action-focus-details" class="occurrence-focus-details"></dl>
+        <section id="action-focus-subactions-section" class="occurrence-focus-section hidden"><div class="focus-section-label" id="action-focus-subactions-label">SUBAÇÕES</div><div id="action-focus-subactions" class="action-focus-subactions"></div><button type="button" class="secondary-button study-add-topic" id="action-focus-add-subaction">＋ Nova subação</button></section>
+        <section id="action-focus-notes-section" class="occurrence-focus-section hidden"><div class="focus-section-label">NOTAS</div><div id="action-focus-notes" class="occurrence-focus-notes"></div></section>
+        <section id="action-focus-history-section" class="occurrence-focus-section hidden"><div class="focus-section-label">HISTÓRICO</div><ul id="action-focus-history" class="action-focus-history"></ul></section>
+        <label class="task-completion" id="action-focus-completion-field"><input type="checkbox" id="action-focus-complete"><span>Marcar ação como concluída</span></label>
+        <div class="focus-actions"><button type="button" class="text-button hidden" id="action-focus-schedule">Agendar</button><button type="button" class="secondary-button" data-close="action-focus-dialog">Fechar</button><button type="button" class="primary-button" id="action-focus-edit">Editar ação</button></div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="action-dialog" class="dialog" aria-labelledby="action-dialog-title">
     <form id="action-form" method="dialog"><div class="dialog-head"><div><div class="eyebrow">PERSONALIZAR</div><h2 id="action-dialog-title">Nova ação</h2></div><button type="button" class="close-button" data-close="action-dialog" aria-label="Fechar">×</button></div>
       <input type="hidden" id="action-id"><input type="hidden" id="action-study" value="false"><input type="hidden" id="action-leisure" value="false"><label class="field-label" id="action-title-label" for="action-title">Nome da ação</label><input class="text-input" id="action-title" maxlength="120" required placeholder="Ex.: Preparar viagem">
@@ -325,6 +343,8 @@
       <div class="form-row"><div class="field"><label class="field-label" for="action-icon">Ícone (opcional)</label><input class="text-input icon-input" id="action-icon" maxlength="8"></div><div class="field"><label class="field-label" for="action-color">Cor</label><input class="color-input" id="action-color" type="color" value="#bbdcd8"></div></div><div id="leisure-extra-fields" class="hidden"><div class="form-row"><div class="field" id="action-leisure-type-field"><label class="field-label" for="action-leisure-type">Tipo de lazer</label><select class="text-input" id="action-leisure-type"></select></div><div class="field hidden" id="action-series-seasons-field"><label class="field-label" for="action-series-seasons">Temporadas</label><input class="text-input" id="action-series-seasons" type="number" min="0" max="30" step="1" value="1"></div><div class="field hidden" id="action-season-field"><label class="field-label" for="action-season">Temporada</label><input class="text-input" id="action-season" type="number" min="1" step="1" placeholder="Ex.: 2"></div></div><p id="action-series-seasons-hint" class="schedule-hint hidden"></p><label class="task-completion leisure-backlog-toggle hidden" id="action-backlog-field"><input type="checkbox" id="action-leisure-backlog"><span>Deixar no backlog (fora do calendário)</span></label></div>
       <div id="action-area-field"><label class="field-label" for="action-area">Área <span class="optional">(opcional)</span></label><select class="text-input" id="action-area"></select></div>
       <div id="action-parent-field"><label class="field-label" id="action-parent-label" for="action-parent">Ação mãe <span class="optional">(opcional)</span></label><select class="text-input" id="action-parent"><option value="">Ação principal</option></select><p class="schedule-hint" id="action-parent-hint">A subação mantém planejamento, vencimento e conclusão próprios.</p></div>
+      <label class="task-completion action-backlog-toggle hidden" id="action-regular-backlog-field"><input type="checkbox" id="action-regular-backlog"><span>Guardar em “Algum dia” (sem data)</span></label>
+      <p id="action-regular-backlog-hint" class="schedule-hint hidden">A ação fica fora do calendário e das contagens de vencimento até você escolher um mês ou uma data.</p>
       <div id="action-schedule-fields"><label class="field-label" for="action-schedule">Agendar por</label><select class="text-input" id="action-schedule"><option value="month">Mês inteiro</option><option value="date">Data específica</option></select>
       <div id="action-month-field"><label class="field-label" for="action-scheduled-month">Mês</label><input class="text-input" id="action-scheduled-month" type="month"><label class="field-label" for="action-week">Semana <span class="optional">(opcional)</span></label><select class="text-input" id="action-week"><option value="">Mês inteiro</option><option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option><option value="6">Última semana</option></select></div>
       <div id="action-date-field" class="hidden"><label class="field-label" for="action-scheduled-date">Data</label><input class="text-input" id="action-scheduled-date" type="date"><p id="action-date-week" class="schedule-hint"></p></div></div><p id="action-backlog-hint" class="schedule-hint hidden">Este item fica no backlog até você escolher um mês ou uma data para agendá-lo.</p><p id="action-series-container-hint" class="schedule-hint hidden">Esta série reúne temporadas. Agende cada temporada separadamente na lista ou no backlog.</p>
