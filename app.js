@@ -6169,6 +6169,7 @@
     actionDropTarget?.classList.add('is-drop-target');
   };
   actionsContent.addEventListener('dragstart',event=>{
+    if(touchActionDrag){event.preventDefault();return;}
     if(actionView==='date'){
       const calendarCard=event.target.closest('[data-drag-action-calendar]');if(!calendarCard)return;
       draggedCalendarActionId=calendarCard.dataset.dragActionCalendar;calendarCard.classList.add('is-dragging');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',draggedCalendarActionId);return;
@@ -6221,15 +6222,16 @@
     clearTimeout(touchActionDrag.timer);
     touchActionDrag.preview?.remove();
     touchActionDrag.source.classList.remove('is-dragging');
+    $$('[data-action-calendar-date]',actionsContent).forEach(day=>day.classList.remove('is-drop-target'));
     $$('[data-action-week-date]',actionsContent).forEach(cell=>cell.classList.remove('is-drop-target'));
     $$('[data-action-month-week]',actionsContent).forEach(cell=>cell.classList.remove('is-drop-target'));
     touchActionDrag=null;setActionDropTarget(null);
   };
   actionsContent.addEventListener('touchstart',event=>{
-    if(!['annual','week','monthly'].includes(actionView)||event.touches.length!==1)return;
-    const weekly=actionView==='week',monthly=actionView==='monthly',card=event.target.closest(monthly?'[data-drag-action-monthly]':weekly?'[data-drag-action-week]':'[data-drag-action]');if(!card)return;
+    if(!['date','annual','week','monthly'].includes(actionView)||event.touches.length!==1)return;
+    const calendar=actionView==='date',weekly=actionView==='week',monthly=actionView==='monthly',card=event.target.closest(calendar?'[data-drag-action-calendar]':monthly?'[data-drag-action-monthly]':weekly?'[data-drag-action-week]':'[data-drag-action]');if(!card)return;
     const touch=event.touches[0];
-    touchActionDrag={id:monthly?card.dataset.dragActionMonthly:weekly?card.dataset.dragActionWeek:card.dataset.dragAction,weekly,monthly,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,source:card,preview:null,active:false,timer:null};
+    touchActionDrag={id:calendar?card.dataset.dragActionCalendar:monthly?card.dataset.dragActionMonthly:weekly?card.dataset.dragActionWeek:card.dataset.dragAction,calendar,weekly,monthly,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,source:card,preview:null,active:false,timer:null};
     touchActionDrag.timer=setTimeout(()=>{
       const drag=touchActionDrag;if(!drag)return;
       drag.active=true;drag.source.classList.add('is-dragging');
@@ -6237,6 +6239,7 @@
       drag.preview.style.width=`${drag.source.getBoundingClientRect().width}px`;
       document.body.append(drag.preview);
       drag.preview.style.left=`${drag.x}px`;drag.preview.style.top=`${drag.y}px`;
+      navigator.vibrate?.(10);
     },300);
   },{passive:true});
   actionsContent.addEventListener('touchmove',event=>{
@@ -6246,18 +6249,22 @@
     if(!drag.active){if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>10)finishTouchActionDrag();return;}
     event.preventDefault();
     drag.preview.style.left=`${drag.x}px`;drag.preview.style.top=`${drag.y}px`;
-    if(drag.monthly){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-month-week]');$$('[data-action-month-week]',actionsContent).forEach(cell=>cell.classList.toggle('is-drop-target',cell===target));}
+    if(drag.calendar){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-calendar-date]');$$('[data-action-calendar-date]',actionsContent).forEach(day=>day.classList.toggle('is-drop-target',day===target));}
+    else if(drag.monthly){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-month-week]');$$('[data-action-month-week]',actionsContent).forEach(cell=>cell.classList.toggle('is-drop-target',cell===target));}
     else if(drag.weekly){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-week-date]');$$('[data-action-week-date]',actionsContent).forEach(cell=>cell.classList.toggle('is-drop-target',cell===target));}
     else{const board=$('.action-month-board'),rect=board?.getBoundingClientRect();if(rect&&drag.x>rect.right-34)board.scrollLeft+=18;else if(rect&&drag.x<rect.left+34)board.scrollLeft-=18;setActionDropTarget(document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-month]')||null);}
   },{passive:false});
   actionsContent.addEventListener('touchend',event=>{
     const drag=touchActionDrag;if(!drag)return;
     const touch=[...event.changedTouches].find(item=>item.identifier===drag.touchId);if(!touch)return;
-    const id=drag.id,active=drag.active,target=document.elementFromPoint(touch.clientX,touch.clientY),month=target?.closest('[data-action-month]')?.dataset.actionMonth,date=target?.closest('[data-action-week-date]')?.dataset.actionWeekDate,week=target?.closest('[data-action-month-week]')?.dataset.actionMonthWeek;
+    const id=drag.id,active=drag.active,target=document.elementFromPoint(touch.clientX,touch.clientY),month=target?.closest('[data-action-month]')?.dataset.actionMonth,date=target?.closest('[data-action-calendar-date]')?.dataset.actionCalendarDate||target?.closest('[data-action-week-date]')?.dataset.actionWeekDate,week=target?.closest('[data-action-month-week]')?.dataset.actionMonthWeek;
     finishTouchActionDrag();
-    if(active){ignoreActionClickUntil=Date.now()+500;if(drag.monthly&&week)moveActionToMonthlyWeek(id,week);else if(drag.weekly&&date)moveActionToWeekDate(id,date);else if(month)moveActionToMonth(id,month);}
+    if(active){ignoreActionClickUntil=Date.now()+500;if(drag.calendar&&date)moveActionToWeekDate(id,date);else if(drag.monthly&&week)moveActionToMonthlyWeek(id,week);else if(drag.weekly&&date)moveActionToWeekDate(id,date);else if(month)moveActionToMonth(id,month);}
   });
   actionsContent.addEventListener('touchcancel',finishTouchActionDrag);
+  actionsContent.addEventListener('contextmenu',event=>{
+    if(touchActionDrag||event.target.closest('[data-drag-action],[data-drag-action-week],[data-drag-action-monthly],[data-drag-action-calendar]'))event.preventDefault();
+  });
   $('#actions-content').addEventListener('change',event=>{if(event.target.id==='action-backlog-month'&&event.target.value){selectedActionMonth=event.target.value;renderActions();}});
   $('#actions-content').addEventListener('click',event=>{
     if(Date.now()<ignoreActionClickUntil){event.preventDefault();return;}
