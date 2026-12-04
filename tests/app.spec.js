@@ -240,6 +240,67 @@ test('visão mensal por semanas renderiza os grupos configurados', async ({ page
   await expect(page.locator('#weekly-groups')).toContainText('Hábito de fumaça');
 });
 
+test('visão semanal indica tarefas adiadas', async ({ page }) => {
+  await resetApp(page);
+  const origin = '2020-01-06';
+  const target = '2020-01-07';
+  await updateState(page, `data => {
+    const now = new Date().toISOString();
+    const base = {
+      name: 'Tarefa adiada', description: '', icon: '✓', color: '#6f9dc9', frequency: 'weekly',
+      weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: '2020-01-01', endDate: '', consultation: false,
+      kind: 'regular', items: [], scheduledTime: '', durationMinutes: 45, done: false,
+      doneTouched: true, doneChangedAt: now, blockStatus: '',
+    };
+    data.tasks = (data.tasks || []).filter(task => task.id !== 'postpone-weekly-task');
+    data.tasks.push({
+      id: 'postpone-weekly-task', name: 'Tarefa adiada', description: '', icon: '✓', color: '#6f9dc9',
+      frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: '2020-01-01', endDate: '',
+      consultation: false, kind: 'regular', items: [], createdAt: '2020-01-01', updatedAt: now, deleted: false,
+    });
+    data.taskHistory = data.taskHistory || {};
+    data.taskHistory[${JSON.stringify(origin)}] = {
+      tasks: {
+        'postpone-weekly-task': {
+          ...base, taskId: 'postpone-weekly-task', reviewStatus: 'postponed', postponedTo: ${JSON.stringify(target)},
+          postponements: [{ from: ${JSON.stringify(origin)}, to: ${JSON.stringify(target)}, at: now }],
+        },
+      },
+      excludedTasks: {}, finalized: false, updatedAt: now,
+    };
+    data.taskHistory[${JSON.stringify(target)}] = {
+      tasks: {
+        'postpone-weekly-task': {
+          ...base, taskId: 'postpone-weekly-task', doneTouched: false, reviewStatus: '', postponedTo: '',
+          manualOccurrence: true, originalDate: ${JSON.stringify(origin)},
+          postponements: [{ from: ${JSON.stringify(origin)}, to: ${JSON.stringify(target)}, at: now }],
+        },
+      },
+      excludedTasks: {}, finalized: false, updatedAt: now,
+    };
+  }`);
+
+  await page.locator('[data-section="weekly"]').click();
+  await page.evaluate((date) => {
+    const input = document.querySelector('#weekly-date');
+    input.value = date;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, origin);
+
+  await expect(page.locator('#weekly-grid')).toContainText('→ 07/01');
+  await expect(page.locator('#weekly-grid')).toContainText('← 06/01');
+
+  await page.evaluate(() => document.querySelector('[data-section="tasks"]').click());
+  await page.evaluate(() => document.querySelector('[data-task-view="week"]').click());
+  await page.evaluate((date) => {
+    const input = document.querySelector('#task-week-date');
+    input.value = date;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, origin);
+  await expect(page.locator('#task-week-grid')).toContainText('→ 07/01');
+  await expect(page.locator('#task-week-grid')).toContainText('← 06/01');
+});
+
 test('migração habilita acontecimentos mensais sem sobrescrever escolha posterior', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {

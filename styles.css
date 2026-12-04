@@ -484,6 +484,8 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .weekly-task{width:100%;border:0;border-radius:0;background:transparent;text-align:left;color:var(--ink);font-family:'DM Sans',sans-serif;font-weight:400;cursor:pointer}
 .weekly-task:hover{color:var(--accent-dark)}
 .weekly-task{flex-wrap:wrap}
+.weekly-task .task-postponed-badge{margin-left:auto;font-size:8px;padding:1px 4px}
+.monthly-group-copy .task-postponed-badge{align-self:flex-start}
 .weekly-task>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 .weekly-task.is-done>span:nth-child(2){color:#75847d;text-decoration:line-through}
 .task-month-table{min-width:900px}.task-annual-table{min-width:1750px}.task-annual-table thead th:first-child{width:145px}.task-annual-table thead th:not(:first-child){background:#f6f4f0}.task-annual-table thead th:first-child,.task-annual-table tbody th:first-child{position:sticky;left:0;z-index:2;box-shadow:6px 0 8px -7px rgba(37,71,76,.45)}.task-annual-table thead th:first-child{z-index:3}.task-planning-card{display:flex;padding:6px 4px;border-radius:5px}.task-planning-card:hover{background:#ffffff80}.task-planning-card>span:last-child{min-width:0}.task-planning-card small{display:block;margin-top:3px;color:#7a8580;font-size:8px;font-weight:500;line-height:1.25}
