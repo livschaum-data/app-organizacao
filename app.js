@@ -5,7 +5,7 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v346';
+  const APP_VERSION = 'v347';
   const CURRENT_VERSION = 17;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');

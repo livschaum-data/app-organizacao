@@ -301,6 +301,33 @@ test('visão semanal indica tarefas adiadas', async ({ page }) => {
   await expect(page.locator('#task-week-grid')).toContainText('← 06/01');
 });
 
+test('calendário de projetos risca ocorrências concluídas', async ({ page }) => {
+  await resetApp(page);
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await updateState(page, `data => {
+    const project = (data.projects || []).find(item => !item.deleted);
+    if (!project) return;
+    const nowStamp = new Date().toISOString();
+    project.tasks = (project.tasks || []).filter(task => task.id !== 'project-calendar-realized');
+    project.tasks.push({
+      id: 'project-calendar-realized', projectId: project.id, code: (project.code || 'P') + '-CAL', order: 999,
+      title: 'Ocorrência concluída', description: '', type: 'Tarefa', recurring: true, frequency: 'monthly',
+      monthWeek: 1, weekdays: [], status: 'Em andamento', progress: 100, startDate: '2020-01-01', endDate: '',
+      icon: '◈', color: '#73a47e', notes: '', criteria: [],
+      occurrences: [{ id: 'project-calendar-realized-occ', date: ${JSON.stringify(`${monthKey}-15`)}, expectedDate: ${JSON.stringify(`${monthKey}-15`)}, result: 'realized', progress: 100 }],
+      history: {}, statusHistory: {}, habitTarget: null, completed: false, updatedAt: nowStamp, deleted: false,
+    });
+  }`);
+
+  await page.locator('[data-section="projects"]').click();
+  await page.locator('[data-project-view="calendar"]').click();
+  const title = page.locator('.project-calendar-item.is-realized .project-calendar-item-title', { hasText: 'Ocorrência concluída' }).first();
+  await expect(title).toBeVisible();
+  const decoration = await title.evaluate(element => getComputedStyle(element).textDecorationLine);
+  expect(decoration).toContain('line-through');
+});
+
 test('migração habilita acontecimentos mensais sem sobrescrever escolha posterior', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {
