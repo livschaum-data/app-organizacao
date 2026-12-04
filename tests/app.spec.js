@@ -61,6 +61,37 @@ async function updateState(page, source) {
   await waitAppReady(page);
 }
 
+async function touchDrag(page, sourceSelector, targetSelector) {
+  return page.evaluate(async ({ sourceSelector, targetSelector }) => {
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const source = document.querySelector(sourceSelector);
+    const target = document.querySelector(targetSelector);
+    if (!source || !target) return { error: 'missing', source: Boolean(source), target: Boolean(target) };
+    source.scrollIntoView({ block: 'center', inline: 'center' });
+    await sleep(80);
+    target.scrollIntoView({ block: 'center', inline: 'center' });
+    await sleep(80);
+    const sourceRect = source.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const makeTouch = (element, x, y) => new Touch({
+      identifier: 9, target: element, clientX: x, clientY: y, pageX: x, pageY: y,
+      screenX: x, screenY: y, radiusX: 2, radiusY: 2, rotationAngle: 0, force: 1,
+    });
+    const start = makeTouch(source, sourceRect.left + sourceRect.width / 2, sourceRect.top + sourceRect.height / 2);
+    source.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [start], targetTouches: [start], changedTouches: [start] }));
+    await sleep(380);
+    const end = makeTouch(target, targetRect.left + targetRect.width / 2, targetRect.top + targetRect.height / 2);
+    source.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [end], targetTouches: [end], changedTouches: [end] }));
+    await sleep(80);
+    source.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [end] }));
+    await sleep(200);
+    return {
+      previews: document.querySelectorAll('.action-drag-preview').length,
+      draggable: source.getAttribute('draggable'),
+    };
+  }, { sourceSelector, targetSelector });
+}
+
 test('configuração mantém Semanas e Mês independentes', async ({ page }) => {
   await resetApp(page);
   await expect(page.locator('#app-version')).toHaveText(/^v\d+$/);
@@ -228,4 +259,43 @@ test('migração habilita acontecimentos mensais sem sobrescrever escolha poster
   const configured = await readState(page);
   expect(configured.dailyViews['occurrence-reminder'].monthly).toBe(false);
   expect(configured.dailyViews['occurrence-reminder'].monthlyWeeks).toBe(false);
+});
+
+test.describe('arraste por toque', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('move ações nas visões Dia e Semana e limpa o preview', async ({ page }) => {
+    await resetApp(page);
+    const now = new Date();
+    const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const tuesday = new Date(monday); tuesday.setDate(monday.getDate() + 1);
+    const thursday = new Date(monday); thursday.setDate(monday.getDate() + 3);
+    const dateTarget = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2));
+    const weekTarget = iso(thursday);
+
+    await updateState(page, `data => {
+      const nowStamp = new Date().toISOString();
+      data.actions = (data.actions || []).filter(action => !String(action.id).startsWith('touch-drag-'));
+      data.actions.push(
+        { id: 'touch-drag-date', title: 'Arraste dia', schedule: 'date', scheduledDate: ${JSON.stringify(iso(now))}, areaId: '', completed: false, deleted: false, backlog: false, study: false, leisure: false, history: [], updatedAt: nowStamp },
+        { id: 'touch-drag-week', title: 'Arraste semana', schedule: 'date', scheduledDate: ${JSON.stringify(iso(tuesday))}, areaId: '', completed: false, deleted: false, backlog: false, study: false, leisure: false, history: [], updatedAt: nowStamp },
+      );
+    }`);
+
+    await page.evaluate(() => document.querySelector('[data-section="actions"]').click());
+    await page.evaluate(() => document.querySelector('[data-action-view="date"]').click());
+    const dateDrag = await touchDrag(page, '[data-drag-action-calendar="touch-drag-date"]', `[data-action-calendar-date="${dateTarget}"]`);
+    expect(dateDrag).toMatchObject({ previews: 0, draggable: 'true' });
+    const dateState = await readState(page);
+    expect(dateState.actions.find(action => action.id === 'touch-drag-date').scheduledDate).toBe(dateTarget);
+
+    await page.evaluate(() => document.querySelector('[data-action-view="week"]').click());
+    await page.waitForTimeout(100);
+    const weekDrag = await touchDrag(page, '[data-drag-action-week="touch-drag-week"]', `[data-action-week-date="${weekTarget}"]`);
+    expect(weekDrag).toMatchObject({ previews: 0, draggable: 'true' });
+    const weekState = await readState(page);
+    expect(weekState.actions.find(action => action.id === 'touch-drag-week').scheduledDate).toBe(weekTarget);
+  });
 });

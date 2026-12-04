@@ -5,7 +5,7 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v343';
+  const APP_VERSION = 'v344';
   const CURRENT_VERSION = 17;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
@@ -6196,23 +6196,46 @@
     setActionDropTarget(null);draggedActionId='';
   });
   const finishTouchActionDrag=()=>{
-    if(!touchActionDrag)return;
-    clearTimeout(touchActionDrag.timer);
-    touchActionDrag.preview?.remove();
-    touchActionDrag.source.classList.remove('is-dragging');
+    const drag=touchActionDrag;
+    if(!drag)return;
+    clearTimeout(drag.timer);
+    document.querySelectorAll('.action-drag-preview').forEach(previewNode=>previewNode.remove());
+    drag.source.classList.remove('is-dragging');
+    if(drag.sourceWasDraggable===null)drag.source.removeAttribute('draggable');
+    else drag.source.setAttribute('draggable',drag.sourceWasDraggable);
     $$('[data-action-calendar-date]',actionsContent).forEach(day=>day.classList.remove('is-drop-target'));
     $$('[data-action-week-date]',actionsContent).forEach(cell=>cell.classList.remove('is-drop-target'));
     $$('[data-action-month-week]',actionsContent).forEach(cell=>cell.classList.remove('is-drop-target'));
     touchActionDrag=null;setActionDropTarget(null);
   };
+  const actionDragScrollContainer=()=>{
+    if(actionView==='annual')return $('.action-month-board',actionsContent);
+    if(actionView==='date')return $('.action-calendar-scroll',actionsContent);
+    if(actionView==='week'||actionView==='monthly')return $('.weekly-scroll',actionsContent);
+    return null;
+  };
+  const autoScrollActionDrag=(x,y)=>{
+    const board=actionDragScrollContainer();
+    if(board){
+      const rect=board.getBoundingClientRect(),edge=44;
+      if(x<rect.left+edge)board.scrollLeft-=18;
+      else if(x>rect.right-edge)board.scrollLeft+=18;
+    }
+    const viewportHeight=window.innerHeight,edgeY=88;
+    if(y<edgeY)window.scrollBy(0,-14);
+    else if(y>viewportHeight-edgeY)window.scrollBy(0,14);
+  };
   actionsContent.addEventListener('touchstart',event=>{
     if(!['date','annual','week','monthly'].includes(actionView)||event.touches.length!==1)return;
+    finishTouchActionDrag();
     const calendar=actionView==='date',weekly=actionView==='week',monthly=actionView==='monthly',card=event.target.closest(calendar?'[data-drag-action-calendar]':monthly?'[data-drag-action-monthly]':weekly?'[data-drag-action-week]':'[data-drag-action]');if(!card)return;
-    const touch=event.touches[0];
-    touchActionDrag={id:calendar?card.dataset.dragActionCalendar:monthly?card.dataset.dragActionMonthly:weekly?card.dataset.dragActionWeek:card.dataset.dragAction,calendar,weekly,monthly,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,source:card,preview:null,active:false,timer:null};
+    const touch=event.touches[0],sourceWasDraggable=card.getAttribute('draggable');
+    card.setAttribute('draggable','false');
+    touchActionDrag={id:calendar?card.dataset.dragActionCalendar:monthly?card.dataset.dragActionMonthly:weekly?card.dataset.dragActionWeek:card.dataset.dragAction,calendar,weekly,monthly,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,source:card,sourceWasDraggable,preview:null,active:false,timer:null};
     touchActionDrag.timer=setTimeout(()=>{
       const drag=touchActionDrag;if(!drag)return;
       drag.active=true;drag.source.classList.add('is-dragging');
+      document.querySelectorAll('.action-drag-preview').forEach(previewNode=>previewNode.remove());
       drag.preview=drag.source.cloneNode(true);drag.preview.removeAttribute('draggable');drag.preview.classList.add('action-drag-preview');
       drag.preview.style.width=`${drag.source.getBoundingClientRect().width}px`;
       document.body.append(drag.preview);
@@ -6227,19 +6250,22 @@
     if(!drag.active){if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>10)finishTouchActionDrag();return;}
     event.preventDefault();
     drag.preview.style.left=`${drag.x}px`;drag.preview.style.top=`${drag.y}px`;
+    autoScrollActionDrag(drag.x,drag.y);
     if(drag.calendar){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-calendar-date]');$$('[data-action-calendar-date]',actionsContent).forEach(day=>day.classList.toggle('is-drop-target',day===target));}
     else if(drag.monthly){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-month-week]');$$('[data-action-month-week]',actionsContent).forEach(cell=>cell.classList.toggle('is-drop-target',cell===target));}
     else if(drag.weekly){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-week-date]');$$('[data-action-week-date]',actionsContent).forEach(cell=>cell.classList.toggle('is-drop-target',cell===target));}
-    else{const board=$('.action-month-board'),rect=board?.getBoundingClientRect();if(rect&&drag.x>rect.right-34)board.scrollLeft+=18;else if(rect&&drag.x<rect.left+34)board.scrollLeft-=18;setActionDropTarget(document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-month]')||null);}
+    else setActionDropTarget(document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-month]')||null);
   },{passive:false});
   actionsContent.addEventListener('touchend',event=>{
     const drag=touchActionDrag;if(!drag)return;
-    const touch=[...event.changedTouches].find(item=>item.identifier===drag.touchId);if(!touch)return;
-    const id=drag.id,active=drag.active,target=document.elementFromPoint(touch.clientX,touch.clientY),month=target?.closest('[data-action-month]')?.dataset.actionMonth,date=target?.closest('[data-action-calendar-date]')?.dataset.actionCalendarDate||target?.closest('[data-action-week-date]')?.dataset.actionWeekDate,week=target?.closest('[data-action-month-week]')?.dataset.actionMonthWeek;
+    const touch=[...event.changedTouches].find(item=>item.identifier===drag.touchId),x=touch?.clientX??drag.x,y=touch?.clientY??drag.y;
+    const id=drag.id,active=drag.active,target=document.elementFromPoint(x,y),month=target?.closest('[data-action-month]')?.dataset.actionMonth,date=target?.closest('[data-action-calendar-date]')?.dataset.actionCalendarDate||target?.closest('[data-action-week-date]')?.dataset.actionWeekDate,week=target?.closest('[data-action-month-week]')?.dataset.actionMonthWeek;
     finishTouchActionDrag();
     if(active){ignoreActionClickUntil=Date.now()+500;if(drag.calendar&&date)moveActionToWeekDate(id,date);else if(drag.monthly&&week)moveActionToMonthlyWeek(id,week);else if(drag.weekly&&date)moveActionToWeekDate(id,date);else if(month)moveActionToMonth(id,month);}
   });
   actionsContent.addEventListener('touchcancel',finishTouchActionDrag);
+  window.addEventListener('blur',finishTouchActionDrag);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)finishTouchActionDrag();});
   actionsContent.addEventListener('contextmenu',event=>{
     if(touchActionDrag||event.target.closest('[data-drag-action],[data-drag-action-week],[data-drag-action-monthly],[data-drag-action-calendar]'))event.preventDefault();
   });
