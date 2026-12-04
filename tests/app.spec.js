@@ -301,31 +301,43 @@ test('visão semanal indica tarefas adiadas', async ({ page }) => {
   await expect(page.locator('#task-week-grid')).toContainText('← 06/01');
 });
 
-test('calendário de projetos risca ocorrências concluídas', async ({ page }) => {
+test('calendário de projetos risca ocorrências realizadas, parciais, não realizadas e ignoradas', async ({ page }) => {
   await resetApp(page);
-  const now = new Date();
-  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   await updateState(page, `data => {
     const project = (data.projects || []).find(item => !item.deleted);
     if (!project) return;
-    const nowStamp = new Date().toISOString();
-    project.tasks = (project.tasks || []).filter(task => task.id !== 'project-calendar-realized');
+    const now = new Date();
+    const monthKey = \`\${now.getFullYear()}-\${String(now.getMonth() + 1).padStart(2, '0')}\`;
+    const nowStamp = now.toISOString();
+    const results = ['realized', 'partial', 'not-realized', 'skipped', 'scheduled'];
+    project.tasks = (project.tasks || []).filter(task => task.id !== 'project-calendar-results');
     project.tasks.push({
-      id: 'project-calendar-realized', projectId: project.id, code: (project.code || 'P') + '-CAL', order: 999,
-      title: 'Ocorrência concluída', description: '', type: 'Tarefa', recurring: true, frequency: 'monthly',
+      id: 'project-calendar-results', projectId: project.id, code: (project.code || 'P') + '-CAL', order: 999,
+      title: 'Ocorrência de calendário', description: '', type: 'Tarefa', recurring: true, frequency: 'monthly',
       monthWeek: 1, weekdays: [], status: 'Em andamento', progress: 100, startDate: '2020-01-01', endDate: '',
       icon: '◈', color: '#73a47e', notes: '', criteria: [],
-      occurrences: [{ id: 'project-calendar-realized-occ', date: ${JSON.stringify(`${monthKey}-15`)}, expectedDate: ${JSON.stringify(`${monthKey}-15`)}, result: 'realized', progress: 100 }],
+      occurrences: results.map((result, index) => ({
+        id: 'project-calendar-result-' + result,
+        date: monthKey + '-' + String(15 + index).padStart(2, '0'),
+        expectedDate: monthKey + '-' + String(15 + index).padStart(2, '0'),
+        result, progress: 100,
+      })),
       history: {}, statusHistory: {}, habitTarget: null, completed: false, updatedAt: nowStamp, deleted: false,
     });
   }`);
 
   await page.locator('[data-section="projects"]').click();
   await page.locator('[data-project-view="calendar"]').click();
-  const title = page.locator('.project-calendar-item.is-realized .project-calendar-item-title', { hasText: 'Ocorrência concluída' }).first();
-  await expect(title).toBeVisible();
-  const decoration = await title.evaluate(element => getComputedStyle(element).textDecorationLine);
-  expect(decoration).toContain('line-through');
+  for (const result of ['realized', 'partial', 'not-realized', 'skipped']) {
+    const title = page.locator(`.project-calendar-item.is-${result} .project-calendar-item-title`, { hasText: 'Ocorrência de calendário' }).first();
+    await expect(title).toBeVisible();
+    const decoration = await title.evaluate(element => getComputedStyle(element).textDecorationLine);
+    expect(decoration).toContain('line-through');
+  }
+  const scheduled = page.locator('.project-calendar-item.is-scheduled .project-calendar-item-title', { hasText: 'Ocorrência de calendário' }).first();
+  await expect(scheduled).toBeVisible();
+  const scheduledDecoration = await scheduled.evaluate(element => getComputedStyle(element).textDecorationLine);
+  expect(scheduledDecoration).not.toContain('line-through');
 });
 
 test('migração habilita acontecimentos mensais sem sobrescrever escolha posterior', async ({ page }) => {
