@@ -340,6 +340,42 @@ test('calendário de projetos risca ocorrências realizadas, parciais, não real
   expect(scheduledDecoration).not.toContain('line-through');
 });
 
+test('ações concluídas recebem risco nas visões principal, secundária, semanal e mensal', async ({ page }) => {
+  await resetApp(page);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await updateState(page, `data => {
+    const nowStamp = new Date().toISOString();
+    data.actions = (data.actions || []).filter(action => action.id !== 'completed-action-views');
+    data.actions.push({
+      id: 'completed-action-views', title: 'Ação concluída nas visões', schedule: 'date', scheduledDate: ${JSON.stringify(today)},
+      areaId: '', completed: true, completedAt: nowStamp, deleted: false, backlog: false, study: false,
+      leisure: false, history: [], updatedAt: nowStamp,
+    });
+    data.dailyViews.actions.view = 'primary';
+  }`);
+
+  const struck = async locator => (await locator.evaluate(element => getComputedStyle(element).textDecorationLine)).includes('line-through');
+
+  await page.locator('[data-section="planner"]').click();
+  expect(await struck(page.locator('#planner-grid .planner-action-item.is-done .planner-action-link').first())).toBe(true);
+
+  await updateState(page, `data => { data.dailyViews.actions.view = 'secondary'; }`);
+  await page.locator('[data-section="planner-secondary"]').click();
+  expect(await struck(page.locator('#planner-secondary-grid .planner-action-item.is-done .planner-action-link').first())).toBe(true);
+
+  await page.locator('[data-section="weekly"]').click();
+  expect(await struck(page.locator('#weekly-grid .weekly-action-done > span:last-child').first())).toBe(true);
+  await page.locator('[data-weekly-view="groups"]').click();
+  expect(await struck(page.locator('#weekly-groups .monthly-group-item.is-done .monthly-group-copy strong').first())).toBe(true);
+
+  await page.locator('[data-section="monthly"]').click();
+  await page.locator('[data-monthly-view="weeks"]').click();
+  expect(await struck(page.locator('#monthly-grid .weekly-action-done > span:last-child').first())).toBe(true);
+  await page.locator('[data-monthly-view="groups"]').click();
+  expect(await struck(page.locator('#monthly-groups .monthly-group-item.is-done .monthly-group-copy strong').first())).toBe(true);
+});
+
 test('migração habilita acontecimentos mensais sem sobrescrever escolha posterior', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {
