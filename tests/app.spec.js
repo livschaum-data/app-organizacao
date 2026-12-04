@@ -83,9 +83,11 @@ async function touchDrag(page, sourceSelector, targetSelector) {
     const end = makeTouch(target, targetRect.left + targetRect.width / 2, targetRect.top + targetRect.height / 2);
     source.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [end], targetTouches: [end], changedTouches: [end] }));
     await sleep(80);
+    const previewsDuring = document.querySelectorAll('.action-drag-preview').length;
     source.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [end] }));
     await sleep(200);
     return {
+      previewsDuring,
       previews: document.querySelectorAll('.action-drag-preview').length,
       draggable: source.getAttribute('draggable'),
     };
@@ -287,14 +289,14 @@ test.describe('arraste por toque', () => {
     await page.evaluate(() => document.querySelector('[data-section="actions"]').click());
     await page.evaluate(() => document.querySelector('[data-action-view="date"]').click());
     const dateDrag = await touchDrag(page, '[data-drag-action-calendar="touch-drag-date"]', `[data-action-calendar-date="${dateTarget}"]`);
-    expect(dateDrag).toMatchObject({ previews: 0, draggable: 'true' });
+    expect(dateDrag).toMatchObject({ previewsDuring: 0, previews: 0, draggable: 'true' });
     const dateState = await readState(page);
     expect(dateState.actions.find(action => action.id === 'touch-drag-date').scheduledDate).toBe(dateTarget);
 
     await page.evaluate(() => document.querySelector('[data-action-view="week"]').click());
     await page.waitForTimeout(100);
     const weekDrag = await touchDrag(page, '[data-drag-action-week="touch-drag-week"]', `[data-action-week-date="${weekTarget}"]`);
-    expect(weekDrag).toMatchObject({ previews: 0, draggable: 'true' });
+    expect(weekDrag).toMatchObject({ previewsDuring: 0, previews: 0, draggable: 'true' });
     const weekState = await readState(page);
     expect(weekState.actions.find(action => action.id === 'touch-drag-week').scheduledDate).toBe(weekTarget);
   });

@@ -5,7 +5,7 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v344';
+  const APP_VERSION = 'v345';
   const CURRENT_VERSION = 17;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
@@ -6231,15 +6231,11 @@
     const calendar=actionView==='date',weekly=actionView==='week',monthly=actionView==='monthly',card=event.target.closest(calendar?'[data-drag-action-calendar]':monthly?'[data-drag-action-monthly]':weekly?'[data-drag-action-week]':'[data-drag-action]');if(!card)return;
     const touch=event.touches[0],sourceWasDraggable=card.getAttribute('draggable');
     card.setAttribute('draggable','false');
-    touchActionDrag={id:calendar?card.dataset.dragActionCalendar:monthly?card.dataset.dragActionMonthly:weekly?card.dataset.dragActionWeek:card.dataset.dragAction,calendar,weekly,monthly,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,source:card,sourceWasDraggable,preview:null,active:false,timer:null};
+    touchActionDrag={id:calendar?card.dataset.dragActionCalendar:monthly?card.dataset.dragActionMonthly:weekly?card.dataset.dragActionWeek:card.dataset.dragAction,calendar,weekly,monthly,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,source:card,sourceWasDraggable,active:false,timer:null};
     touchActionDrag.timer=setTimeout(()=>{
       const drag=touchActionDrag;if(!drag)return;
       drag.active=true;drag.source.classList.add('is-dragging');
       document.querySelectorAll('.action-drag-preview').forEach(previewNode=>previewNode.remove());
-      drag.preview=drag.source.cloneNode(true);drag.preview.removeAttribute('draggable');drag.preview.classList.add('action-drag-preview');
-      drag.preview.style.width=`${drag.source.getBoundingClientRect().width}px`;
-      document.body.append(drag.preview);
-      drag.preview.style.left=`${drag.x}px`;drag.preview.style.top=`${drag.y}px`;
       navigator.vibrate?.(10);
     },300);
   },{passive:true});
@@ -6249,7 +6245,6 @@
     drag.x=touch.clientX;drag.y=touch.clientY;
     if(!drag.active){if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>10)finishTouchActionDrag();return;}
     event.preventDefault();
-    drag.preview.style.left=`${drag.x}px`;drag.preview.style.top=`${drag.y}px`;
     autoScrollActionDrag(drag.x,drag.y);
     if(drag.calendar){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-calendar-date]');$$('[data-action-calendar-date]',actionsContent).forEach(day=>day.classList.toggle('is-drop-target',day===target));}
     else if(drag.monthly){const target=document.elementFromPoint(drag.x,drag.y)?.closest('[data-action-month-week]');$$('[data-action-month-week]',actionsContent).forEach(cell=>cell.classList.toggle('is-drop-target',cell===target));}
