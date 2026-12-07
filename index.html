@@ -7,14 +7,14 @@
   <title>Âncora — minha rotina</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261207-esmaltes-editaveis-v352">
+  <link rel="stylesheet" href="styles.css?v=20261207-medidas-abas-v359">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
   <script>if(!window.pako)document.write('<script src="https://unpkg.com/pako@2.1.0/dist/pako.min.js"><\/script>');</script>
   <script src="supabase-config.js"></script>
   <script src="project-seed-data.js?v=20261102-projects-v2"></script>
   <script src="esmaltes-data.js?v=20261122-esmaltes-v1"></script>
-  <script defer src="app.js?v=20261207-esmaltes-editaveis-v352"></script>
+  <script defer src="app.js?v=20261207-medidas-abas-v359"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -642,14 +642,16 @@
       <div class="dialog-head"><div><div class="eyebrow">REGISTRO ESMALTES</div><h2 id="esmalte-dialog-title">Novo esmalte</h2></div><button type="button" class="close-button" id="close-esmalte" aria-label="Fechar">×</button></div>
       <input type="hidden" id="esmalte-id">
       <div class="form-row">
-        <div class="field"><label class="field-label" for="esmalte-date">Data</label><input class="text-input" id="esmalte-date" type="date" required></div>
+        <div class="field"><label class="field-label" for="esmalte-start">Início do uso</label><input class="text-input" id="esmalte-start" type="date" required></div>
+        <div class="field"><label class="field-label" for="esmalte-end">Fim do uso <span class="optional">opcional</span></label><input class="text-input" id="esmalte-end" type="date"></div>
+      </div>
+      <div class="form-row">
         <div class="field"><label class="field-label" for="esmalte-part">Parte</label><select class="text-input" id="esmalte-part"><option value="Mãos">Mãos</option><option value="Pés">Pés</option></select></div>
+        <div class="field"><label class="field-label" for="esmalte-color">Cor</label><input class="text-input esmalte-color-input" id="esmalte-color" type="color" value="#A21E34"></div>
       </div>
       <label class="field-label" for="esmalte-name">Nome do esmalte</label>
       <input class="text-input" id="esmalte-name" maxlength="80" placeholder="Ex.: Nude Power" required>
-      <label class="field-label" for="esmalte-color">Cor</label>
-      <input class="text-input esmalte-color-input" id="esmalte-color" type="color" value="#A21E34">
-      <p class="measurement-help">O esmalte aparece no calendário do mês escolhido. Os registros antigos da planilha continuam como legado somente leitura.</p>
+      <p class="measurement-help">Deixe o fim vazio enquanto o esmalte estiver em uso. O período aparece no calendário; os registros antigos da planilha continuam como legado somente leitura.</p>
       <div class="dialog-actions"><button type="button" id="delete-esmalte" class="text-button hidden">Excluir</button><span></span><button type="button" id="cancel-esmalte" class="secondary-button">Cancelar</button><button type="submit" class="primary-button">Salvar</button></div>
     </form>
   </dialog>

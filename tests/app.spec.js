@@ -497,6 +497,7 @@ test('registro medidas cria, mescla, edita e exclui', async ({ page }) => {
   await page.locator('[data-section="summary"]').click();
   await page.locator('[data-summary-view="medidas"]').click();
   await expect(page.locator('#summary-medidas')).toBeVisible();
+  await page.locator('[data-medidas-view="historico"]').click();
   await expect(page.locator('#medidas-history')).toContainText('Nenhuma medida registrada');
 
   const now = new Date();
@@ -588,34 +589,70 @@ test('registro esmaltes permite novo registro, edição e exclusão', async ({ p
   expect(await page.locator('.esmalte-chip[data-edit-esmalte]').count()).toBe(0);
 
   const now = new Date();
-  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const startDate = `${monthKey}-01`;
+  const endDate = `${monthKey}-${String(Math.min(now.getDate(), 3)).padStart(2, '0')}`;
 
   await page.locator('[data-add-esmalte]').click();
   await expect(page.locator('#esmalte-dialog')).toHaveJSProperty('open', true);
-  await page.locator('#esmalte-date').fill(date);
+  await page.locator('#esmalte-start').fill(startDate);
+  await page.locator('#esmalte-end').fill(endDate);
   await page.locator('#esmalte-part').selectOption('Pés');
   await page.locator('#esmalte-name').fill('Esmalte de teste');
   await page.locator('#esmalte-color').evaluate(element => { element.value = '#123456'; });
   await page.locator('#esmalte-form button[type="submit"]').click();
 
-  const chip = page.locator('.esmalte-chip[data-edit-esmalte]').filter({ hasText: 'Esmalte de teste' });
-  await expect(chip).toHaveCount(1);
+  const chip = page.locator('.esmalte-chip[data-edit-esmalte]').filter({ hasText: 'Esmalte de teste' }).first();
+  await expect(chip).toBeVisible();
   let saved = await readState(page);
-  expect(saved.version).toBeGreaterThanOrEqual(19);
+  expect(saved.version).toBeGreaterThanOrEqual(20);
   expect(saved.esmalteEntries).toHaveLength(1);
-  expect(saved.esmalteEntries[0]).toMatchObject({ date, part: 'Pés', name: 'Esmalte de teste', color: '123456', deleted: false });
+  expect(saved.esmalteEntries[0]).toMatchObject({ startDate, endDate, part: 'Pés', name: 'Esmalte de teste', color: '123456', deleted: false });
 
   await chip.click();
   await expect(page.locator('#esmalte-dialog')).toHaveJSProperty('open', true);
+  await expect(page.locator('#esmalte-start')).toHaveValue(startDate);
+  await expect(page.locator('#esmalte-end')).toHaveValue(endDate);
   await page.locator('#esmalte-name').fill('Esmalte editado');
   await page.locator('#esmalte-form button[type="submit"]').click();
-  const edited = page.locator('.esmalte-chip[data-edit-esmalte]').filter({ hasText: 'Esmalte editado' });
-  await expect(edited).toHaveCount(1);
+  const edited = page.locator('.esmalte-chip[data-edit-esmalte]').filter({ hasText: 'Esmalte editado' }).first();
+  await expect(edited).toBeVisible();
 
   page.once('dialog', dialog => dialog.accept());
   await edited.click();
   await page.locator('#delete-esmalte').click();
-  await expect(edited).toHaveCount(0);
+  await expect(page.locator('.esmalte-chip[data-edit-esmalte]').filter({ hasText: 'Esmalte editado' })).toHaveCount(0);
   saved = await readState(page);
   expect(saved.esmalteEntries[0].deleted).toBe(true);
+});
+
+test('registro medidas mostra apenas as notas das medidas em hierarquia com peso', async ({ page }) => {
+  await resetApp(page);
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = `${year}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const date = `${month}-${String(now.getDate()).padStart(2, '0')}`;
+  const mondayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const monday = `${mondayDate.getFullYear()}-${String(mondayDate.getMonth() + 1).padStart(2, '0')}-${String(mondayDate.getDate()).padStart(2, '0')}`;
+
+  await updateState(page, `data => {
+    const stamp = new Date().toISOString();
+    data.version = 22;
+    data.dayNotes = { ${JSON.stringify(date)}: { text: 'Nota antiga do dia', updatedAt: stamp } };
+    data.weekNotes = { ${JSON.stringify(monday)}: { text: 'Nota antiga da semana', updatedAt: stamp } };
+    data.monthNotes = { ${JSON.stringify(month)}: { text: 'Nota antiga do mês', updatedAt: stamp } };
+    data.monthRegistries = { ${JSON.stringify(month)}: { text: 'Registro antigo do mês', updatedAt: stamp } };
+    data.measurements = [{ id: 'note-test', date: ${JSON.stringify(date)}, weightKg: 89.9, note: 'Observação da medida', measures: { cintura: 93 }, source: 'manual', createdAt: stamp, updatedAt: stamp, deleted: false }];
+  }`);
+
+  await page.locator('[data-section="summary"]').click();
+  await page.locator('[data-summary-view="medidas"]').click();
+  await page.locator('[data-medidas-view="peso-notas"]').click();
+  await expect(page.locator('.medidas-notes-year')).toHaveCount(1);
+  await expect(page.locator('#medidas-notes')).toContainText('Observação da medida');
+  await expect(page.locator('#medidas-notes')).toContainText('1 nota');
+  await expect(page.locator('#medidas-notes')).not.toContainText('Nota antiga');
+  await expect(page.locator('#medidas-notes')).not.toContainText('Registro antigo');
+  await expect(page.locator('.medidas-note-day .medidas-weight-badge')).toHaveText('89,9 kg');
+  await expect(page.locator('[data-year-note]')).toHaveCount(0);
 });
