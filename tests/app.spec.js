@@ -491,3 +491,131 @@ test.describe('arraste por toque', () => {
     expect(weekState.actions.find(action => action.id === 'touch-drag-week').scheduledDate).toBe(weekTarget);
   });
 });
+
+test('registro medidas cria, mescla, edita e exclui', async ({ page }) => {
+  await resetApp(page);
+  await page.locator('[data-section="summary"]').click();
+  await page.locator('[data-summary-view="medidas"]').click();
+  await expect(page.locator('#summary-medidas')).toBeVisible();
+  await expect(page.locator('#medidas-history')).toContainText('Nenhuma medida registrada');
+
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  await page.locator('[data-medida-open]').click();
+  await expect(page.locator('#measurement-dialog')).toHaveJSProperty('open', true);
+  await page.locator('#measurement-date').fill(date);
+  await page.locator('#measurement-weight').fill('89,9');
+  await page.locator('#measurement-cintura').fill('93');
+  await page.locator('#measurement-note').fill('teste de medidas');
+  await page.locator('#measurement-form button[type="submit"]').click();
+
+  await expect(page.locator('.medidas-item')).toHaveCount(1);
+  await expect(page.locator('.medidas-card').first()).toContainText('89,9');
+  let saved = await readState(page);
+  expect(saved.version).toBeGreaterThanOrEqual(18);
+  expect(saved.measurements).toHaveLength(1);
+  expect(saved.measurements[0]).toMatchObject({ date, weightKg: 89.9, note: 'teste de medidas', deleted: false });
+  expect(saved.measurements[0].measures.cintura).toBe(93);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-medida-open]').click();
+  await page.locator('#measurement-date').fill(date);
+  await page.locator('#measurement-quadril').fill('110,5');
+  await page.locator('#measurement-form button[type="submit"]').click();
+  await expect(page.locator('.medidas-item')).toHaveCount(1);
+  await expect(page.locator('.medidas-item-values')).toContainText('Quadril');
+  await expect(page.locator('.medidas-item-values')).toContainText('110,5');
+
+  await page.locator('[data-edit-measurement]').click();
+  await page.locator('#measurement-weight').fill('90,1');
+  await page.locator('#measurement-form button[type="submit"]').click();
+  await expect(page.locator('.medidas-item-weight')).toHaveText('90,1 kg');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-delete-measurement]').click();
+  await expect(page.locator('.medidas-item')).toHaveCount(0);
+  saved = await readState(page);
+  expect(saved.measurements[0].deleted).toBe(true);
+});
+
+test('registro medidas importa o legado e mantém registros só de medidas', async ({ page }) => {
+  await page.goto('/index.html?importar-medidas=1');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await waitAppReady(page);
+  await expect(page.locator('#summary-medidas')).toBeVisible();
+  await expect(page.locator('.medidas-import')).toBeVisible();
+
+  const stamp = new Date().toISOString();
+  const payload = {
+    schema: 1,
+    source: 'teste',
+    generatedAt: stamp,
+    heightCm: 176,
+    records: [
+      { id: 'legado-peso', date: '2020-01-01', weightKg: 70, note: 'peso real', measures: {}, source: 'legacy-peso', createdAt: stamp, updatedAt: stamp, deleted: false },
+      { id: 'legado-medida', date: '2020-02-01', weightKg: null, note: 'só medidas', measures: { umbigo: 100, cintura: 85 }, source: 'legacy-geral', createdAt: stamp, updatedAt: stamp, deleted: false },
+      { id: 'legado-mesclado', date: '2020-03-01', weightKg: 71, note: 'peso + medidas', measures: { cintura: 86 }, source: 'legacy-merged', createdAt: stamp, updatedAt: stamp, deleted: false },
+    ],
+  };
+  await page.locator('#medidas-import-file').setInputFiles({
+    name: 'legado-medidas.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload), 'utf8'),
+  });
+
+  await expect(page.locator('.medidas-item')).toHaveCount(3);
+  await expect(page.locator('.medidas-item-weight')).toHaveText(['71 kg', 'Sem peso', '70 kg']);
+  await expect(page.locator('.medidas-card').first()).toContainText('71');
+
+  const saved = await readState(page);
+  expect(saved.measurements).toHaveLength(3);
+  expect(saved.measurements.filter(item => !item.deleted && !item.weightKg)).toHaveLength(1);
+  expect(saved.measurementsImportedAt).toBeTruthy();
+
+  await page.reload();
+  await waitAppReady(page);
+  await expect(page.locator('.medidas-item')).toHaveCount(3);
+});
+
+test('registro esmaltes permite novo registro, edição e exclusão', async ({ page }) => {
+  await resetApp(page);
+  await page.locator('[data-section="summary"]').click();
+  await page.locator('[data-summary-view="esmaltes"]').click();
+  await expect(page.locator('#summary-esmaltes')).toBeVisible();
+  expect(await page.locator('.esmalte-chip').count()).toBeGreaterThan(0);
+  expect(await page.locator('.esmalte-chip[data-edit-esmalte]').count()).toBe(0);
+
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  await page.locator('[data-add-esmalte]').click();
+  await expect(page.locator('#esmalte-dialog')).toHaveJSProperty('open', true);
+  await page.locator('#esmalte-date').fill(date);
+  await page.locator('#esmalte-part').selectOption('Pés');
+  await page.locator('#esmalte-name').fill('Esmalte de teste');
+  await page.locator('#esmalte-color').evaluate(element => { element.value = '#123456'; });
+  await page.locator('#esmalte-form button[type="submit"]').click();
+
+  const chip = page.locator('.esmalte-chip[data-edit-esmalte]').filter({ hasText: 'Esmalte de teste' });
+  await expect(chip).toHaveCount(1);
+  let saved = await readState(page);
+  expect(saved.version).toBeGreaterThanOrEqual(19);
+  expect(saved.esmalteEntries).toHaveLength(1);
+  expect(saved.esmalteEntries[0]).toMatchObject({ date, part: 'Pés', name: 'Esmalte de teste', color: '123456', deleted: false });
+
+  await chip.click();
+  await expect(page.locator('#esmalte-dialog')).toHaveJSProperty('open', true);
+  await page.locator('#esmalte-name').fill('Esmalte editado');
+  await page.locator('#esmalte-form button[type="submit"]').click();
+  const edited = page.locator('.esmalte-chip[data-edit-esmalte]').filter({ hasText: 'Esmalte editado' });
+  await expect(edited).toHaveCount(1);
+
+  page.once('dialog', dialog => dialog.accept());
+  await edited.click();
+  await page.locator('#delete-esmalte').click();
+  await expect(edited).toHaveCount(0);
+  saved = await readState(page);
+  expect(saved.esmalteEntries[0].deleted).toBe(true);
+});

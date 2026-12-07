@@ -25,3 +25,9 @@ Thumbs.db
 *.xlsm
 *.xlsx
 IMPORTACAO_INICIAL.sql
+
+# Legado privado de medidas (carga única, não publicar)
+tools/legado-medidas.json
+
+# Plano com contexto de saúde (manter fora do site público)
+PLANO_REGISTRO_MEDIDAS.md

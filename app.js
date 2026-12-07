@@ -5,8 +5,8 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v350';
-  const CURRENT_VERSION = 17;
+  const APP_VERSION = 'v352';
+  const CURRENT_VERSION = 19;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
     const binary = atob(value);
@@ -98,6 +98,26 @@
   ];
   const COLOR_PALETTE = ['#808080','#FFC001','#5DFF5D','#31869B','#FF5399','#CC66FF','#366092','#60497A','#963634','#76933C','#E26B0A'];
   const OCCURRENCE_TYPES = {reminder:{label:'Lembrete',icon:'◉'},event:{label:'Evento',icon:'◆'},holiday:{label:'Feriado',icon:'⚑'},birthday:{label:'Aniversário',icon:'🎂'},cycle:{label:'Ciclo',icon:'↻'}};
+  const MEDIDA_HEIGHT_CM = 176;
+  const MEDIDA_FIELDS = [
+    {key:'umbigo',label:'Umbigo',group:'main',min:20,max:250},
+    {key:'quadril',label:'Quadril',group:'main',min:20,max:250},
+    {key:'cintura',label:'Cintura',group:'main',min:20,max:250},
+    {key:'busto',label:'Busto',group:'main',min:20,max:250},
+    {key:'baixoBusto',label:'Baixo busto',group:'main',min:20,max:250},
+    {key:'pescoco',label:'Pescoço',group:'main',min:10,max:100},
+    {key:'bracoE',label:'Braço esquerdo',group:'extra',min:10,max:100},
+    {key:'bracoD',label:'Braço direito',group:'extra',min:10,max:100},
+    {key:'coxaE',label:'Coxa esquerda',group:'extra',min:20,max:150},
+    {key:'coxaD',label:'Coxa direita',group:'extra',min:20,max:150},
+    {key:'seioE',label:'Seio esquerdo',group:'extra',min:5,max:100},
+    {key:'seioD',label:'Seio direito',group:'extra',min:5,max:100},
+    {key:'costas',label:'Costas',group:'extra',min:20,max:200},
+    {key:'bodyFatPct',label:'% de gordura',group:'extra',min:2,max:70,unit:'%'}
+  ];
+  const MEDIDA_FIELD_BY_KEY = new Map(MEDIDA_FIELDS.map(field=>[field.key,field]));
+  const MEDIDA_CIRCUMFERENCE_FIELDS = MEDIDA_FIELDS.filter(field=>field.key!=='bodyFatPct');
+  const MEDIDA_BMI_FMT = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
   // Títulos legíveis nos exemplos enviados. Os campos e os dias podem ser editados.
   const ANCHOR_SEED = [
     ['casa','🍳','Janta, marmita e almoço',[1,2,4]],
@@ -291,6 +311,10 @@
   let selectedSummaryMonth = isoToday().slice(0,7);
   let selectedSummaryView = 'summary';
   let selectedEsmaltesMonth = '';
+  let selectedMedidasPeriod = 'all';
+  let selectedMedidasMode = 'daily';
+  let selectedMedidaKey = 'cintura';
+  let medidasSearch = '';
   let selectedActionMonth = isoToday().slice(0,7);
   let selectedActionWeekDate = isoToday();
   let actionView = 'annual';
@@ -336,17 +360,51 @@
   }
   function makeSeed() {
     const now = SEED_TIMESTAMP;
-    return {version:CURRENT_VERSION, dailyViews:Object.fromEntries(DAILY_VIEW_GROUPS.map(([key,,view,weekly,timeline,monthly])=>[key,{view,weekly,weeklyDays:weekly,weeklyGroups:weekly,timeline,monthly,monthlyWeeks:monthly}])),dailyViewsUpdatedAt:'',menuIcons:{},menuIconsUpdatedAt:'',menuLayout:{order:[],hidden:[],updatedAt:''},leisureTypes:makeLeisureTypeSeed(), routines:SEED.map(([icon,name,color,items], i) => ({id:`routine-seed-${i+1}`,name,description:'',icon,color,scheduledTime:'',weekdays:[0,1,2,3,4,5,6],startDate:'',endDate:'',items:items.map((label,j)=>({id:`routine-seed-${i+1}-item-${j+1}`,label,description:'',active:true})),updatedAt:now,deleted:false})),tasks:[],actions:[],occurrences:[],actionAreas:[],projects:makeProjectSeedData(),taskHistory:{},dayNotes:{},weekNotes:{},monthNotes:{},weekRegistries:{},monthRegistries:{},recordTypes:[],globalEntries:{text:'',updatedAt:''},areas:makeAreaSeed(),anchors:makeAnchorSeed(),closedProjectMonths:{},everClosedProjectMonths:{},closedProjectMonthsUpdatedAt:'',history:{}};
+    return {version:CURRENT_VERSION, dailyViews:Object.fromEntries(DAILY_VIEW_GROUPS.map(([key,,view,weekly,timeline,monthly])=>[key,{view,weekly,weeklyDays:weekly,weeklyGroups:weekly,timeline,monthly,monthlyWeeks:monthly}])),dailyViewsUpdatedAt:'',menuIcons:{},menuIconsUpdatedAt:'',menuLayout:{order:[],hidden:[],updatedAt:''},leisureTypes:makeLeisureTypeSeed(), routines:SEED.map(([icon,name,color,items], i) => ({id:`routine-seed-${i+1}`,name,description:'',icon,color,scheduledTime:'',weekdays:[0,1,2,3,4,5,6],startDate:'',endDate:'',items:items.map((label,j)=>({id:`routine-seed-${i+1}-item-${j+1}`,label,description:'',active:true})),updatedAt:now,deleted:false})),tasks:[],actions:[],occurrences:[],actionAreas:[],projects:makeProjectSeedData(),taskHistory:{},dayNotes:{},weekNotes:{},monthNotes:{},weekRegistries:{},monthRegistries:{},recordTypes:[],measurements:[],measurementsImportedAt:'',esmalteEntries:[],globalEntries:{text:'',updatedAt:''},areas:makeAreaSeed(),anchors:makeAnchorSeed(),closedProjectMonths:{},everClosedProjectMonths:{},closedProjectMonthsUpdatedAt:'',history:{}};
   }
   function makeAreaSeed(){return AREA_SEED.map(([id,name,color],order)=>({id:`area-${id}`,name,color,dailyView:'primary',weeklyView:true,timelineView:true,monthlyView:true,order:id==='tema-do-dia'?-1:order,updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function makeLeisureTypeSeed(){return LEISURE_TYPE_SEED.map(([id,name,icon,color,usesSeasons],order)=>({id,name,icon,color,usesSeasons,order,updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function makeAnchorSeed(){return ANCHOR_SEED.map(([area,icon,title,weekdays],index)=>({id:`anchor-seed-${index+1}`,areaId:`area-${area}`,icon,title,description:'',scheduleType:'day',weekdays,monthWeeks:[],scheduledMonths:[],startDate:'',endDate:'',updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function plannerNeedsUpgrade(data){
     return !Array.isArray(data.areas)||!Array.isArray(data.anchors)||!Array.isArray(data.occurrences)||!data.globalEntries||typeof data.globalEntries!=='object'||
+      !Array.isArray(data.measurements)||
+      !Array.isArray(data.esmalteEntries)||
       Number(data.version)<CURRENT_VERSION||
       makeAreaSeed().some(seed=>!data.areas.some(area=>area.id===seed.id))||
       makeAnchorSeed().some(seed=>!data.anchors.some(anchor=>anchor.id===seed.id))||
       actionAreasNeedDedupe(data);
+  }
+  function normalizeMeasurement(item,index=0){
+    const record=item&&typeof item==='object'?item:{};
+    if(typeof record.id!=='string'||!record.id)record.id=`measurement-${index+1}`;
+    if(typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))record.date='';
+    const weight=Number(record.weightKg);
+    record.weightKg=Number.isFinite(weight)&&weight>0?weight:null;
+    if(!record.measures||typeof record.measures!=='object'||Array.isArray(record.measures))record.measures={};
+    for(const field of MEDIDA_FIELDS){
+      const value=Number(record.measures[field.key]);
+      if(Number.isFinite(value)&&value>0)record.measures[field.key]=value;
+      else delete record.measures[field.key];
+    }
+    if(typeof record.note!=='string')record.note='';
+    if(typeof record.source!=='string'||!record.source)record.source='manual';
+    if(!record.createdAt)record.createdAt=record.updatedAt||SEED_TIMESTAMP;
+    if(!record.updatedAt)record.updatedAt=record.createdAt;
+    if(typeof record.deleted!=='boolean')record.deleted=false;
+    return record;
+  }
+  function normalizeEsmalte(item,index=0){
+    const record=item&&typeof item==='object'?item:{};
+    if(typeof record.id!=='string'||!record.id)record.id=`esmalte-${index+1}`;
+    if(typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))record.date='';
+    record.part=record.part==='Pés'?'Pés':'Mãos';
+    if(typeof record.name!=='string')record.name='';
+    const color=String(record.color||'').replace('#','').toUpperCase();
+    record.color=/^[0-9A-F]{6}$/.test(color)?color:'D9D9D9';
+    if(!record.createdAt)record.createdAt=record.updatedAt||SEED_TIMESTAMP;
+    if(!record.updatedAt)record.updatedAt=record.createdAt;
+    if(typeof record.deleted!=='boolean')record.deleted=false;
+    return record;
   }
   function ensurePlannerData(data, options={}){
     const previousVersion=Number(data.version)||0;
@@ -479,6 +537,23 @@
     const activeActionIds=new Set(data.actions.filter(action=>!action.deleted).map(action=>action.id));
     for(const action of data.actions)if(action.parentId===action.id||action.parentId&&!activeActionIds.has(action.parentId))action.parentId='';
     for(const action of data.actions)if(action.seasonOf&&(action.seasonOf===action.id||!activeActionIds.has(action.seasonOf)))action.seasonOf='';
+    if(!Array.isArray(data.measurements))data.measurements=[];
+    data.measurements=data.measurements.map((item,index)=>normalizeMeasurement(item,index)).filter(item=>item.date);
+    const measurementIds=new Set();
+    data.measurements=data.measurements.filter(item=>{
+      if(measurementIds.has(item.id))return false;
+      measurementIds.add(item.id);
+      return true;
+    });
+    if(typeof data.measurementsImportedAt!=='string')data.measurementsImportedAt='';
+    if(!Array.isArray(data.esmalteEntries))data.esmalteEntries=[];
+    data.esmalteEntries=data.esmalteEntries.map((item,index)=>normalizeEsmalte(item,index)).filter(item=>item.date&&item.name);
+    const esmalteIds=new Set();
+    data.esmalteEntries=data.esmalteEntries.filter(item=>{
+      if(esmalteIds.has(item.id))return false;
+      esmalteIds.add(item.id);
+      return true;
+    });
     data.version=CURRENT_VERSION;
     const areaIds=new Set(data.areas.map(area=>area.id)),anchorIds=new Set(data.anchors.map(anchor=>anchor.id));
     for(const area of makeAreaSeed())if(!areaIds.has(area.id))data.areas.push(area);
@@ -1354,10 +1429,33 @@
     for(const day of details){const monday=weekDates(day.date)[0];if(!weeks.has(monday))weeks.set(monday,[]);weeks.get(monday).push(day);}
     $('#summary-content').innerHTML=`<div class="summary-totals"><article><span>ROTINAS</span><strong>${monthCounts.routines}</strong><p>${monthCounts.routines===1?'dia incompleto':'dias incompletos'} no mês</p></article><article><span>TAREFAS</span><strong>${monthCounts.tasks}</strong><p>${monthCounts.tasks===1?'dia incompleto':'dias incompletos'} no mês</p></article></div><details class="summary-period" data-summary-period="month"${openPeriods.has('month')?' open':''}><summary><span>Mês de ${escapeHTML(fmtDate(`${selectedSummaryMonth}-01`,{month:'long',year:'numeric'}))}</span><strong>${pending.length} ${pending.length===1?'dia pendente':'dias pendentes'}</strong></summary><div class="summary-days">${pending.length?pending.map(dayRow).join(''):'<p>Nenhum dia incompleto até agora.</p>'}</div></details><h2 class="summary-week-heading">Por semana</h2>${[...weeks].map(([monday,days])=>{const total=counts(days),pendingDays=days.filter(day=>day.routinePending||day.taskPending);return `<details class="summary-period" data-summary-period="${monday}"${openPeriods.has(monday)?' open':''}><summary><span>${escapeHTML(fmtDate(days[0].date,{day:'numeric',month:'short'}))} a ${escapeHTML(fmtDate(days[days.length-1].date,{day:'numeric',month:'short'}))}</span><strong>${total.routines} rotinas · ${total.tasks} tarefas</strong></summary><div class="summary-days">${pendingDays.length?pendingDays.map(dayRow).join(''):'<p>Nenhum dia incompleto nesta semana.</p>'}</div></details>`;}).join('')}`;
   }
-  function esmaltesData(){return Array.isArray(window.ANCORA_ESMALTES_DATA)?window.ANCORA_ESMALTES_DATA:[];}
+  function esmaltesData(){
+    const map=new Map();
+    const add=(date,entries)=>{
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return;
+      if(!map.has(date))map.set(date,{date,entries:[]});
+      map.get(date).entries.push(...entries);
+    };
+    const legacy=Array.isArray(window.ANCORA_ESMALTES_DATA)?window.ANCORA_ESMALTES_DATA:[];
+    for(const day of legacy){
+      const date=String(day.date||''),entries=Array.isArray(day.entries)?day.entries:[];
+      add(date,entries.map((entry,index)=>({...entry,id:`esmalte-legado-${date}-${index}`,legacy:true})));
+    }
+    for(const entry of (state.esmalteEntries||[])){
+      if(entry.deleted)continue;
+      add(entry.date,[{...entry,legacy:false}]);
+    }
+    return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+  }
   function esmaltesLatestMonth(){const dates=esmaltesData().map(item=>String(item.date||'')).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)).sort();return dates.length?dates[dates.length-1].slice(0,7):isoToday().slice(0,7);}
   function esmalteTextColor(color){const hex=String(color||'').replace('#','');if(!/^[0-9a-f]{6}$/i.test(hex))return '#1f2a2a';const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);return (r*299+g*587+b*114)/1000>150?'#1f2a2a':'#ffffff';}
-  function esmalteChip(entry){const color=`#${String(entry.color||'D9D9D9').replace('#','')}`;return `<span class="esmalte-chip" style="--esmalte-color:${escapeHTML(color)};--esmalte-text:${esmalteTextColor(color)}" title="${escapeHTML(`${entry.part} · ${entry.name}`)}"><span class="esmalte-chip-name">${escapeHTML(entry.name)}</span></span>`;}
+  function esmalteChip(entry){
+    const color=`#${String(entry.color||'D9D9D9').replace('#','')}`,style=`--esmalte-color:${escapeHTML(color)};--esmalte-text:${esmalteTextColor(color)}`,title=`${entry.part} · ${entry.name}${entry.legacy?' (legado)':'. Clique para editar.'}`;
+    const inner=`<span class="esmalte-chip-name">${escapeHTML(entry.name)}</span>`;
+    return entry.legacy
+      ?`<span class="esmalte-chip" style="${style}" title="${escapeHTML(title)}">${inner}</span>`
+      :`<button type="button" class="esmalte-chip is-editable" style="${style}" title="${escapeHTML(title)}" data-edit-esmalte="${escapeHTML(entry.id)}">${inner}</button>`;
+  }
   function renderEsmaltes(){
     if(!selectedEsmaltesMonth)selectedEsmaltesMonth=esmaltesLatestMonth();
     const data=esmaltesData(),byDate=new Map(data.map(day=>[day.date,day.entries||[]])),[year,month]=selectedEsmaltesMonth.split('-').map(Number),first=new Date(year,month-1,1),start=new Date(year,month-1,1-(first.getDay()+6)%7),last=new Date(year,month,0),weeks=Math.ceil(((first.getDay()+6)%7+last.getDate())/7),dateKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
@@ -1373,18 +1471,369 @@
       }
     }
     const navigator=`<div class="date-navigator occurrence-calendar-navigator esmaltes-calendar-navigator"><button type="button" class="round-button" data-esmalte-month-shift="-1" aria-label="Mês anterior">‹</button><input type="month" value="${escapeHTML(selectedEsmaltesMonth)}" data-esmalte-month aria-label="Escolher mês do registro de esmaltes"><button type="button" class="round-button" data-esmalte-month-shift="1" aria-label="Próximo mês">›</button><button type="button" class="today-button${selectedEsmaltesMonth===isoToday().slice(0,7)?' hidden':''}" data-esmalte-month-today>Atual</button><button type="button" class="text-button" data-esmalte-month-latest>Último registro</button></div>`;
-    $('#esmaltes-content').innerHTML=`<div class="occurrence-calendar-heading esmaltes-calendar-heading"><div><h3 class="action-period-title">${escapeHTML(fmtDate(`${selectedEsmaltesMonth}-01`,{month:'long',year:'numeric'}))}</h3><span>${monthDays.length} ${monthDays.length===1?'dia com registro':'dias com registro'} · ${monthEntries} ${monthEntries===1?'esmalte':'esmaltes'}</span></div>${navigator}</div>${monthDays.length?'':'<p class="esmaltes-empty">Nenhum registro de esmalte neste mês.</p>'}<div class="action-calendar-scroll"><div class="action-calendar esmaltes-calendar">${heads}${cells.join('')}</div></div>`;
+    const addButton=`<button type="button" class="primary-button esmaltes-add-button" data-add-esmalte>＋ Novo esmalte</button>`;
+    $('#esmaltes-content').innerHTML=`<div class="occurrence-calendar-heading esmaltes-calendar-heading"><div><h3 class="action-period-title">${escapeHTML(fmtDate(`${selectedEsmaltesMonth}-01`,{month:'long',year:'numeric'}))}</h3><span>${monthDays.length} ${monthDays.length===1?'dia com registro':'dias com registro'} · ${monthEntries} ${monthEntries===1?'esmalte':'esmaltes'}</span></div><div class="esmaltes-calendar-actions">${navigator}${addButton}</div></div>${monthDays.length?'':'<p class="esmaltes-empty">Nenhum registro de esmalte neste mês.</p>'}<div class="action-calendar-scroll"><div class="action-calendar esmaltes-calendar">${heads}${cells.join('')}</div></div>`;
+  }
+  function openEsmalteDialog(id=''){
+    const form=$('#esmalte-form'),item=id?state.esmalteEntries.find(entry=>entry.id===id&&!entry.deleted):null;
+    form.reset();
+    $('#esmalte-id').value=item?.id||'';
+    $('#esmalte-date').value=item?.date||isoToday();
+    $('#esmalte-part').value=item?.part||'Mãos';
+    $('#esmalte-name').value=item?.name||'';
+    $('#esmalte-color').value=`#${item?.color||'A21E34'}`;
+    $('#esmalte-dialog-title').textContent=item?'Editar esmalte':'Novo esmalte';
+    $('#delete-esmalte').classList.toggle('hidden',!item);
+    $('#esmalte-dialog').showModal();
+  }
+  function saveEsmalte(event){
+    event.preventDefault();
+    const id=$('#esmalte-id').value,date=$('#esmalte-date').value,name=$('#esmalte-name').value.trim().slice(0,80),part=$('#esmalte-part').value==='Pés'?'Pés':'Mãos',color=String($('#esmalte-color').value||'').replace('#','').toUpperCase();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>isoToday()){toast('Informe uma data válida, até hoje.');return;}
+    if(!name){toast('Informe o nome do esmalte.');return;}
+    if(!/^[0-9A-F]{6}$/.test(color)){toast('Escolha uma cor válida.');return;}
+    const target=id?state.esmalteEntries.find(entry=>entry.id===id&&!entry.deleted):null;
+    if(target){
+      target.date=date;target.part=part;target.name=name;target.color=color;target.updatedAt=stamp();target.deleted=false;
+    }else{
+      state.esmalteEntries.push({id:uid(),date,part,name,color,createdAt:stamp(),updatedAt:stamp(),deleted:false});
+    }
+    selectedEsmaltesMonth=date.slice(0,7);
+    saveLocal();
+    $('#esmalte-dialog').close();
+    renderEsmaltes();
+    toast(id?'Esmalte atualizado.':'Esmalte registrado.');
+  }
+  function deleteEsmalte(id){
+    const item=state.esmalteEntries.find(entry=>entry.id===id&&!entry.deleted);
+    if(!item)return;
+    if(!confirm(`Excluir o esmalte "${item.name}" de ${fmtDate(item.date)}?`))return;
+    item.deleted=true;item.updatedAt=stamp();saveLocal();
+    if($('#esmalte-dialog').open)$('#esmalte-dialog').close();
+    renderEsmaltes();
+    toast('Esmalte excluído.');
+  }
+  function medidasAtivas(){
+    return (state.measurements||[]).filter(item=>item&&!item.deleted&&item.date).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function medidaPeso(item){
+    const weight=Number(item?.weightKg);
+    return Number.isFinite(weight)&&weight>0?weight:null;
+  }
+  function medidaTemCorpo(item){
+    return MEDIDA_CIRCUMFERENCE_FIELDS.some(field=>Number.isFinite(Number(item?.measures?.[field.key])));
+  }
+  function medidasComPeso(){return medidasAtivas().filter(item=>medidaPeso(item)!==null);}
+  function medidasComCorpo(){return medidasAtivas().filter(medidaTemCorpo);}
+  function medidaBmi(item){
+    const weight=medidaPeso(item);
+    return weight?weight/Math.pow(MEDIDA_HEIGHT_CM/100,2):null;
+  }
+  const medidaFormatters=new Map();
+  function fmtMedida(value,digits=1){
+    const number=Number(value);
+    if(!Number.isFinite(number))return '—';
+    const key=Math.max(0,Math.min(3,Number(digits)||0));
+    if(!medidaFormatters.has(key))medidaFormatters.set(key,new Intl.NumberFormat('pt-BR',{maximumFractionDigits:key}));
+    return medidaFormatters.get(key).format(number);
+  }
+  function medidaDataLabel(item,short=false){
+    const monthRef=!medidaPeso(item)&&String(item?.date||'').endsWith('-01')&&String(item?.source||'').startsWith('legacy');
+    if(monthRef)return fmtDate(item.date,{month:'short',year:'numeric'});
+    return short?fmtDate(item.date,{day:'2-digit',month:'short'}):fmtDate(item.date,{day:'2-digit',month:'short',year:'numeric'});
+  }
+  function medidasPeriodoInicio(period){
+    if(period!=='5y'&&period!=='1y')return '';
+    const list=medidasAtivas(),anchor=list.length?list[list.length-1].date:isoToday(),date=safeDate(anchor);
+    date.setFullYear(date.getFullYear()-Number(period[0]));
+    return isoDateKey(date);
+  }
+  function medidasPesoPontos(){
+    const start=medidasPeriodoInicio(selectedMedidasPeriod);
+    const list=medidasComPeso().filter(item=>!start||item.date>=start);
+    if(selectedMedidasMode==='monthly'){
+      const groups=new Map();
+      for(const item of list){
+        const month=item.date.slice(0,7);
+        if(!groups.has(month))groups.set(month,[]);
+        groups.get(month).push(item);
+      }
+      return [...groups].map(([month,items])=>{
+        const values=items.map(medidaPeso);
+        return {date:`${month}-15`,value:values.reduce((sum,value)=>sum+value,0)/values.length,count:items.length,month};
+      });
+    }
+    return list.map(item=>({date:item.date,value:medidaPeso(item),item}));
+  }
+  function medidasCorpoPontos(){
+    const start=medidasPeriodoInicio(selectedMedidasPeriod);
+    return medidasAtivas()
+      .filter(item=>!start||item.date>=start)
+      .map(item=>({date:item.date,value:Number(item.measures?.[selectedMedidaKey]),item}))
+      .filter(point=>Number.isFinite(point.value)&&point.value>0);
+  }
+  function medidasChartMarkup(points,options={}){
+    if(!points.length)return '<p class="medidas-empty">Sem dados neste período.</p>';
+    const unit=options.unit||'kg',digits=options.digits??1,label=options.label||'Peso';
+    const W=640,H=230,L=48,R=18,T=18,B=38;
+    const times=points.map(point=>safeDate(point.date).getTime()),values=points.map(point=>Number(point.value));
+    let minX=Math.min(...times),maxX=Math.max(...times);
+    if(minX===maxX){minX-=86400000;maxX+=86400000;}
+    const minValue=Math.min(...values),maxValue=Math.max(...values),pad=Math.max((maxValue-minValue)*.12,unit==='kg'?1:2);
+    let minY=minValue-pad,maxY=maxValue+pad;
+    if(minY===maxY){minY-=1;maxY+=1;}
+    const x=value=>L+(value-minX)/(maxX-minX)*(W-L-R);
+    const y=value=>T+(maxY-value)/(maxY-minY)*(H-T-B);
+    const yMarkup=[0,1,2,3].map(index=>{
+      const value=maxY-(maxY-minY)*index/3,yy=y(value);
+      return `<line class="medidas-chart-grid" x1="${L}" y1="${yy.toFixed(1)}" x2="${W-R}" y2="${yy.toFixed(1)}"></line><text class="medidas-chart-axis" x="${L-8}" y="${(yy+3).toFixed(1)}" text-anchor="end">${fmtMedida(value,0)}</text>`;
+    }).join('');
+    const first=new Date(minX),last=new Date(maxX);
+    let ticksX=[];
+    if(last.getFullYear()-first.getFullYear()>=2){
+      for(let year=first.getFullYear();year<=last.getFullYear();year++){
+        const time=new Date(year,0,1,12).getTime();
+        if(time>=minX&&time<=maxX)ticksX.push({x:x(time),label:String(year)});
+      }
+      if(ticksX.length>6){const step=Math.ceil(ticksX.length/5);ticksX=ticksX.filter((tick,index)=>index%step===0||index===ticksX.length-1);}
+    }else{
+      for(let index=0;index<3;index++){
+        const time=minX+(maxX-minX)*index/2,date=new Date(time);
+        ticksX.push({x:x(time),label:`${String(date.getMonth()+1).padStart(2,'0')}/${String(date.getFullYear()).slice(2)}`});
+      }
+    }
+    const xMarkup=ticksX.map(tick=>`<line class="medidas-chart-tick" x1="${tick.x.toFixed(1)}" y1="${H-B}" x2="${tick.x.toFixed(1)}" y2="${H-B+4}"></line><text class="medidas-chart-axis" x="${tick.x.toFixed(1)}" y="${H-B+18}" text-anchor="middle">${escapeHTML(tick.label)}</text>`).join('');
+    const path=points.map((point,index)=>{
+      const gap=index>0&&times[index]-times[index-1]>1000*60*60*24*(options.gapDays||120);
+      return `${index===0||gap?'M':'L'}${x(times[index]).toFixed(1)} ${y(values[index]).toFixed(1)}`;
+    }).join(' ');
+    const focusable=points.length<=160,radius=points.length>300?2:2.6;
+    const circles=points.map((point,index)=>{
+      const labelDate=point.item?medidaDataLabel(point.item):point.month?fmtDate(`${point.month}-01`,{month:'long',year:'numeric'}):fmtDate(point.date);
+      const parts=[labelDate,`${label}: ${fmtMedida(point.value,digits)} ${unit}`];
+      if(point.count)parts.push(`${point.count} ${point.count===1?'registro':'registros'} no mês`);
+      if(point.item){
+        const bmi=medidaBmi(point.item);
+        if(bmi)parts.push(`IMC: ${fmtMedida(bmi,1)}`);
+        if(point.item.note)parts.push(point.item.note);
+      }
+      const lastPoint=index===points.length-1;
+      return `<circle class="medidas-chart-point${lastPoint?' is-last':''}" cx="${x(times[index]).toFixed(1)}" cy="${y(values[index]).toFixed(1)}" r="${lastPoint?3.8:radius}" data-medida-tip="${escapeHTML(parts.join('\n'))}"${focusable?' tabindex="0"':''} aria-label="${escapeHTML(`${parts[0]} · ${parts[1]}`)}"></circle>`;
+    }).join('');
+    return `<div class="medidas-chart-canvas"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHTML(options.ariaLabel||`${label}: de ${fmtDate(points[0].date)} a ${fmtDate(points[points.length-1].date)}`)}">${yMarkup}${xMarkup}<path class="medidas-chart-line" d="${path}"></path>${circles}</svg><div class="medidas-chart-tooltip" hidden></div><span class="medidas-chart-range">${escapeHTML(`${fmtMedida(minValue,digits)} ${unit} — ${fmtMedida(maxValue,digits)} ${unit}`)}</span></div>`;
+  }
+  function medidasVariacao12(){
+    const list=medidasComPeso();
+    if(list.length<2)return null;
+    const last=list[list.length-1],target=safeDate(last.date);
+    target.setFullYear(target.getFullYear()-1);
+    const previous=list.filter(item=>safeDate(item.date)<=target);
+    if(!previous.length)return null;
+    const base=previous[previous.length-1];
+    return {delta:medidaPeso(last)-medidaPeso(base),base,last};
+  }
+  function medidasHistoricoMarkup(records){
+    if(!records.length)return '<p class="medidas-empty">Nenhuma medida registrada ainda. Importe o histórico da planilha ou use “Nova medida” para começar.</p>';
+    const years=new Map();
+    for(const item of records){const year=item.date.slice(0,4);if(!years.has(year))years.set(year,[]);years.get(year).push(item);}
+    return [...years].sort((a,b)=>b[0].localeCompare(a[0])).map(([year,items],index)=>`<details class="medidas-year"${index===0?' open':''}><summary><span>${year}</span><strong>${items.length} ${items.length===1?'registro':'registros'}</strong></summary><div class="medidas-list">${items.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=>{
+      const weight=medidaPeso(item),bodyFat=Number(item.measures?.bodyFatPct);
+      const values=MEDIDA_CIRCUMFERENCE_FIELDS.map(field=>({field,value:Number(item.measures?.[field.key])})).filter(entry=>Number.isFinite(entry.value)).slice(0,4);
+      const searchText=[item.date,item.note,weight?String(weight):'',...values.map(entry=>`${entry.field.label} ${entry.value}`)].join(' ').toLowerCase();
+      return `<article class="medidas-item" data-medidas-text="${escapeHTML(searchText)}"><button type="button" class="medidas-item-main" data-edit-measurement="${escapeHTML(item.id)}" aria-label="Editar registro de ${escapeHTML(medidaDataLabel(item))}"><span class="medidas-item-date">${escapeHTML(medidaDataLabel(item))}</span><strong class="medidas-item-weight">${weight?`${fmtMedida(weight,1)} kg`:'Sem peso'}</strong><span class="medidas-item-values">${values.length?values.map(entry=>`${escapeHTML(entry.field.label)} <b>${fmtMedida(entry.value,1)}</b>`).join(' · '):''}${Number.isFinite(bodyFat)?`${values.length?' · ':''}Gordura <b>${fmtMedida(bodyFat,1)}%</b>`:''}</span>${item.note?`<span class="medidas-item-note">${escapeHTML(item.note)}</span>`:''}</button><button type="button" class="medidas-item-delete" data-delete-measurement="${escapeHTML(item.id)}" aria-label="Excluir registro de ${escapeHTML(medidaDataLabel(item))}">×</button></article>`;
+    }).join('')}</div></details>`).join('');
+  }
+  function medidasImportMarkup(){
+    const forced=new URLSearchParams(location.search).get('importar-medidas')==='1';
+    if(!forced&&medidasAtivas().length)return '';
+    const importedAt=state.measurementsImportedAt;
+    return `<details class="medidas-import" open><summary>Importar histórico da planilha (uma vez)</summary><p>O histórico fica em um arquivo privado <code>tools/legado-medidas.json</code>, que não é publicado com o site. Você pode importar automaticamente quando estiver rodando o projeto localmente ou selecionar o arquivo manualmente.</p>${importedAt?`<p class="medidas-import-status">Legado importado em ${escapeHTML(fmtDate(importedAt.slice(0,10)))}.</p>`:''}<div class="medidas-import-actions"><button type="button" class="primary-button" data-medida-import-auto>Importar automaticamente</button><label class="secondary-button medidas-import-file-label">Selecionar arquivo<input type="file" id="medidas-import-file" accept="application/json,.json"></label></div><p class="medidas-import-hint">A importação exige o registro de medidas vazio.</p><p id="medidas-import-status" class="medidas-import-status"></p></details>`;
+  }
+  function renderMedidas(){
+    const root=$('#medidas-content');
+    if(!root)return;
+    const all=medidasAtivas(),weights=medidasComPeso(),body=medidasComCorpo();
+    const lastWeight=weights[weights.length-1]||null,lastBody=body[body.length-1]||null,variation=medidasVariacao12(),bmi=lastWeight?medidaBmi(lastWeight):null;
+    const lastBodyValues=lastBody?MEDIDA_CIRCUMFERENCE_FIELDS.filter(field=>Number.isFinite(Number(lastBody.measures?.[field.key]))).slice(0,2):[];
+    const periodButtons=[['all','Tudo'],['5y','5 anos'],['1y','1 ano']].map(([value,label])=>`<button type="button" class="${selectedMedidasPeriod===value?'is-active':''}" data-medida-period="${value}" aria-pressed="${selectedMedidasPeriod===value}">${label}</button>`).join('');
+    const modeButtons=[['daily','Peso'],['monthly','Média mensal']].map(([value,label])=>`<button type="button" class="${selectedMedidasMode===value?'is-active':''}" data-medida-mode="${value}" aria-pressed="${selectedMedidasMode===value}">${label}</button>`).join('');
+    const medidaOptions=MEDIDA_CIRCUMFERENCE_FIELDS.map(field=>`<option value="${field.key}"${selectedMedidaKey===field.key?' selected':''}>${escapeHTML(field.label)}</option>`).join('');
+    const medidaLabel=MEDIDA_FIELD_BY_KEY.get(selectedMedidaKey)?.label||'Medida';
+    const cards=`<div class="medidas-cards"><article class="medidas-card"><span>PESO ATUAL</span><strong>${lastWeight?`${fmtMedida(medidaPeso(lastWeight),1)} <small>kg</small>`:'—'}</strong><p>${lastWeight?escapeHTML(medidaDataLabel(lastWeight)):'Nenhum peso registrado'}</p></article><article class="medidas-card"><span>IMC</span><strong>${bmi?MEDIDA_BMI_FMT.format(bmi):'—'}</strong><p>altura ${fmtMedida(MEDIDA_HEIGHT_CM/100,2)} m</p></article><article class="medidas-card"><span>VARIAÇÃO 12 MESES</span><strong class="${variation&&variation.delta?variation.delta>0?'is-up':'is-down':''}">${variation?`${variation.delta>0?'+':''}${fmtMedida(variation.delta,1)} <small>kg</small>`:'—'}</strong><p>${variation?`desde ${escapeHTML(medidaDataLabel(variation.base))}`:'Sem comparação'}</p></article><article class="medidas-card"><span>ÚLTIMA MEDIÇÃO</span><strong>${lastBody?escapeHTML(medidaDataLabel(lastBody)):'—'}</strong><p>${lastBody?lastBodyValues.map(field=>`${escapeHTML(field.label)} ${fmtMedida(lastBody.measures[field.key],1)}`).join(' · '):'Nenhuma medida corporal'}</p></article></div>`;
+    const history=medidasHistoricoMarkup(all);
+    root.innerHTML=`<div class="medidas-toolbar"><div><div class="eyebrow">MEDIDAS</div><h2>Seu histórico corporal</h2><p>Peso, circunferências e observações. Dados editáveis e sincronizados.</p></div><div class="medidas-toolbar-actions">${all.length?'<button type="button" class="secondary-button" data-medida-export>Exportar CSV</button>':'<button type="button" class="secondary-button" data-medida-import-auto>Importar histórico</button>'}<button type="button" class="primary-button" data-medida-open>＋ Nova medida</button></div></div>${cards}<section class="medidas-chart-block"><div class="medidas-block-head"><div><h3>Peso</h3><p>${selectedMedidasMode==='monthly'?'Média de cada mês.':'Cada pesagem registrada.'} ${weights.length} ${weights.length===1?'registro':'registros'} no total.</p></div><div class="medidas-controls"><div class="medidas-segmented" role="group" aria-label="Período">${periodButtons}</div><div class="medidas-segmented" role="group" aria-label="Forma de exibição">${modeButtons}</div></div></div>${medidasChartMarkup(medidasPesoPontos(),{unit:'kg',digits:1,label:'Peso',ariaLabel:'Evolução do peso',gapDays:selectedMedidasMode==='monthly'?62:120})}</section><section class="medidas-chart-block"><div class="medidas-block-head"><div><h3>Medidas corporais</h3><p>Use o seletor para acompanhar uma circunferência por vez.</p></div><label class="medidas-select"><span>Medida</span><select id="medidas-medida-select" class="text-input">${medidaOptions}</select></label></div>${medidasChartMarkup(medidasCorpoPontos(),{unit:'cm',digits:1,label:medidaLabel,ariaLabel:`Evolução de ${medidaLabel}`,gapDays:200})}</section><section class="medidas-history-block"><div class="medidas-block-head"><div><h3>Histórico</h3><p>Clique em um registro para editar.</p></div><label class="medidas-search">Buscar<input id="medidas-search" type="search" class="text-input" placeholder="Data, medida ou observação" value="${escapeHTML(medidasSearch)}"></label></div><div id="medidas-history">${history}</div><p id="medidas-search-empty" class="medidas-empty hidden">Nenhum registro encontrado.</p></section>${medidasImportMarkup()}`;
+    filtrarMedidasHistorico();
+  }
+  function filtrarMedidasHistorico(){
+    const term=medidasSearch.trim().toLowerCase();
+    let visibleItems=0;
+    $$('#medidas-history .medidas-year').forEach(year=>{
+      let visible=0;
+      $$('.medidas-item',year).forEach(item=>{
+        const match=!term||(item.dataset.medidasText||'').includes(term);
+        item.classList.toggle('hidden',!match);
+        if(match)visible++;
+      });
+      year.classList.toggle('hidden',!visible);
+      visibleItems+=visible;
+    });
+    const empty=$('#medidas-search-empty');
+    if(empty)empty.classList.toggle('hidden',Boolean(visibleItems)||!term);
+  }
+  function parseMedidaNumber(value){
+    const text=String(value??'').trim().replace(/\s/g,'').replace(',','.');
+    if(!text)return null;
+    const number=Number(text);
+    return Number.isFinite(number)?number:null;
+  }
+  function openMeasurementDialog(id=''){
+    const form=$('#measurement-form'),item=id?state.measurements.find(entry=>entry.id===id&&!entry.deleted):null;
+    form.reset();
+    $('#measurement-id').value=item?.id||'';
+    $('#measurement-date').value=item?.date||isoToday();
+    $('#measurement-weight').value=item&&medidaPeso(item)!==null?medidaPeso(item):'';
+    for(const field of MEDIDA_FIELDS){
+      const input=$(`#measurement-${field.key}`);
+      if(input)input.value=item&&Number.isFinite(Number(item.measures?.[field.key]))?item.measures[field.key]:'';
+    }
+    $('#measurement-note').value=item?.note||'';
+    $('#measurement-dialog-title').textContent=item?'Editar medida':'Nova medida';
+    $('#delete-measurement').classList.toggle('hidden',!item);
+    const noWeight=Boolean(item)&&medidaPeso(item)===null;
+    $('#measurement-weight-hint').classList.toggle('hidden',!noWeight);
+    $('#measurement-weight-hint').textContent=noWeight?'Sem pesagem nesta data. Preencher aqui cria um peso real.':'';
+    $('#measurement-dialog').showModal();
+  }
+  function saveMeasurement(event){
+    event.preventDefault();
+    const id=$('#measurement-id').value;
+    const date=$('#measurement-date').value;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>isoToday()){toast('Informe uma data válida, até hoje.');return;}
+    const weight=parseMedidaNumber($('#measurement-weight').value);
+    if(weight!==null&&(weight<30||weight>300)){toast('O peso deve ficar entre 30 e 300 kg.');return;}
+    const measures={};
+    for(const field of MEDIDA_FIELDS){
+      const input=$(`#measurement-${field.key}`),raw=input?input.value:'';
+      const value=parseMedidaNumber(raw);
+      if(String(raw).trim()&&value===null){toast(`Valor inválido em ${field.label}.`);return;}
+      if(value!==null){
+        if(value<field.min||value>field.max){toast(`${field.label} deve ficar entre ${field.min} e ${field.max}.`);return;}
+        measures[field.key]=value;
+      }
+    }
+    if(weight===null&&!Object.keys(measures).length){toast('Informe o peso ou pelo menos uma medida.');return;}
+    const note=$('#measurement-note').value.trim().slice(0,2000);
+    let target=id?state.measurements.find(entry=>entry.id===id&&!entry.deleted):null;
+    const sameDate=state.measurements.find(entry=>entry.id!==id&&!entry.deleted&&entry.date===date);
+    if(id&&sameDate){toast('Já existe um registro nessa data. Edite o registro existente.');return;}
+    if(!id&&sameDate){
+      if(!confirm(`Já existe um registro em ${fmtDate(date)}. Completar esse registro?`))return;
+      if(weight!==null)sameDate.weightKg=weight;
+      sameDate.measures={...(sameDate.measures||{}),...measures};
+      if(note)sameDate.note=sameDate.note?`${sameDate.note} · ${note}`:note;
+      sameDate.updatedAt=stamp();
+      sameDate.deleted=false;
+      target=sameDate;
+    }else if(target){
+      target.date=date;
+      target.weightKg=weight;
+      target.measures=measures;
+      target.note=note;
+      target.updatedAt=stamp();
+      target.deleted=false;
+    }else{
+      target={id:uid(),date,weightKg:weight,measures,note,source:'manual',createdAt:stamp(),updatedAt:stamp(),deleted:false};
+      state.measurements.push(target);
+    }
+    saveLocal();
+    $('#measurement-dialog').close();
+    renderMedidas();
+    toast(id?'Medida atualizada.':sameDate?'Registro completado.':'Medida salva.');
+  }
+  function deleteMeasurement(id){
+    const item=state.measurements.find(entry=>entry.id===id&&!entry.deleted);
+    if(!item)return;
+    if(!confirm(`Excluir o registro de ${fmtDate(item.date)}?`))return;
+    item.deleted=true;item.updatedAt=stamp();saveLocal();
+    if($('#measurement-dialog').open)$('#measurement-dialog').close();
+    renderMedidas();
+    toast('Medida excluída.');
+  }
+  function exportMeasurementsCSV(){
+    const records=medidasAtivas();
+    if(!records.length){toast('Ainda não há medidas para exportar.');return;}
+    const rows=[['Data','Peso (kg)','IMC',...MEDIDA_FIELDS.map(field=>field.unit?`${field.label} (${field.unit})`:field.label),'Observação']];
+    for(const item of records)rows.push([item.date,medidaPeso(item)??'',medidaBmi(item)??'',...MEDIDA_FIELDS.map(field=>Number.isFinite(Number(item.measures?.[field.key]))?item.measures[field.key]:''),item.note||'']);
+    const csv='\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');
+    link.href=url;link.download=`ancora-medidas-${isoToday()}.csv`;link.click();URL.revokeObjectURL(url);
+    toast('Medidas exportadas em CSV.');
+  }
+  async function importarLegadoMedidas(source){
+    let text='';
+    if(typeof source==='string')text=source;
+    else{
+      const file=source instanceof File?source:$('#medidas-import-file')?.files?.[0];
+      if(!file){toast('Escolha o arquivo JSON do legado.');return;}
+      text=await file.text();
+    }
+    if(medidasAtivas().length){toast('A importação única exige o registro de medidas vazio.');return;}
+    try{
+      const payload=JSON.parse(text);
+      if(payload?.schema!==1||!Array.isArray(payload.records))throw new Error('Arquivo inválido.');
+      const records=payload.records.map((item,index)=>normalizeMeasurement(structuredClone(item),index)).filter(item=>item.date&&!item.deleted);
+      if(!records.length)throw new Error('Nenhum registro encontrado.');
+      state.measurements=records;
+      state.measurementsImportedAt=stamp();
+      saveLocal();
+      renderMedidas();
+      const refreshedStatus=$('#medidas-import-status');
+      if(refreshedStatus)refreshedStatus.textContent=`${records.length} registros importados.`;
+      toast(session?.user?`Legado importado: ${records.length} registros.`:`Legado importado neste aparelho. Conecte a conta para sincronizar.`);
+    }catch(error){
+      console.error('Falha ao importar o legado de medidas:',error);
+      toast(`Não foi possível importar: ${error.message}`);
+    }
+  }
+  async function importarLegadoAutomatico(){
+    try{
+      const response=await fetch('tools/legado-medidas.json',{cache:'no-store'});
+      if(!response.ok)throw new Error('Arquivo privado não encontrado');
+      await importarLegadoMedidas(await response.text());
+    }catch(error){
+      console.warn('Importação automática do legado indisponível:',error);
+      toast('Arquivo privado não encontrado. Selecione o JSON manualmente.');
+      $('#medidas-import-file')?.click();
+    }
+  }
+  function showMedidasTip(event){
+    const point=event.target.closest?.('[data-medida-tip]');
+    if(!point)return;
+    const canvas=point.closest('.medidas-chart-canvas'),tip=canvas?.querySelector('.medidas-chart-tooltip');
+    if(!tip)return;
+    const canvasRect=canvas.getBoundingClientRect(),pointRect=point.getBoundingClientRect();
+    tip.textContent=point.dataset.medidaTip||'';
+    tip.hidden=false;
+    tip.style.left=`${Math.min(Math.max(pointRect.left-canvasRect.left+12,8),Math.max(canvasRect.width-235,8))}px`;
+    tip.style.top=`${Math.max(pointRect.top-canvasRect.top+12,8)}px`;
+  }
+  function hideMedidasTip(event){
+    const point=event.target.closest?.('[data-medida-tip]');
+    if(!point)return;
+    const tip=point.closest('.medidas-chart-canvas')?.querySelector('.medidas-chart-tooltip');
+    if(tip)tip.hidden=true;
   }
   function renderSummaryWorkspace(){
     $$('.summary-tab').forEach(button=>{const active=button.dataset.summaryView===selectedSummaryView;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
-    const recordsView=selectedSummaryView==='recordacoes',esmaltesView=selectedSummaryView==='esmaltes';
-    $('#summary-panel').classList.toggle('hidden',recordsView||esmaltesView);
+    const recordsView=selectedSummaryView==='recordacoes',esmaltesView=selectedSummaryView==='esmaltes',medidasView=selectedSummaryView==='medidas';
+    $('#summary-panel').classList.toggle('hidden',recordsView||esmaltesView||medidasView);
     $('#summary-recordacoes').classList.toggle('hidden',!recordsView);
     $('#summary-esmaltes').classList.toggle('hidden',!esmaltesView);
-    $('#summary-heading').textContent=recordsView?'Recordações.':esmaltesView?'Registro esmaltes.':'Resumo dos seus dias.';
-    $('#summary-subtitle').textContent=recordsView?'Abra um mês para ver os registros de cada semana.':esmaltesView?'Veja no calendário os esmaltes usados em cada dia.':'Veja quantos dias ainda têm rotinas ou tarefas pendentes.';
-    $('#summary-month-navigator').classList.toggle('hidden',recordsView||esmaltesView);
-    if(recordsView)renderRecordacoes();else if(esmaltesView)renderEsmaltes();else renderSummary();
+    $('#summary-medidas').classList.toggle('hidden',!medidasView);
+    $('#summary-heading').textContent=recordsView?'Recordações.':esmaltesView?'Registro esmaltes.':medidasView?'Registro medidas.':'Resumo dos seus dias.';
+    $('#summary-subtitle').textContent=recordsView?'Abra um mês para ver os registros de cada semana.':esmaltesView?'Veja no calendário os esmaltes usados em cada dia.':medidasView?'Acompanhe peso, medidas corporais e observações ao longo do tempo.':'Veja quantos dias ainda têm rotinas ou tarefas pendentes.';
+    $('#summary-month-navigator').classList.toggle('hidden',recordsView||esmaltesView||medidasView);
+    if(recordsView)renderRecordacoes();else if(esmaltesView)renderEsmaltes();else if(medidasView)renderMedidas();else renderSummary();
   }
   function weeklyHeaders(dates,kind='both'){
     return dates.map((date,index)=>{const status=dayStatus(date),incomplete=kind==='actions'?false:status.past&&(kind==='tasks'?status.taskPending:status.routinePending||status.taskPending),content=`<strong>${escapeHTML(fmtDate(date,{weekday:'long'}))}</strong><small>${escapeHTML(fmtDate(date,{day:'numeric',month:'short'}))}</small>${incomplete?'<em>Incompleto</em>':''}`,body=kind==='both'?`<button type="button" class="weekly-day-link" data-weekly-open-date="${date}" aria-label="Abrir visão diária de ${escapeHTML(fmtDate(date))}">${content}</button>`:kind==='tasks'?`<button type="button" class="weekly-day-link" data-task-week-open-date="${date}" aria-label="Abrir tarefas do dia de ${escapeHTML(fmtDate(date))}">${content}</button>`:content;return `<th scope="col" class="weekly-day weekly-day-${(index+1)%7}${date===isoToday()?' weekly-today':''}${incomplete?' weekly-incomplete':''}" ${date===isoToday()?'aria-current="date"':''}>${body}</th>`;}).join('');
@@ -5292,7 +5741,24 @@
     const menuLayout=structuredClone((useRightMenuLayout?b.menuLayout:a.menuLayout)||{order:[],hidden:[],updatedAt:''});
     if(!Array.isArray(menuLayout.order))menuLayout.order=[];
     if(!Array.isArray(menuLayout.hidden))menuLayout.hidden=[];
-    return {version:CURRENT_VERSION,dailyViews,dailyViewsUpdatedAt,menuIcons,menuIconsUpdatedAt,menuLayout,leisureTypes,routines:[...routines.values()],tasks,actions,occurrences,actionAreas,projects,areas,anchors,closedProjectMonths,everClosedProjectMonths,closedProjectMonthsUpdatedAt,history,taskHistory,dayNotes,weekNotes,monthNotes,weekRegistries,monthRegistries,recordTypes,globalEntries};
+    const measurementsMap=new Map();
+    for(const item of [...(a.measurements||[]),...(b.measurements||[])]){
+      if(!item||typeof item.id!=='string')continue;
+      const existing=measurementsMap.get(item.id);
+      if(!existing){measurementsMap.set(item.id,structuredClone(item));continue;}
+      if((item.updatedAt||'')>=(existing.updatedAt||''))measurementsMap.set(item.id,structuredClone(item));
+    }
+    const measurements=[...measurementsMap.values()];
+    const measurementsImportedAt=(a.measurementsImportedAt||'')>=(b.measurementsImportedAt||'')?(a.measurementsImportedAt||''):(b.measurementsImportedAt||'');
+    const esmalteEntriesMap=new Map();
+    for(const item of [...(a.esmalteEntries||[]),...(b.esmalteEntries||[])]){
+      if(!item||typeof item.id!=='string')continue;
+      const existing=esmalteEntriesMap.get(item.id);
+      if(!existing){esmalteEntriesMap.set(item.id,structuredClone(item));continue;}
+      if((item.updatedAt||'')>=(existing.updatedAt||''))esmalteEntriesMap.set(item.id,structuredClone(item));
+    }
+    const esmalteEntries=[...esmalteEntriesMap.values()];
+    return {version:CURRENT_VERSION,dailyViews,dailyViewsUpdatedAt,menuIcons,menuIconsUpdatedAt,menuLayout,leisureTypes,routines:[...routines.values()],tasks,actions,occurrences,actionAreas,projects,areas,anchors,closedProjectMonths,everClosedProjectMonths,closedProjectMonthsUpdatedAt,history,taskHistory,dayNotes,weekNotes,monthNotes,weekRegistries,monthRegistries,recordTypes,measurements,measurementsImportedAt,esmalteEntries,globalEntries};
   }
   function configured() { const c=window.ANCORA_SUPABASE;return Boolean(window.supabase?.createClient&&c?.url&&c?.anonKey); }
   function configureSupabase() {
@@ -5551,9 +6017,29 @@
   $('#summary-prev-month').onclick=()=>shiftSummaryMonth(-1);$('#summary-next-month').onclick=()=>shiftSummaryMonth(1);
   $('#summary-today').onclick=()=>{selectedSummaryMonth=isoToday().slice(0,7);renderSummary();};
   $('#summary-date').onchange=event=>{if(event.target.value){selectedSummaryMonth=event.target.value;renderSummary();}};
-  $$('.summary-tab').forEach(button=>button.onclick=()=>{const view=button.dataset.summaryView;selectedSummaryView=view==='recordacoes'?'recordacoes':view==='esmaltes'?'esmaltes':'summary';renderSummaryWorkspace();});
-  $('#summary-esmaltes').addEventListener('click',event=>{const shift=event.target.closest('[data-esmalte-month-shift]');if(shift){const [year,month]=selectedEsmaltesMonth.split('-').map(Number),date=new Date(year,month-1+Number(shift.dataset.esmalteMonthShift),1);selectedEsmaltesMonth=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderEsmaltes();return;}if(event.target.closest('[data-esmalte-month-today]')){selectedEsmaltesMonth=isoToday().slice(0,7);renderEsmaltes();return;}if(event.target.closest('[data-esmalte-month-latest]')){selectedEsmaltesMonth=esmaltesLatestMonth();renderEsmaltes();}});
+  $$('.summary-tab').forEach(button=>button.onclick=()=>{const view=button.dataset.summaryView;selectedSummaryView=view==='recordacoes'?'recordacoes':view==='esmaltes'?'esmaltes':view==='medidas'?'medidas':'summary';renderSummaryWorkspace();});
+  $('#summary-esmaltes').addEventListener('click',event=>{if(event.target.closest('[data-add-esmalte]')){openEsmalteDialog();return;}const editChip=event.target.closest('[data-edit-esmalte]');if(editChip){openEsmalteDialog(editChip.dataset.editEsmalte);return;}const shift=event.target.closest('[data-esmalte-month-shift]');if(shift){const [year,month]=selectedEsmaltesMonth.split('-').map(Number),date=new Date(year,month-1+Number(shift.dataset.esmalteMonthShift),1);selectedEsmaltesMonth=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderEsmaltes();return;}if(event.target.closest('[data-esmalte-month-today]')){selectedEsmaltesMonth=isoToday().slice(0,7);renderEsmaltes();return;}if(event.target.closest('[data-esmalte-month-latest]')){selectedEsmaltesMonth=esmaltesLatestMonth();renderEsmaltes();}});
   $('#summary-esmaltes').addEventListener('change',event=>{if(event.target.matches('[data-esmalte-month]')){selectedEsmaltesMonth=event.target.value||esmaltesLatestMonth();renderEsmaltes();}});
+  $('#summary-medidas').addEventListener('click',event=>{
+    if(event.target.closest('[data-medida-open]')){openMeasurementDialog();return;}
+    if(event.target.closest('[data-medida-export]')){exportMeasurementsCSV();return;}
+    if(event.target.closest('[data-medida-import-auto]')){importarLegadoAutomatico();return;}
+    if(event.target.closest('[data-medida-import]')){importarLegadoMedidas();return;}
+    const period=event.target.closest('[data-medida-period]');
+    if(period){selectedMedidasPeriod=period.dataset.medidaPeriod;renderMedidas();return;}
+    const mode=event.target.closest('[data-medida-mode]');
+    if(mode){selectedMedidasMode=mode.dataset.medidaMode;renderMedidas();return;}
+    const edit=event.target.closest('[data-edit-measurement]');
+    if(edit){openMeasurementDialog(edit.dataset.editMeasurement);return;}
+    const remove=event.target.closest('[data-delete-measurement]');
+    if(remove){deleteMeasurement(remove.dataset.deleteMeasurement);}
+  });
+  $('#summary-medidas').addEventListener('change',event=>{if(event.target.matches('#medidas-medida-select')){selectedMedidaKey=event.target.value||'cintura';renderMedidas();}else if(event.target.matches('#medidas-import-file')){importarLegadoMedidas(event.target.files?.[0]);}});
+  $('#summary-medidas').addEventListener('input',event=>{if(event.target.matches('#medidas-search')){medidasSearch=event.target.value;filtrarMedidasHistorico();}});
+  $('#summary-medidas').addEventListener('pointerover',showMedidasTip);
+  $('#summary-medidas').addEventListener('pointerout',hideMedidasTip);
+  $('#summary-medidas').addEventListener('focusin',showMedidasTip);
+  $('#summary-medidas').addEventListener('focusout',hideMedidasTip);
   $('#summary-open-task-review').onclick=()=>{setSection('tasks');setTaskView('review');window.scrollTo({top:0,behavior:'smooth'});};
   $('#summary-content').addEventListener('click',event=>{const button=event.target.closest('[data-summary-date][data-summary-section]');if(!button)return;setSelectedDate(button.dataset.summaryDate);setSection(button.dataset.summarySection==='tasks'?'tasks':'routines');if(button.dataset.summarySection==='tasks')setTaskView('day');else setView('day');});
   $('#weekly-prev').onclick=()=>shiftWeek(-1);$('#weekly-next').onclick=()=>shiftWeek(1);
@@ -5589,6 +6075,12 @@
   $('#record-type-kind').onchange=()=>updateRecordTypeKindUI();
   $('#record-type-form').addEventListener('submit',saveRecordType);
   $('#close-record-type').onclick=$('#cancel-record-type').onclick=()=>$('#record-type-dialog').close();
+  $('#measurement-form').addEventListener('submit',saveMeasurement);
+  $('#close-measurement').onclick=$('#cancel-measurement').onclick=()=>$('#measurement-dialog').close();
+  $('#delete-measurement').onclick=()=>deleteMeasurement($('#measurement-id').value);
+  $('#esmalte-form').addEventListener('submit',saveEsmalte);
+  $('#close-esmalte').onclick=$('#cancel-esmalte').onclick=()=>$('#esmalte-dialog').close();
+  $('#delete-esmalte').onclick=()=>deleteEsmalte($('#esmalte-id').value);
   $('#delete-record-type').onclick=deleteRecordType;
   for(const selector of ['#record-type-list','#record-type-table'])$(selector).addEventListener('click',event=>{
     const sort=event.target.closest('[data-sort-record]');if(sort){const key=sort.dataset.sortRecord;recordTypeSort=recordTypeSort.key===key?{key,dir:recordTypeSort.dir==='asc'?'desc':'asc'}:{key,dir:['done','last'].includes(key)?'desc':'asc'};renderRecordTypes();return;}
@@ -6586,6 +7078,7 @@
     if(changed)saveLocal();
   }
   cleanupDuplicateScreenshotOccurrences();
+  if(new URLSearchParams(location.search).get('importar-medidas')==='1'){selectedSummaryView='medidas';setSection('summary');}
   $('#app-version').textContent=APP_VERSION;
   setupColorPalettes();render();initializeSync();
 })();

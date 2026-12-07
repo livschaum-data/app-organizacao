@@ -7,14 +7,14 @@
   <title>Âncora — minha rotina</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261204-completed-studies-leisure-occurrences-v350">
+  <link rel="stylesheet" href="styles.css?v=20261207-esmaltes-editaveis-v352">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
   <script>if(!window.pako)document.write('<script src="https://unpkg.com/pako@2.1.0/dist/pako.min.js"><\/script>');</script>
   <script src="supabase-config.js"></script>
   <script src="project-seed-data.js?v=20261102-projects-v2"></script>
   <script src="esmaltes-data.js?v=20261122-esmaltes-v1"></script>
-  <script defer src="app.js?v=20261204-completed-studies-leisure-occurrences-v350"></script>
+  <script defer src="app.js?v=20261207-esmaltes-editaveis-v352"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -104,10 +104,11 @@
 
       <section id="summary-workspace" class="workspace-view">
         <div class="planner-hero"><div class="eyebrow">ACOMPANHAMENTO</div><h1 id="summary-heading">Resumo dos seus dias.</h1><p id="summary-subtitle">Veja quantos dias ainda têm rotinas ou tarefas pendentes.</p><div class="date-navigator" id="summary-month-navigator"><button type="button" id="summary-prev-month" class="round-button" aria-label="Mês anterior">←</button><input id="summary-date" type="month" aria-label="Escolher mês do resumo"><button type="button" id="summary-next-month" class="round-button" aria-label="Próximo mês">→</button><button type="button" id="summary-today" class="today-button">Mês atual</button></div></div>
-        <div class="tabs summary-view-tabs" role="tablist" aria-label="Seções do resumo"><button type="button" class="tab summary-tab active" role="tab" aria-selected="true" data-summary-view="summary">Resumo</button><button type="button" class="tab summary-tab" role="tab" aria-selected="false" data-summary-view="recordacoes">Recordações</button><button type="button" class="tab summary-tab" role="tab" aria-selected="false" data-summary-view="esmaltes">Registro esmaltes</button></div>
+        <div class="tabs summary-view-tabs" role="tablist" aria-label="Seções do resumo"><button type="button" class="tab summary-tab active" role="tab" aria-selected="true" data-summary-view="summary">Resumo</button><button type="button" class="tab summary-tab" role="tab" aria-selected="false" data-summary-view="recordacoes">Recordações</button><button type="button" class="tab summary-tab" role="tab" aria-selected="false" data-summary-view="esmaltes">Registro esmaltes</button><button type="button" class="tab summary-tab" role="tab" aria-selected="false" data-summary-view="medidas">Registro medidas</button></div>
         <div id="summary-panel"><div class="summary-actions"><p class="summary-explainer">Rotinas e tarefas têm conclusões separadas. Ao concluir, itens abertos ficam registrados como não realizados. Dias futuros não entram no resumo.</p><button type="button" id="summary-open-task-review" class="secondary-button">Revisar tarefas pendentes →</button></div><div id="summary-content" class="summary-content"></div></div>
         <div id="summary-recordacoes" class="hidden"><div id="recordacoes-list" class="registries-list"></div></div>
 <div id="summary-esmaltes" class="summary-esmaltes hidden"><div id="esmaltes-content"></div></div>
+<div id="summary-medidas" class="summary-medidas hidden"><div id="medidas-content"></div></div>
       </section>
 
       <section id="registries-workspace" class="workspace-view">
@@ -596,6 +597,60 @@
       <select id="record-type-target" class="text-input"></select>
       <p class="record-type-hint">As ocorrências passadas da tarefa ou do passo escolhido aparecem no cartão com o status de realização.</p>
       <div class="dialog-actions"><button type="button" id="delete-record-type" class="text-button hidden">Excluir</button><span></span><button type="button" id="cancel-record-type" class="secondary-button">Cancelar</button><button type="submit" class="primary-button">Salvar</button></div>
+    </form>
+  </dialog>
+  <dialog id="measurement-dialog" class="dialog measurement-dialog" aria-labelledby="measurement-dialog-title">
+    <form id="measurement-form">
+      <div class="dialog-head"><div><div class="eyebrow">REGISTRO MEDIDAS</div><h2 id="measurement-dialog-title">Nova medida</h2></div><button type="button" class="close-button" id="close-measurement" aria-label="Fechar">×</button></div>
+      <input type="hidden" id="measurement-id">
+      <div class="form-row">
+        <div class="field"><label class="field-label" for="measurement-date">Data</label><input class="text-input" id="measurement-date" type="date" required></div>
+        <div class="field"><label class="field-label" for="measurement-weight">Peso (kg) <span class="optional">opcional</span></label><input class="text-input" id="measurement-weight" inputmode="decimal" placeholder="Ex.: 89,9"><small id="measurement-weight-hint" class="measurement-hint hidden"></small></div>
+      </div>
+      <fieldset class="measurement-fieldset">
+        <legend>Medidas principais (cm)</legend>
+        <div class="measurement-grid">
+          <label class="measurement-input"><span>Umbigo</span><input class="text-input" id="measurement-umbigo" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Quadril</span><input class="text-input" id="measurement-quadril" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Cintura</span><input class="text-input" id="measurement-cintura" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Busto</span><input class="text-input" id="measurement-busto" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Baixo busto</span><input class="text-input" id="measurement-baixoBusto" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Pescoço</span><input class="text-input" id="measurement-pescoco" inputmode="decimal" placeholder="cm"></label>
+        </div>
+      </fieldset>
+      <details class="measurement-more">
+        <summary>Mais medidas</summary>
+        <div class="measurement-grid">
+          <label class="measurement-input"><span>Braço esquerdo</span><input class="text-input" id="measurement-bracoE" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Braço direito</span><input class="text-input" id="measurement-bracoD" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Coxa esquerda</span><input class="text-input" id="measurement-coxaE" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Coxa direita</span><input class="text-input" id="measurement-coxaD" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Seio esquerdo</span><input class="text-input" id="measurement-seioE" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Seio direito</span><input class="text-input" id="measurement-seioD" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>Costas</span><input class="text-input" id="measurement-costas" inputmode="decimal" placeholder="cm"></label>
+          <label class="measurement-input"><span>% de gordura</span><input class="text-input" id="measurement-bodyFatPct" inputmode="decimal" placeholder="%"></label>
+        </div>
+      </details>
+      <label class="field-label" for="measurement-note">Observação</label>
+      <textarea class="text-input" id="measurement-note" maxlength="2000" rows="3" placeholder="Gravidez, dieta, sono, medicamentos ou qualquer contexto deste registro…"></textarea>
+      <p class="measurement-help">O IMC usa a altura de 1,76 m. Peso gordo e magro são calculados quando há peso e % de gordura.</p>
+      <div class="dialog-actions"><button type="button" id="delete-measurement" class="text-button hidden">Excluir</button><span></span><button type="button" id="cancel-measurement" class="secondary-button">Cancelar</button><button type="submit" class="primary-button">Salvar</button></div>
+    </form>
+  </dialog>
+  <dialog id="esmalte-dialog" class="dialog small-dialog" aria-labelledby="esmalte-dialog-title">
+    <form id="esmalte-form">
+      <div class="dialog-head"><div><div class="eyebrow">REGISTRO ESMALTES</div><h2 id="esmalte-dialog-title">Novo esmalte</h2></div><button type="button" class="close-button" id="close-esmalte" aria-label="Fechar">×</button></div>
+      <input type="hidden" id="esmalte-id">
+      <div class="form-row">
+        <div class="field"><label class="field-label" for="esmalte-date">Data</label><input class="text-input" id="esmalte-date" type="date" required></div>
+        <div class="field"><label class="field-label" for="esmalte-part">Parte</label><select class="text-input" id="esmalte-part"><option value="Mãos">Mãos</option><option value="Pés">Pés</option></select></div>
+      </div>
+      <label class="field-label" for="esmalte-name">Nome do esmalte</label>
+      <input class="text-input" id="esmalte-name" maxlength="80" placeholder="Ex.: Nude Power" required>
+      <label class="field-label" for="esmalte-color">Cor</label>
+      <input class="text-input esmalte-color-input" id="esmalte-color" type="color" value="#A21E34">
+      <p class="measurement-help">O esmalte aparece no calendário do mês escolhido. Os registros antigos da planilha continuam como legado somente leitura.</p>
+      <div class="dialog-actions"><button type="button" id="delete-esmalte" class="text-button hidden">Excluir</button><span></span><button type="button" id="cancel-esmalte" class="secondary-button">Cancelar</button><button type="submit" class="primary-button">Salvar</button></div>
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
