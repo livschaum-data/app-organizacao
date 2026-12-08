@@ -162,7 +162,7 @@ test('tela de foco usa a descrição atual do cadastro', async ({ page }) => {
   await expect(page.locator('#task-focus-description')).toBeVisible();
 });
 
-test('tela de foco da tarefa mostra ocorrências anteriores', async ({ page }) => {
+test('tela de foco da tarefa mostra ocorrências anteriores e posteriores', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {
     const now = new Date();
@@ -189,6 +189,10 @@ test('tela de foco da tarefa mostra ocorrências anteriores', async ({ page }) =
   await expect(page.locator('#task-focus-history-list')).toContainText('Concluída');
   await expect(page.locator('#task-focus-history-list')).toContainText('Não realizada');
   await expect(page.locator('#task-focus-history-list')).toContainText('Aberta');
+  await expect(page.locator('#task-focus-future-history')).toBeVisible();
+  await expect(page.locator('#task-focus-future-history-label')).toContainText('12');
+  await expect(page.locator('#task-focus-future-history-list .focus-history-item')).toHaveCount(12);
+  await expect(page.locator('#task-focus-future-history-list')).toContainText('Prevista');
 });
 
 test('visão mensal por semanas renderiza os grupos configurados', async ({ page }) => {
