@@ -141,7 +141,8 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .focus-postpone-history{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none}
 .focus-postpone-history li{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:#f3e5c8;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
 .focus-postpone-history i{font-style:normal;color:#a98d55}
-.focus-history{margin:0 0 15px;padding:10px 12px;border:1px solid #e3ded6;border-radius:10px;background:#fbfaf7}
+.focus-history{margin:0;padding:10px 12px;border:1px solid #e3ded6;border-radius:10px;background:#fbfaf7}
+.focus-occurrence-history{display:grid;gap:10px;margin:0 0 15px}
 .focus-history-list{display:grid;gap:5px;max-height:190px;overflow:auto;padding-right:2px}
 .focus-history-item{display:flex;align-items:center;gap:8px;min-width:0;color:#4d5a57;font-size:10px}
 .focus-history-date{flex:none;min-width:74px;font-weight:700;font-variant-numeric:tabular-nums}

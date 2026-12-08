@@ -5,7 +5,7 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v362';
+  const APP_VERSION = 'v363';
   const CURRENT_VERSION = 22;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
@@ -1248,6 +1248,9 @@
     $('#task-focus-step-section').classList.toggle('hidden',!total);
     $('#task-focus-step-section .focus-section-label').textContent=consultation?'ITENS PARA CONSULTA':task.kind==='block'?'PASSOS DESTE BLOCO':'PASSOS DESTA TAREFA';
     $('#task-focus-steps').innerHTML=(task.items||[]).map(item=>consultation?`<div class="consultation-step"><span>${escapeHTML(item.label)}</span>${item.description?`<small>${escapeHTML(item.description)}</small>`:''}</div>`:`<label class="focus-step ${item.done?'is-done':''}"><input type="checkbox" data-task-item="${escapeHTML(item.id)}" ${item.done?'checked':''} ${locked?'disabled':''}><span class="focus-check"></span><span class="focus-step-copy"><span>${escapeHTML(item.label)}</span>${item.description?`<small>${escapeHTML(item.description)}</small>`:''}</span></label>`).join('');
+    const occurrenceHistory=$('#task-focus-occurrence-history');
+    if(total)$('#task-focus-step-section').insertAdjacentElement('afterend',occurrenceHistory);
+    else $('#task-focus-postpone-info').insertAdjacentElement('afterend',occurrenceHistory);
   }
   function openTaskFocus(id,date=selectedDate,fromWeek=false){
     const task=ensureTaskDay(date).tasks[id];

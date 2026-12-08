@@ -169,7 +169,7 @@ test('tela de foco da tarefa mostra ocorrências anteriores e posteriores', asyn
     const iso = date => \`\${date.getFullYear()}-\${String(date.getMonth() + 1).padStart(2, '0')}-\${String(date.getDate()).padStart(2, '0')}\`;
     const start = new Date(now); start.setDate(now.getDate() - 21);
     const nowStamp = now.toISOString();
-    const base = { description: '', icon: '✓', color: '#6f9dc9', weekdays: [now.getDay()], startDate: iso(start), endDate: '', consultation: false, kind: 'regular', items: [], scheduledTime: '', durationMinutes: 45, doneChangedAt: nowStamp, blockStatus: '' };
+    const base = { description: '', icon: '✓', color: '#6f9dc9', weekdays: [now.getDay()], startDate: iso(start), endDate: '', consultation: false, kind: 'regular', items: [{ id: 'focus-history-step-1', label: 'Passo de teste', description: '', done: false }], scheduledTime: '', durationMinutes: 45, doneChangedAt: nowStamp, blockStatus: '' };
     data.tasks = (data.tasks || []).filter(task => task.id !== 'focus-history-task');
     data.tasks.push({ ...base, id: 'focus-history-task', name: 'Tarefa com histórico', frequency: 'weekly', createdAt: iso(start), updatedAt: nowStamp, deleted: false });
     data.taskHistory = data.taskHistory || {};
@@ -183,6 +183,13 @@ test('tela de foco da tarefa mostra ocorrências anteriores e posteriores', asyn
 
   await page.locator('[data-section="planner-secondary"]').click();
   await page.locator('[data-open-task="focus-history-task"]:visible').first().click();
+  await expect(page.locator('#task-focus-step-section')).toBeVisible();
+  const historyAfterSteps = await page.evaluate(() => {
+    const steps = document.querySelector('#task-focus-step-section');
+    const history = document.querySelector('#task-focus-occurrence-history');
+    return Boolean(steps.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(historyAfterSteps).toBe(true);
   await expect(page.locator('#task-focus-history')).toBeVisible();
   await expect(page.locator('#task-focus-history-label')).toContainText('3');
   await expect(page.locator('#task-focus-history-list .focus-history-item')).toHaveCount(3);
