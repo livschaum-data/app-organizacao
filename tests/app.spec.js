@@ -162,6 +162,35 @@ test('tela de foco usa a descrição atual do cadastro', async ({ page }) => {
   await expect(page.locator('#task-focus-description')).toBeVisible();
 });
 
+test('tela de foco da tarefa mostra ocorrências anteriores', async ({ page }) => {
+  await resetApp(page);
+  await updateState(page, `data => {
+    const now = new Date();
+    const iso = date => \`\${date.getFullYear()}-\${String(date.getMonth() + 1).padStart(2, '0')}-\${String(date.getDate()).padStart(2, '0')}\`;
+    const start = new Date(now); start.setDate(now.getDate() - 21);
+    const nowStamp = now.toISOString();
+    const base = { description: '', icon: '✓', color: '#6f9dc9', weekdays: [now.getDay()], startDate: iso(start), endDate: '', consultation: false, kind: 'regular', items: [], scheduledTime: '', durationMinutes: 45, doneChangedAt: nowStamp, blockStatus: '' };
+    data.tasks = (data.tasks || []).filter(task => task.id !== 'focus-history-task');
+    data.tasks.push({ ...base, id: 'focus-history-task', name: 'Tarefa com histórico', frequency: 'weekly', createdAt: iso(start), updatedAt: nowStamp, deleted: false });
+    data.taskHistory = data.taskHistory || {};
+    const snapshot = (done, doneTouched, reviewStatus) => ({ ...base, taskId: 'focus-history-task', name: 'Tarefa com histórico', frequency: 'weekly', done, doneTouched, reviewStatus });
+    data.taskHistory[iso(now)] = { tasks: { 'focus-history-task': snapshot(false, false, '') }, excludedTasks: {}, finalized: false, updatedAt: nowStamp };
+    [[7, true, true, 'completed'], [14, false, true, 'not-realized'], [21, false, false, '']].forEach(([days, done, doneTouched, reviewStatus]) => {
+      const date = new Date(now); date.setDate(now.getDate() - days);
+      data.taskHistory[iso(date)] = { tasks: { 'focus-history-task': snapshot(done, doneTouched, reviewStatus) }, excludedTasks: {}, finalized: false, updatedAt: nowStamp };
+    });
+  }`);
+
+  await page.locator('[data-section="planner-secondary"]').click();
+  await page.locator('[data-open-task="focus-history-task"]:visible').first().click();
+  await expect(page.locator('#task-focus-history')).toBeVisible();
+  await expect(page.locator('#task-focus-history-label')).toContainText('3');
+  await expect(page.locator('#task-focus-history-list .focus-history-item')).toHaveCount(3);
+  await expect(page.locator('#task-focus-history-list')).toContainText('Concluída');
+  await expect(page.locator('#task-focus-history-list')).toContainText('Não realizada');
+  await expect(page.locator('#task-focus-history-list')).toContainText('Aberta');
+});
+
 test('visão mensal por semanas renderiza os grupos configurados', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {
