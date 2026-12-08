@@ -5,7 +5,7 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v359';
+  const APP_VERSION = 'v360';
   const CURRENT_VERSION = 22;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
@@ -1099,8 +1099,8 @@
   }
   function renderTaskReview(){
     const filters=$('#task-review-filters');if(filters&&!$('#task-review-search'))filters.insertAdjacentHTML('afterbegin','<label>Buscar tarefa<input id="task-review-search" class="text-input" type="search" placeholder="Nome da tarefa"></label>');
-    const all=taskReviewOccurrences(),search=($('#task-review-search')?.value||'').trim().toLocaleLowerCase('pt-BR'),frequency=$('#task-review-frequency').value,statusFilter=$('#task-review-status').value,closed=status=>status!=='open';
-    const visible=all.filter(item=>{const matchesStatus=!statusFilter||statusFilter==='closed'?(!statusFilter||closed(item.status)):item.status===statusFilter;return(!frequency||item.task.frequency===frequency)&&matchesStatus&&(!search||String(item.task.name||'').toLocaleLowerCase('pt-BR').includes(search));});
+    const all=taskReviewOccurrences(),search=($('#task-review-search')?.value||'').trim().toLocaleLowerCase('pt-BR'),frequencies=multiSelectValues('#task-review-frequency'),statuses=multiSelectValues('#task-review-status');
+    const visible=all.filter(item=>{const matchesFrequency=!frequencies.length||frequencies.includes(item.task.frequency),matchesStatus=!statuses.length||statuses.some(status=>status==='open'?item.status==='open':status==='closed'?item.status!=='open':item.status===status);return matchesFrequency&&matchesStatus&&(!search||String(item.task.name||'').toLocaleLowerCase('pt-BR').includes(search));});
     const openCount=all.filter(item=>item.status==='open').length,closedCount=all.length-openCount;$('#task-review-summary').innerHTML=`<article><span>ABERTAS</span><strong>${openCount}</strong></article><article><span>FECHADAS</span><strong>${closedCount}</strong></article><article><span>OCORRÊNCIAS</span><strong>${all.length}</strong></article>`;
     const labels={open:'Aberta',completed:'Concluída','not-realized':'Não realizada',postponed:'Adiada',canceled:'Cancelada'},groups=new Map();
     for(const item of visible){const key=item.id;if(!groups.has(key))groups.set(key,{task:item.task,items:[]});groups.get(key).items.push(item);}
@@ -6180,7 +6180,7 @@
   $('#task-manage-filters').addEventListener('change',()=>syncTaskFilters('manage'));
   $('#task-calendar-filters').addEventListener('change',()=>syncTaskFilters('calendar'));
   $('#task-review-filters').addEventListener('change',renderTaskReview);$('#task-review-filters').addEventListener('input',event=>{if(event.target.id==='task-review-search')renderTaskReview();});
-  $('#task-review-clear').onclick=()=>{$('#task-review-search').value='';$('#task-review-frequency').value='';$('#task-review-status').value='open';$('#task-review-period').value='90';renderTaskReview();};
+  $('#task-review-clear').onclick=()=>{const search=$('#task-review-search');if(search)search.value='';clearMultiSelect($('#task-review-frequency'));setMultiSelectValues('#task-review-status',['open']);$('#task-review-period').value='90';renderTaskReview();};
   $('#task-review-list').addEventListener('click',event=>{const action=event.target.closest('[data-review-action]'),card=event.target.closest('[data-review-date][data-review-task]');if(action&&card)reviewTaskOccurrence(card.dataset.reviewDate,card.dataset.reviewTask,action.dataset.reviewAction);});
   const clearTaskFilters=()=>{$('#task-filter-frequency').value='';$('#task-filter-kind').value='';$('#task-filter-area').value='';$('#task-calendar-filter-frequency').value='';$('#task-calendar-filter-kind').value='';renderTasks();renderTaskCalendar();};
   $('#task-clear-filters').onclick=$('#task-calendar-clear-filters').onclick=clearTaskFilters;
@@ -6684,7 +6684,7 @@
   function setMultiSelectValues(target,values){const box=typeof target==='string'?$(target):target;if(!box)return;const set=new Set(values);box.querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=set.has(input.value));updateMultiSelect(box);}
   function closeMultiSelects(except){$$('[data-multi-select]').forEach(box=>{if(box===except)return;const menu=box.querySelector('.multi-select-menu');if(menu)menu.classList.add('hidden');box.querySelector('.multi-select-toggle')?.setAttribute('aria-expanded','false');});}
   $$('[data-multi-select]').forEach(updateMultiSelect);
-  document.addEventListener('click',event=>{const toggle=event.target.closest('.multi-select-toggle');if(toggle){const box=toggle.closest('[data-multi-select]'),menu=box.querySelector('.multi-select-menu'),open=!menu.classList.contains('hidden');closeMultiSelects(box);menu.classList.toggle('hidden',open);toggle.setAttribute('aria-expanded',String(!open));return;}const clear=event.target.closest('.multi-select-clear');if(clear){const box=clear.closest('[data-multi-select]');clearMultiSelect(box);if(box.closest('#action-list-filters'))renderActions();else if(box.closest('#occurrence-list-filters')||box.closest('#occurrence-calendar-filters')||box.closest('#occurrence-review-filters'))renderOccurrences();return;}if(!event.target.closest('[data-multi-select]'))closeMultiSelects();});
+  document.addEventListener('click',event=>{const toggle=event.target.closest('.multi-select-toggle');if(toggle){const box=toggle.closest('[data-multi-select]'),menu=box.querySelector('.multi-select-menu'),open=!menu.classList.contains('hidden');closeMultiSelects(box);menu.classList.toggle('hidden',open);toggle.setAttribute('aria-expanded',String(!open));return;}const clear=event.target.closest('.multi-select-clear');if(clear){const box=clear.closest('[data-multi-select]');clearMultiSelect(box);if(box.closest('#action-list-filters'))renderActions();else if(box.closest('#occurrence-list-filters')||box.closest('#occurrence-calendar-filters')||box.closest('#occurrence-review-filters'))renderOccurrences();else if(box.closest('#task-review-filters'))renderTaskReview();return;}if(!event.target.closest('[data-multi-select]'))closeMultiSelects();});
   document.addEventListener('change',event=>{const box=event.target.closest('[data-multi-select]');if(!box)return;updateMultiSelect(box);if(box.closest('#occurrence-list-filters')||box.closest('#occurrence-calendar-filters')||box.closest('#occurrence-review-filters'))renderOccurrences();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMultiSelects();});
   $('#occurrence-list-filters').addEventListener('input',event=>{if(event.target.matches('input[type="search"],input[type="month"]'))renderOccurrences();});

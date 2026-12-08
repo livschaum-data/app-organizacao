@@ -430,6 +430,56 @@ test('estudos, lazer e acontecimentos concluídos recebem risco nas mesmas visõ
   }
 });
 
+test('revisão de pendências aceita múltiplos filtros de frequência e situação', async ({ page }) => {
+  await resetApp(page);
+  const now = new Date();
+  const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const openDate = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const doneDate = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2));
+  await updateState(page, `data => {
+    const nowStamp = new Date().toISOString();
+    const base = { description: '', icon: '✓', color: '#6f9dc9', weekdays: [0, 1, 2, 3, 4, 5, 6], consultation: false, kind: 'regular', items: [], scheduledTime: '', durationMinutes: 45, doneTouched: false, doneChangedAt: '', blockStatus: '', reviewStatus: '' };
+    data.tasks = (data.tasks || []).filter(task => !String(task.id).startsWith('review-filter-'));
+    data.tasks.push(
+      { ...base, id: 'review-filter-weekly', name: 'Semanal aberta', frequency: 'weekly', startDate: ${JSON.stringify(openDate)}, endDate: ${JSON.stringify(openDate)}, createdAt: ${JSON.stringify(openDate)}, updatedAt: nowStamp, deleted: false },
+      { ...base, id: 'review-filter-monthly', name: 'Mensal concluída', frequency: 'monthly', monthWeek: 1, startDate: ${JSON.stringify(doneDate)}, endDate: ${JSON.stringify(doneDate)}, createdAt: ${JSON.stringify(doneDate)}, updatedAt: nowStamp, deleted: false },
+    );
+    data.taskHistory = data.taskHistory || {};
+    data.taskHistory[${JSON.stringify(openDate)}] = {
+      tasks: { 'review-filter-weekly': { ...base, taskId: 'review-filter-weekly', name: 'Semanal aberta', frequency: 'weekly', done: false } },
+      excludedTasks: {}, finalized: false, updatedAt: nowStamp,
+    };
+    data.taskHistory[${JSON.stringify(doneDate)}] = {
+      tasks: { 'review-filter-monthly': { ...base, taskId: 'review-filter-monthly', name: 'Mensal concluída', frequency: 'monthly', done: true, doneTouched: true, reviewStatus: 'completed' } },
+      excludedTasks: {}, finalized: false, updatedAt: nowStamp,
+    };
+  }`);
+
+  await page.locator('[data-section="tasks"]').click();
+  await page.locator('[data-task-view="review"]').click();
+  await expect(page.locator('#task-review-list')).toContainText('Semanal aberta');
+  await expect(page.locator('#task-review-list')).not.toContainText('Mensal concluída');
+
+  await page.locator('#task-review-frequency .multi-select-toggle').click();
+  await page.locator('#task-review-frequency input[value="weekly"]').check();
+  await page.locator('#task-review-frequency input[value="monthly"]').check();
+  await expect(page.locator('#task-review-frequency .multi-select-toggle')).toHaveText('2 selecionados');
+  await expect(page.locator('#task-review-list')).toContainText('Semanal aberta');
+  await expect(page.locator('#task-review-list')).not.toContainText('Mensal concluída');
+
+  await page.locator('#task-review-status .multi-select-toggle').click();
+  await page.locator('#task-review-status input[value="completed"]').check();
+  await expect(page.locator('#task-review-status .multi-select-toggle')).toHaveText('2 selecionados');
+  await expect(page.locator('#task-review-list')).toContainText('Semanal aberta');
+  await expect(page.locator('#task-review-list')).toContainText('Mensal concluída');
+
+  await page.locator('#task-review-clear').click();
+  await expect(page.locator('#task-review-frequency .multi-select-toggle')).toHaveText('Todas');
+  await expect(page.locator('#task-review-status .multi-select-toggle')).toHaveText('Abertas');
+  await expect(page.locator('#task-review-list')).toContainText('Semanal aberta');
+  await expect(page.locator('#task-review-list')).not.toContainText('Mensal concluída');
+});
+
 test('migração habilita acontecimentos mensais sem sobrescrever escolha posterior', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {
