@@ -175,6 +175,8 @@ test('tela de foco da tarefa mostra ocorrências anteriores e posteriores', asyn
     data.taskHistory = data.taskHistory || {};
     const snapshot = (done, doneTouched, reviewStatus) => ({ ...base, taskId: 'focus-history-task', name: 'Tarefa com histórico', frequency: 'weekly', done, doneTouched, reviewStatus });
     data.taskHistory[iso(now)] = { tasks: { 'focus-history-task': snapshot(false, false, '') }, excludedTasks: {}, finalized: false, updatedAt: nowStamp };
+    const future = new Date(now); future.setDate(now.getDate() + 7);
+    data.taskHistory[iso(future)] = { tasks: { 'focus-history-task': snapshot(false, false, '') }, excludedTasks: {}, finalized: false, updatedAt: nowStamp };
     [[7, true, true, 'completed'], [14, false, true, 'not-realized'], [21, false, false, '']].forEach(([days, done, doneTouched, reviewStatus]) => {
       const date = new Date(now); date.setDate(now.getDate() - days);
       data.taskHistory[iso(date)] = { tasks: { 'focus-history-task': snapshot(done, doneTouched, reviewStatus) }, excludedTasks: {}, finalized: false, updatedAt: nowStamp };
@@ -197,9 +199,9 @@ test('tela de foco da tarefa mostra ocorrências anteriores e posteriores', asyn
   await expect(page.locator('#task-focus-history-list')).toContainText('Não realizada');
   await expect(page.locator('#task-focus-history-list')).toContainText('Aberta');
   await expect(page.locator('#task-focus-future-history')).toBeVisible();
-  await expect(page.locator('#task-focus-future-history-label')).toContainText('12');
-  await expect(page.locator('#task-focus-future-history-list .focus-history-item')).toHaveCount(12);
-  await expect(page.locator('#task-focus-future-history-list')).toContainText('Prevista');
+  await expect(page.locator('#task-focus-future-history-label')).toContainText('1');
+  await expect(page.locator('#task-focus-future-history-list .focus-history-item')).toHaveCount(1);
+  await expect(page.locator('#task-focus-future-history-list')).toContainText('Aberta');
 });
 
 test('visão mensal por semanas renderiza os grupos configurados', async ({ page }) => {

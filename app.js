@@ -5,7 +5,7 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v363';
+  const APP_VERSION = 'v364';
   const CURRENT_VERSION = 22;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
@@ -1193,16 +1193,12 @@
   function taskPreviousOccurrences(task,date){
     const id=task.taskId||task.id,catalog=state.tasks.find(entry=>entry.id===id&&!entry.deleted)||task,dates=new Set();
     for(const [entryDate,day] of Object.entries(state.taskHistory||{}))if(entryDate<date&&day.tasks?.[id])dates.add(entryDate);
-    const start=safeDate(date);start.setFullYear(start.getFullYear()-1);const end=safeDate(date);
-    for(const cursor=new Date(start);cursor<end;cursor.setDate(cursor.getDate()+1)){const key=isoDateKey(cursor);if(taskIsScheduled(catalog,key))dates.add(key);}
     return [...dates].sort((a,b)=>b.localeCompare(a)).slice(0,12).map(entryDate=>taskOccurrenceSummary(catalog,id,entryDate,'open'));
   }
   function taskFollowingOccurrences(task,date){
     const id=task.taskId||task.id,catalog=state.tasks.find(entry=>entry.id===id&&!entry.deleted)||task,dates=new Set();
     for(const [entryDate,day] of Object.entries(state.taskHistory||{}))if(entryDate>date&&day.tasks?.[id])dates.add(entryDate);
-    const start=safeDate(date);start.setDate(start.getDate()+1);const end=safeDate(date);end.setFullYear(end.getFullYear()+1);
-    for(const cursor=new Date(start);cursor<=end;cursor.setDate(cursor.getDate()+1)){const key=isoDateKey(cursor);if(taskIsScheduled(catalog,key))dates.add(key);}
-    return [...dates].sort((a,b)=>a.localeCompare(b)).slice(0,12).map(entryDate=>taskOccurrenceSummary(catalog,id,entryDate,'scheduled'));
+    return [...dates].sort((a,b)=>a.localeCompare(b)).slice(0,12).map(entryDate=>taskOccurrenceSummary(catalog,id,entryDate,'open'));
   }
   function taskOccurrenceSummary(catalog,id,entryDate,fallbackStatus){
     const snapshot=state.taskHistory[entryDate]?.tasks?.[id],source=snapshot||catalog,status=snapshot?taskOccurrenceStatus(snapshot):fallbackStatus;
@@ -1233,7 +1229,7 @@
     $('#task-focus-remove-day').classList.toggle('hidden',locked);
     const postponeInfo=$('#task-focus-postpone-info');postponeInfo.classList.toggle('hidden',!postponedTo&&!postponedFrom);
     postponeInfo.innerHTML=`${postponedTo?`<strong>Adiada para ${escapeHTML(fmtDate(postponedTo))}</strong>`:postponedFrom?`<strong>Adiada de ${escapeHTML(fmtDate(postponedFrom))}</strong>`:''}${postponeHistory.length?`<ol class="focus-postpone-history">${postponeHistory.map(entry=>`<li><span>${escapeHTML(fmtDate(entry.from,{day:'2-digit',month:'2-digit'}))}</span><i aria-hidden="true">→</i><span>${escapeHTML(fmtDate(entry.to,{day:'2-digit',month:'2-digit'}))}</span></li>`).join('')}</ol>`:''}`;
-    const historyLabels={open:'Aberta',completed:'Concluída','not-realized':'Não realizada',postponed:'Adiada',canceled:'Cancelada',scheduled:'Prevista'};
+    const historyLabels={open:'Aberta',completed:'Concluída','not-realized':'Não realizada',postponed:'Adiada',canceled:'Cancelada'};
     const historyItem=entry=>{const detail=entry.postponedTo?`→ ${fmtDate(entry.postponedTo,{day:'2-digit',month:'2-digit'})}`:entry.postponedFrom?`← ${fmtDate(entry.postponedFrom,{day:'2-digit',month:'2-digit'})}`:'';return `<div class="focus-history-item is-${entry.status}"><span class="focus-history-date">${escapeHTML(fmtDate(entry.date,{day:'2-digit',month:'2-digit',year:'numeric'}))}</span>${detail?`<small>${escapeHTML(detail)}</small>`:''}<span class="focus-history-status">${escapeHTML(historyLabels[entry.status]||entry.status)}</span></div>`;};
     const renderTaskHistory=(boxSelector,listSelector,labelSelector,label,entries)=>{const box=$(boxSelector);box.classList.toggle('hidden',!entries.length);if(entries.length){$(labelSelector).textContent=`${label} · ${entries.length}`;$(listSelector).innerHTML=entries.map(historyItem).join('');}};
     renderTaskHistory('#task-focus-history','#task-focus-history-list','#task-focus-history-label','OCORRÊNCIAS ANTERIORES',taskPreviousOccurrences(task,date));
