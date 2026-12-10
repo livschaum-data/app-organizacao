@@ -4,8 +4,9 @@
   const STORAGE_KEY = 'ritmo-routine-tracker-v1';
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
+  const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v365';
+  const APP_VERSION = 'v366';
   const CURRENT_VERSION = 22;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
@@ -42,6 +43,29 @@
       }
     }
     localStorage.setItem(STORAGE_KEY, value);
+  }
+  let measurementsBackupCache = '';
+  function writeMeasurementsBackup(){
+    try{
+      const payload={measurements:state.measurements||[],measurementsImportedAt:state.measurementsImportedAt||''};
+      const json=JSON.stringify(payload);
+      if(json===measurementsBackupCache)return;
+      localStorage.setItem(MEASUREMENTS_BACKUP_KEY,json);
+      measurementsBackupCache=json;
+    }catch(error){console.warn('Não foi possível guardar a cópia local das medidas.',error);}
+  }
+  function restoreLocalMeasurementBackup(){
+    try{
+      const raw=localStorage.getItem(MEASUREMENTS_BACKUP_KEY);
+      if(raw){
+        const backup=JSON.parse(raw);
+        if(Array.isArray(backup?.measurements)&&mergeMeasurementBackup(backup)){
+          writeStoredState(state);
+          try{localStorage.setItem(PENDING_KEY,'local');}catch{}
+        }
+      }
+    }catch(error){console.warn('Não foi possível restaurar a cópia local das medidas.',error);}
+    writeMeasurementsBackup();
   }
   const SIDEBAR_KEY = 'ancora-sidebar-collapsed-v1';
   const SEED_TIMESTAMP = '2025-01-01T00:00:00.000Z';
@@ -286,6 +310,7 @@
   }
   const MENU_ICON_DEFAULTS = new Map($$('.sidebar-link[data-section]').map(link=>[link.dataset.section,link.querySelector('span')?.textContent.trim()||'•']));
   let state = loadState();
+  restoreLocalMeasurementBackup();
   let selectedDate = isoToday();
   let selectedWeekDate = isoToday();
   let selectedWeeklyView = 'days';
@@ -1832,6 +1857,7 @@
       state.measurements.push(target);
     }
     saveLocal();
+    writeMeasurementsBackup();
     $('#measurement-dialog').close();
     renderMedidas();
     toast(id?'Medida atualizada.':sameDate?'Registro completado.':'Medida salva.');
@@ -1840,7 +1866,7 @@
     const item=state.measurements.find(entry=>entry.id===id&&!entry.deleted);
     if(!item)return;
     if(!confirm(`Excluir o registro de ${fmtDate(item.date)}?`))return;
-    item.deleted=true;item.updatedAt=stamp();saveLocal();
+    item.deleted=true;item.updatedAt=stamp();saveLocal();writeMeasurementsBackup();
     if($('#measurement-dialog').open)$('#measurement-dialog').close();
     renderMedidas();
     toast('Medida excluída.');
@@ -1872,6 +1898,7 @@
       state.measurements=records;
       state.measurementsImportedAt=stamp();
       saveLocal();
+      writeMeasurementsBackup();
       renderMedidas();
       const refreshedStatus=$('#medidas-import-status');
       if(refreshedStatus)refreshedStatus.textContent=`${records.length} registros importados.`;
@@ -5956,6 +5983,7 @@
           await syncActionBackup(actionBackup);
           await syncMeasurementBackup(measurementBackup);
           writeStoredState(state);
+          writeMeasurementsBackup();
           if(remote&&JSON.stringify(state)===remoteJson){
             committed=true;
             if(localRevision!==revisionAtStart)saveAgain=true;
@@ -5985,6 +6013,7 @@
       state=mergeState(mergeState(state,remote?.data||{}),actionBackup?.data||{},{actionBackup:true});
       mergeMeasurementBackup(measurementBackup?.data||{});
       writeStoredState(state);
+      writeMeasurementsBackup();
       if(JSON.stringify(state)!==JSON.stringify(remote?.data||{})||JSON.stringify(actionBackupData())!==JSON.stringify(actionBackup?.data||{})||JSON.stringify(measurementBackupData())!==JSON.stringify(measurementBackup?.data||{})){
         localStorage.setItem(PENDING_KEY,session.user.id);
         scheduleSync();
