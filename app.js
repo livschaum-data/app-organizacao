@@ -5,7 +5,7 @@
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v364';
+  const APP_VERSION = 'v365';
   const CURRENT_VERSION = 22;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
@@ -5900,6 +5900,48 @@
     }
     throw new Error('As ações mudaram em outro aparelho. Tente sincronizar novamente.');
   }
+  // As medidas também têm uma cópia separada: clientes antigos que ainda não
+  // conhecem o campo "measurements" podem regravar o registro principal e apagá-las.
+  function measurementBackupRecordId(){return `${window.ANCORA_SUPABASE.recordId}-medidas`;}
+  async function readMeasurementBackup(){
+    const c=window.ANCORA_SUPABASE;
+    const {data,error}=await supabaseClient.from(c.table).select('data,updated_at').eq('user_id',session.user.id).eq('id',measurementBackupRecordId()).maybeSingle();
+    if(error)throw error;return data;
+  }
+  function measurementBackupData(){return {version:state.version,measurements:state.measurements||[],measurementsImportedAt:state.measurementsImportedAt||''};}
+  function mergeMeasurementBackup(data){
+    const incoming=Array.isArray(data?.measurements)?data.measurements:[];
+    if(!incoming.length&&typeof data?.measurementsImportedAt!=='string')return false;
+    const map=new Map((state.measurements||[]).filter(item=>item&&typeof item.id==='string').map(item=>[item.id,item]));
+    let changed=false;
+    for(const item of incoming){
+      if(!item||typeof item.id!=='string')continue;
+      const existing=map.get(item.id);
+      if(!existing){map.set(item.id,structuredClone(item));changed=true;continue;}
+      if((item.updatedAt||'')>(existing.updatedAt||'')){map.set(item.id,structuredClone(item));changed=true;}
+    }
+    if(typeof data?.measurementsImportedAt==='string'&&data.measurementsImportedAt>(state.measurementsImportedAt||'')){state.measurementsImportedAt=data.measurementsImportedAt;changed=true;}
+    if(changed)state.measurements=[...map.values()];
+    return changed;
+  }
+  async function syncMeasurementBackup(initialBackup){
+    let backup=initialBackup;
+    for(let attempt=0;attempt<7;attempt++){
+      mergeMeasurementBackup(backup?.data||{});
+      const data=measurementBackupData();
+      if(backup&&JSON.stringify(data)===JSON.stringify(backup.data))return;
+      const updatedAt=new Date(Math.max(Date.now(),(Date.parse(backup?.updated_at||'')||0)+1)).toISOString();
+      const c=window.ANCORA_SUPABASE,query=supabaseClient.from(c.table);
+      const result=backup
+        ?await query.update({data,updated_at:updatedAt}).eq('user_id',session.user.id).eq('id',measurementBackupRecordId()).eq('updated_at',backup.updated_at).select('updated_at').maybeSingle()
+        :await query.insert({user_id:session.user.id,id:measurementBackupRecordId(),data,updated_at:updatedAt}).select('updated_at').maybeSingle();
+      if(result.error?.code==='23505'){backup=await readMeasurementBackup();continue;}
+      if(result.error)throw result.error;
+      if(result.data)return;
+      backup=await readMeasurementBackup();
+    }
+    throw new Error('As medidas mudaram em outro aparelho. Tente sincronizar novamente.');
+  }
   async function pushSync(successMessage='Sincronizado com a nuvem') {
     if(!configureSupabase()||!session?.user)return false;
     if(saving){saveAgain=true;return false;} saving=true;setSyncStatus('syncing','Sincronizando…');
@@ -5908,9 +5950,11 @@
         saveAgain=false;let committed=false;
         for(let attempt=0;attempt<7&&!committed;attempt++) {
           const revisionAtStart=localRevision;
-          const [remote,actionBackup]=await Promise.all([readRemote(),readActionBackup()]),remoteJson=JSON.stringify(remote?.data||{});
+          const [remote,actionBackup,measurementBackup]=await Promise.all([readRemote(),readActionBackup(),readMeasurementBackup()]),remoteJson=JSON.stringify(remote?.data||{});
           state=mergeState(mergeState(state,remote?.data||{}),actionBackup?.data||{},{actionBackup:true});
+          mergeMeasurementBackup(measurementBackup?.data||{});
           await syncActionBackup(actionBackup);
+          await syncMeasurementBackup(measurementBackup);
           writeStoredState(state);
           if(remote&&JSON.stringify(state)===remoteJson){
             committed=true;
@@ -5936,11 +5980,12 @@
     if(!configureSupabase()||!session?.user)return false;
     setSyncStatus('syncing','Baixando dados da nuvem...');
     try {
-      const [remote,actionBackup]=await Promise.all([readRemote(),readActionBackup()]);
-      if(!remote&&!actionBackup){setSyncStatus('online','Ainda não há dados na nuvem para baixar.');return true;}
+      const [remote,actionBackup,measurementBackup]=await Promise.all([readRemote(),readActionBackup(),readMeasurementBackup()]);
+      if(!remote&&!actionBackup&&!measurementBackup){setSyncStatus('online','Ainda não há dados na nuvem para baixar.');return true;}
       state=mergeState(mergeState(state,remote?.data||{}),actionBackup?.data||{},{actionBackup:true});
+      mergeMeasurementBackup(measurementBackup?.data||{});
       writeStoredState(state);
-      if(JSON.stringify(state)!==JSON.stringify(remote?.data||{})||JSON.stringify(actionBackupData())!==JSON.stringify(actionBackup?.data||{})){
+      if(JSON.stringify(state)!==JSON.stringify(remote?.data||{})||JSON.stringify(actionBackupData())!==JSON.stringify(actionBackup?.data||{})||JSON.stringify(measurementBackupData())!==JSON.stringify(measurementBackup?.data||{})){
         localStorage.setItem(PENDING_KEY,session.user.id);
         scheduleSync();
       }

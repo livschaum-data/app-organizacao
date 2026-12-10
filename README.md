@@ -46,6 +46,8 @@ A aba **Registro medidas**, dentro de **Resumo**, reúne o histórico de peso e 
 
 O **Registro medidas** também inclui o painel **Notas das medidas**, com a hierarquia **ano → mês → semana → dia**, formada exclusivamente pelas observações salvas junto de cada medida. O peso da medida aparece ao lado da nota quando registrado.
 
+Para evitar perda de histórico por aparelhos com versões antigas, as medidas também são mantidas em uma **cópia de segurança separada na nuvem**. O app mescla e restaura essa cópia automaticamente quando necessário.
+
 A aba **Registro esmaltes** mostra o calendário mensal com o histórico importado e permite cadastrar, editar e excluir novos esmaltes por período de uso (início e fim), parte (mãos ou pés), nome e cor. O fim pode ficar vazio enquanto o esmalte estiver em uso; o período aparece em todos os dias do calendário. Os registros novos são salvos no mesmo estado sincronizado dos demais dados; os registros antigos da planilha continuam somente leitura. O botão **Novo esmalte** usa a data de hoje e, ao salvar, abre o mês correspondente.
 
 O Resumo mostra, por mês e por semana, quantos dias têm rotinas ou tarefas pendentes. As semanas podem ser expandidas para abrir diretamente a data correspondente. Datas passadas incompletas aparecem em vermelho nas visões diária, semanal e no histórico. O acompanhamento começa na primeira data com registros existentes; dias anteriores não são contados como pendentes.
