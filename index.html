@@ -7,14 +7,14 @@
   <title>Âncora — minha rotina</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261211-lazer-status-episodios-v367">
+  <link rel="stylesheet" href="styles.css?v=20261211-quantity-habits-v368">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
   <script>if(!window.pako)document.write('<script src="https://unpkg.com/pako@2.1.0/dist/pako.min.js"><\/script>');</script>
   <script src="supabase-config.js"></script>
   <script src="project-seed-data.js?v=20261102-projects-v2"></script>
   <script src="esmaltes-data.js?v=20261122-esmaltes-v1"></script>
-  <script defer src="app.js?v=20261211-lazer-status-episodios-v367"></script>
+  <script defer src="app.js?v=20261211-quantity-habits-v368"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -440,6 +440,12 @@
       <fieldset class="weekday-field hidden" id="project-task-weekday-field"><legend class="field-label">Dias da semana</legend><div id="project-task-weekday-options" class="weekday-options"></div></fieldset>
       <p id="project-task-habit-hint" class="schedule-hint hidden">Hábito: o progresso é calculado pelas marcações no mês em relação ao esperado definido abaixo. Hábitos são sempre recorrentes; a frequência acima define o período.</p>
       <div id="project-task-habit-target-field" class="hidden"><label class="field-label" for="project-task-habit-target">Marcações esperadas no mês</label><input class="text-input" id="project-task-habit-target" type="number" min="1" max="31" step="1" value="30"><p class="schedule-hint">O progresso do hábito é o número de dias marcados dividido pelo esperado.</p></div>
+      <div id="project-task-habit-tracking-field" class="form-row hidden"><div class="field"><label class="field-label" for="project-task-habit-tracking">Acompanhamento</label><select class="text-input" id="project-task-habit-tracking"><option value="check">Concluído/Não</option><option value="quantity">Quantidade</option></select></div><div class="field"></div></div>
+      <div id="project-task-habit-quantity-fields" class="hidden">
+        <div class="form-row"><div class="field"><label class="field-label" for="project-task-habit-unit">Unidade</label><input class="text-input" id="project-task-habit-unit" maxlength="24" placeholder="minutos, vezes, páginas..."></div><div class="field"><label class="field-label" for="project-task-habit-quantity-target">Meta</label><input class="text-input" id="project-task-habit-quantity-target" type="number" min="0.01" step="0.01" value="1"></div></div>
+        <div class="form-row"><div class="field"><label class="field-label" for="project-task-habit-quantity-period">Período da meta</label><select class="text-input" id="project-task-habit-quantity-period"><option value="day">Por dia</option><option value="week">Por semana</option><option value="month">Por mês</option></select></div><div class="field"></div></div>
+        <p class="schedule-hint">Hábitos quantitativos aparecem todos os dias; registre o total do dia na tela do hábito.</p>
+      </div>
       <div class="form-row"><div class="field"><label class="field-label" for="project-task-status">Status</label><select class="text-input" id="project-task-status"><option>Em andamento</option><option>Concluída</option><option>Stand-by</option><option>Remodelada</option><option>Descartada</option></select></div><div class="field"><label class="field-label" for="project-task-progress">Progresso (%) <span id="project-task-progress-mode" class="progress-mode is-manual">Manual</span></label><input class="text-input" id="project-task-progress" type="number" min="0" max="100" step="1" value="0"></div></div>
       <div class="form-row"><div class="field"><label class="field-label" for="project-task-start">Início</label><input class="text-input" id="project-task-start" type="date"></div><div class="field"><label class="field-label" for="project-task-end">Fim</label><input class="text-input" id="project-task-end" type="date"></div></div>
       <div class="form-row"><div class="field"><label class="field-label" for="project-task-color">Cor</label><input class="color-input" id="project-task-color" type="color" value="#6657e8"></div><div class="field"></div></div>
@@ -464,6 +470,17 @@
     <p id="habit-detail-hint" class="schedule-hint"></p>
     <div id="habit-detail-calendar" class="habit-detail-calendar"></div>
     <div class="dialog-actions"><button type="button" class="secondary-button" id="habit-detail-edit">Editar hábito</button><span></span><button type="button" class="secondary-button" data-close="habit-detail-dialog">Fechar</button></div>
+  </dialog>
+
+  <dialog id="habit-quantity-dialog" class="dialog small-dialog" aria-labelledby="habit-quantity-title">
+    <form id="habit-quantity-form" method="dialog"><div class="dialog-head"><div><div class="eyebrow">HÁBITO</div><h2 id="habit-quantity-title">Registrar quantidade</h2></div><button type="button" class="close-button" data-close="habit-quantity-dialog" aria-label="Fechar">×</button></div>
+      <input type="hidden" id="habit-quantity-task"><input type="hidden" id="habit-quantity-project"><input type="hidden" id="habit-quantity-date">
+      <p id="habit-quantity-hint" class="schedule-hint"></p>
+      <label class="field-label" for="habit-quantity-amount">Quantidade <span id="habit-quantity-unit-label" class="optional"></span></label>
+      <input class="text-input" id="habit-quantity-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+      <div class="habit-quantity-quick"><button type="button" class="secondary-button compact-button" data-habit-quantity-add="1">+1</button><button type="button" class="secondary-button compact-button" data-habit-quantity-add="5">+5</button><button type="button" class="secondary-button compact-button" data-habit-quantity-add="10">+10</button></div>
+      <div class="dialog-actions"><button type="button" class="secondary-button hidden" id="habit-quantity-clear">Limpar</button><span></span><button type="button" class="secondary-button" data-close="habit-quantity-dialog">Cancelar</button><button type="submit" class="primary-button">Salvar</button></div>
+    </form>
   </dialog>
 
   <dialog id="project-occurrence-dialog" class="dialog small-dialog" aria-labelledby="project-occurrence-title">

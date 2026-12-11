@@ -134,6 +134,31 @@ Usada no progresso **global** e no **cálculo do projeto em qualquer mês permit
 
 Na tela de hábitos, a coluna **Mês** mostra a aderência do mês e a coluna **Consistência 3m** mostra o valor global. Nas atividades, o valor principal do mês continua sendo a aderência mensal e o selo `3m XX%` mostra a consistência. **A aderência do mês vale apenas para o próprio hábito; o projeto usa sempre a consistência 3m até o mês selecionado.**
 
+### Hábitos quantitativos
+
+- Além do modo **Concluído/Não**, o hábito pode usar o modo **Quantidade**.
+- O usuário digita livremente a **unidade** (ex.: minutos, vezes, páginas) e informa a **meta** por **dia**, **semana** ou **mês**.
+- Quantidades aceitam decimais; percentuais exibidos continuam inteiros.
+- É registrado **um total por dia**; editar substitui o total, e quantidade 0/vazia remove o registro.
+- Hábitos quantitativos aparecem **todos os dias**, independentemente da frequência escolhida.
+- **Não há check diário** no modo quantidade. O status do hábito continua **manual**; “Concluída” significa hábito encerrado, não meta atingida.
+- A **meta diária** para cor da célula é:
+  - período dia → `meta`;
+  - período semana → `meta ÷ 7`;
+  - período mês → `meta ÷ dias do mês`.
+- O **esperado no mês** é rateado pelos dias ativos:
+  - dia → `meta × dias ativos`;
+  - semana → `meta × dias ativos ÷ 7`;
+  - mês → `meta × dias ativos ÷ dias do mês`.
+- No mês atual, o esperado é rateado até hoje.
+- A **semana** vai de segunda a domingo e mostra `registrado / meta`.
+- **Aderência** = `min(100, registrado ÷ esperado × 100)`.
+- **Consistência 3m** e **projeto** usam a aderência percentual, como no modo Concluído/Não.
+- **Fechamento** grava a porcentagem de aderência no snapshot.
+- Na **tela do hábito**, o calendário mostra a quantidade do dia e o clique abre o diálogo de quantidade; os cards mostram **Meta**, **Esperado até momento**, **Registrado**, **Aderência** e **Consistência 3m**.
+- Na **visão semanal**, as células mostram a quantidade e há uma coluna **Semana**; nas visões diária/semanal/mensal, o clique abre o mesmo diálogo.
+- Ao trocar um hábito existente para quantidade, cada dia já marcado vira uma entrada com a **meta diária** correspondente.
+
 ### Ordem nas visões
 
 - Nas visões diária, secundária, semanal e mensal e na tabela de hábitos, os hábitos são ordenados pelo **código da atividade** (ordem numérica). Em caso de empate ou código vazio, vale o nome.
@@ -141,9 +166,9 @@ Na tela de hábitos, a coluna **Mês** mostra a aderência do mês e a coluna **
 ### Tela do hábito
 
 - Clicar no nome de um hábito abre a **tela do hábito**, com o mês completo em formato de calendário. Isso vale na tela de hábitos, na visão diária, na visão secundária e nos cartões de hábito das visões semanal/mensal.
-- Na visão diária e na secundária, a **caixa de marcação** e o **percentual** continuam marcando/desmarcando o dia; o **nome** abre a tela do hábito.
+- Na visão diária e na secundária, no modo Concluído/Não, a **caixa de marcação** e o **percentual** continuam marcando/desmarcando o dia; o **nome** abre a tela do hábito. No modo quantidade, os mesmos botões abrem o diálogo de quantidade.
 - O mês pode ser alterado pelo seletor, pelos botões **‹/›** ou por **Atual**.
-- O resumo mostra: **esperado mensal** (a meta do hábito), **esperado no mês** (prorrateado no mês atual ou em mês parcial), **marcadas**, **aderência** e **consistência 3m** até o mês selecionado.
+- O resumo mostra: **esperado mensal** (a meta do hábito), **esperado no mês** (prorrateado no mês atual ou em mês parcial), **marcadas**, **aderência** e **consistência 3m** até o mês selecionado. Em hábitos quantitativos, os cards viram **Meta**, **Esperado até momento**, **Registrado**, **Aderência** e **Consistência 3m**.
 - Dias até hoje em meses passados ficam editáveis para preenchimento retroativo. Dias futuros e anteriores ao início do hábito ficam bloqueados.
 - **Editar hábito** abre o formulário completo da atividade.
 - Em um mês de projeto já fechado, as marcações atualizam o hábito e a consistência, mas **não recalculam o snapshot do projeto**; a tela avisa isso.
