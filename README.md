@@ -74,15 +74,19 @@ A **Visão mensal** organiza as âncoras com semanas específicas nas colunas Se
 
 ## Lazer
 
-A seção **Lazer** organiza filmes, séries, livros, jogos e outros itens diretamente pelo tipo. Cada item tem um tipo — como Filme, Série ou Livro — e os itens sem tipo ficam no grupo **Sem tipo**. Os tipos são configuráveis na aba **Categorias** da Configuração: é possível criar, renomear, recolorir, reordenar e excluir tipos, além de marcar quais usam temporadas.
+A seção **Lazer** organiza filmes, séries, livros, jogos e outros itens diretamente pelo tipo. Cada item tem um tipo — como Filme, Série ou Livro — e os itens sem tipo ficam no grupo **Sem tipo**. Os tipos são configuráveis na aba **Categorias** da Configuração: é possível criar, renomear, recolorir, reordenar e excluir tipos, marcar quais usam temporadas e definir o que se faz naquele tipo (assistir, ler, jogar, ouvir, criar, viver ou fazer).
 
-Use o botão **＋ Novo item** no topo da seção para adicionar um item. Na aba **Backlog**, o botão passa a ser **＋ Item no backlog**.
+Cada item tem um **status** com rótulos adequados ao tipo: **Quero assistir/ler/jogar**, **Assistindo/Lendo/Jogando**, **Pausado**, **Assistido/Lido/Zerado** e **Abandonado**. O status pode ser trocado direto no cartão ou na tela de detalhe. O status da série é calculado pelas temporadas. Ao marcar como concluído, o app registra a **data de realização**; a tela de detalhe e o formulário permitem editar as datas de **início** e **conclusão**, inclusive retroativamente.
+
+Use o botão **＋ Novo item** no topo da seção para adicionar um item. Na aba **Backlog**, o botão passa a ser **＋ Item no backlog**. Itens no backlog também podem receber status e ser concluídos sem sair do backlog.
 
 O **Backlog** é uma visão separada do calendário. Itens no backlog não aparecem nas visões anual, mensal, semanal, na lista nem no planejador diário; eles ficam reunidos por tipo na aba **Backlog**, com o botão **Agendar** para levá-los ao mês selecionado.
 
 Tipos marcados como “usar temporadas” mostram automaticamente o campo de temporadas. Ao criar uma série, informe quantas temporadas existem: cada temporada é criada como um item independente no backlog e pode ser agendada, concluída e editada separadamente. O campo de temporadas também permite acrescentar temporadas depois, sem excluir as existentes. A série funciona como um agrupamento e mostra o progresso de temporadas concluídas.
 
-Nas visões anual, mensal e semanal, os meses do quadro anual são clicáveis, os itens podem ser arrastados para outra data, semana ou mês — inclusive por toque — e o botão **Ocultar concluídas** filtra os itens concluídos.
+Cada temporada pode ter um total de episódios. O botão **＋ Ep** registra um episódio assistido com o dia, o número e uma observação; a tela da temporada mostra o histórico agrupado por dia e o progresso (por exemplo, **4/10 episódios**). Ao registrar todos os episódios de uma temporada com total definido, ela é concluída automaticamente, com a opção de desfazer. A aba **Calendário** mostra os episódios assistidos em cada dia e os itens agendados para datas específicas; itens de mês ou semana aparecem em **Sem data específica**.
+
+A aba **Lista** reúne os itens em uma tabela com tipo, status, agendamento, início, conclusão, episódios e ações, com busca, filtros por status/tipo e ordenação pelas colunas. Nas visões anual, mensal e semanal, os meses do quadro anual são clicáveis, os itens podem ser arrastados para outra data, semana ou mês — inclusive por toque — e o botão **Ocultar concluídas** filtra os itens concluídos em todas as visões, inclusive Lista e Backlog.
 
 ## Ações
 

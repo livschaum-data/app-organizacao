@@ -845,3 +845,130 @@ test('registro medidas mostra apenas as notas das medidas em hierarquia com peso
   await expect(page.locator('.medidas-note-day .medidas-weight-badge')).toHaveText('89,9 kg');
   await expect(page.locator('[data-year-note]')).toHaveCount(0);
 });
+
+test('lazer registra status, datas e episódios com calendário e histórico', async ({ page }) => {
+  await resetApp(page);
+  await updateState(page, `data => {
+    const now = new Date();
+    const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const today = monthKey + '-' + String(now.getDate()).padStart(2, '0');
+    const nowStamp = new Date().toISOString();
+    data.actions = (data.actions || []).filter(action => !String(action.id).startsWith('leisure-test-'));
+    data.actions.push({
+      id: 'leisure-test-series', title: 'Série de teste', leisure: true, leisureType: 'series',
+      backlog: true, seasonOf: '', season: null, schedule: 'month', scheduledMonth: '', scheduledDate: '',
+      completed: false, completedAt: '', deleted: false, status: 'wishlist', startedAt: '', finishedAt: '',
+      episodeCount: null, autoCompleted: false, history: [], createdAt: today, updatedAt: nowStamp,
+      parentId: '', study: false, description: '', notes: '', icon: '📺', color: '#d58ca6',
+      areaId: '', scheduledTime: '', durationMinutes: null, week: null, dueDate: ''
+    });
+    data.actions.push({
+      id: 'leisure-test-season', title: 'Série de teste', leisure: true, leisureType: 'series',
+      backlog: false, seasonOf: 'leisure-test-series', season: 1, schedule: 'date', scheduledDate: today,
+      scheduledMonth: '', completed: false, completedAt: '', deleted: false, status: 'wishlist',
+      startedAt: '', finishedAt: '', episodeCount: 3, autoCompleted: false, history: [],
+      createdAt: today, updatedAt: nowStamp, parentId: '', study: false, description: '', notes: '',
+      icon: '📺', color: '#d58ca6', areaId: '', scheduledTime: '', durationMinutes: null, week: null, dueDate: ''
+    });
+    data.actions.push({
+      id: 'leisure-test-film', title: 'Filme de teste', leisure: true, leisureType: 'film',
+      backlog: true, seasonOf: '', season: null, schedule: 'month', scheduledMonth: '', scheduledDate: '',
+      completed: false, completedAt: '', deleted: false, status: 'wishlist', startedAt: '', finishedAt: '',
+      episodeCount: null, autoCompleted: false, history: [], createdAt: today, updatedAt: nowStamp,
+      parentId: '', study: false, description: '', notes: '', icon: '🎬', color: '#d58ca6',
+      areaId: '', scheduledTime: '', durationMinutes: null, week: null, dueDate: ''
+    });
+    data.actions.push({
+      id: 'leisure-test-book', title: 'Livro de teste', leisure: true, leisureType: 'book',
+      backlog: false, seasonOf: '', season: null, schedule: 'month', scheduledMonth: monthKey, scheduledDate: '',
+      completed: false, completedAt: '', deleted: false, status: 'in-progress', startedAt: today, finishedAt: '',
+      episodeCount: null, autoCompleted: false, history: [], createdAt: today, updatedAt: nowStamp,
+      parentId: '', study: false, description: '', notes: '', icon: '📚', color: '#d58ca6',
+      areaId: '', scheduledTime: '', durationMinutes: null, week: null, dueDate: ''
+    });
+    data.leisureEpisodes = [];
+  }`);
+
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  let saved;
+
+  await page.locator('[data-section="leisure"]').click();
+  const seasonCard = page.locator('.leisure-item[data-drag-leisure="leisure-test-season"]');
+  await expect(seasonCard).toContainText('Quero assistir');
+  await expect(seasonCard).toContainText('0/3 episódios');
+
+  await page.locator('[data-leisure-view="backlog"]').click();
+  const filmCard = page.locator('.leisure-item', { hasText: 'Filme de teste' });
+  await expect(filmCard).toContainText('Quero assistir');
+  await filmCard.locator('.leisure-status-chip').click();
+  await page.locator('[data-leisure-status-menu="leisure-test-film"] [data-leisure-status="done"]').click();
+  saved = await readState(page);
+  expect(saved.actions.find(action => action.id === 'leisure-test-film').status).toBe('done');
+  expect(saved.actions.find(action => action.id === 'leisure-test-film').completed).toBe(true);
+  await page.locator('[data-leisure-view="annual"]').click();
+
+  await seasonCard.locator('.leisure-status-chip').click();
+  await expect(page.locator('[data-leisure-status-menu="leisure-test-season"]')).toBeVisible();
+  await page.locator('[data-leisure-status-menu="leisure-test-season"] [data-leisure-status="paused"]').click();
+  saved = await readState(page);
+  expect(saved.actions.find(action => action.id === 'leisure-test-season').status).toBe('paused');
+  await expect(seasonCard).toContainText('Pausado');
+
+  await page.locator('[data-add-leisure-episode="leisure-test-season"]').click();
+  await expect(page.locator('#leisure-episode-dialog')).toBeVisible();
+  await page.locator('#leisure-episode-note').fill('Primeiro episódio');
+  await page.locator('#leisure-episode-form .primary-button').click();
+  await expect(page.locator('#toast')).toContainText('Episódio 1');
+
+  saved = await readState(page);
+  expect(saved.leisureEpisodes).toHaveLength(1);
+  expect(saved.actions.find(action => action.id === 'leisure-test-season').status).toBe('in-progress');
+
+  await seasonCard.locator('.leisure-item-main').click();
+  await expect(page.locator('#leisure-focus-dialog')).toBeVisible();
+  await expect(page.locator('#leisure-focus-episodes')).toContainText('Primeiro episódio');
+
+  await page.locator('#leisure-focus-add-episode').click();
+  await page.locator('#leisure-episode-number').fill('2');
+  await page.locator('#leisure-episode-save-next').click();
+  await page.locator('#leisure-episode-number').fill('3');
+  await page.locator('#leisure-episode-form .primary-button').click();
+  await expect(page.locator('#leisure-undo-banner')).toBeVisible();
+
+  saved = await readState(page);
+  let season = saved.actions.find(action => action.id === 'leisure-test-season');
+  expect(season.status).toBe('done');
+  expect(season.completed).toBe(true);
+  expect(season.finishedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+  await page.locator('#leisure-focus-undo-complete').click();
+  saved = await readState(page);
+  season = saved.actions.find(action => action.id === 'leisure-test-season');
+  expect(season.status).toBe('in-progress');
+  expect(season.finishedAt).toBe('');
+  await page.locator('#close-leisure-focus').click();
+
+  await page.locator('[data-leisure-view="calendar"]').click();
+  await expect(page.locator('.leisure-calendar')).toContainText('Série de teste');
+  await expect(page.locator('.leisure-calendar')).toContainText('E1');
+  await expect(page.locator('.action-calendar-item.leisure-calendar-completed')).toContainText('Filme de teste');
+  await expect(page.locator('.leisure-calendar-undated')).toContainText('Livro de teste');
+
+  await page.locator('[data-leisure-view="list"]').click();
+  await expect(page.locator('.leisure-list-table')).toContainText('Assistindo');
+  await expect(page.locator('.leisure-list-table')).toContainText('3/3');
+  await page.locator('#leisure-filter-status').selectOption('done');
+  await expect(page.locator('.leisure-list-table')).toContainText('Filme de teste');
+  await expect(page.locator('.leisure-list-table')).not.toContainText('Série de teste');
+  await page.locator('#leisure-filter-status').selectOption('');
+
+  await page.locator('.leisure-list-actions [data-open-leisure="leisure-test-season"]').click();
+  await expect(page.locator('#leisure-focus-dialog')).toBeVisible();
+  await page.locator('[data-leisure-focus-finished="leisure-test-season"]').fill(todayKey);
+  await page.locator('[data-leisure-focus-finished="leisure-test-season"]').press('Tab');
+  saved = await readState(page);
+  season = saved.actions.find(action => action.id === 'leisure-test-season');
+  expect(season.status).toBe('done');
+  expect(season.finishedAt).toBe(todayKey);
+});

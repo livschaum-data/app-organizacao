@@ -6,8 +6,8 @@
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
   const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v366';
-  const CURRENT_VERSION = 22;
+  const APP_VERSION = 'v367';
+  const CURRENT_VERSION = 23;
   function decodeStoredState(value) {
     if (!window.pako) throw new Error('Compactador indisponível');
     const binary = atob(value);
@@ -108,18 +108,32 @@
   ];
   const AREA_ICONS = {'area-tema-do-dia':'♡','area-casa':'⌂','area-lazer':'♡','area-estudos':'✎','area-movimento':'✳','area-extras':'✦'};
   const LEISURE_TYPE_SEED = [
-    ['film','Filme','🎬','#f7dfe6',false],
-    ['series','Série','📺','#e9e2f6',true],
-    ['book','Livro','📚','#e5efe4',false],
-    ['painting','Pintura','🎨','#f7e8d8',false],
-    ['craft','Artesanato','🧵','#f3e6ef',false],
-    ['game','Jogo','🎮','#e2ecf6',false],
-    ['podcast','Podcast','🎧','#e8e7f3',false],
-    ['music','Música','🎵','#f0e6f6',false],
-    ['course','Curso','🎓','#e6f0ee',false],
-    ['trip','Viagem','🧭','#f5efd9',false],
-    ['other','Outro','✦','#eceae4',false]
+    ['film','Filme','🎬','#f7dfe6',false,'watch'],
+    ['series','Série','📺','#e9e2f6',true,'watch'],
+    ['book','Livro','📚','#e5efe4',false,'read'],
+    ['painting','Pintura','🎨','#f7e8d8',false,'craft'],
+    ['craft','Artesanato','🧵','#f3e6ef',false,'craft'],
+    ['game','Jogo','🎮','#e2ecf6',false,'play'],
+    ['podcast','Podcast','🎧','#e8e7f3',false,'listen'],
+    ['music','Música','🎵','#f0e6f6',false,'listen'],
+    ['course','Curso','🎓','#e6f0ee',false,'other'],
+    ['trip','Viagem','🧭','#f5efd9',false,'experience'],
+    ['other','Outro','✦','#eceae4',false,'other']
   ];
+  const LEISURE_KINDS = ['watch','read','play','listen','craft','experience','other'];
+  const LEISURE_KIND_BY_ID = Object.fromEntries(LEISURE_TYPE_SEED.map(([id,,,,,kind])=>[id,kind]));
+  const LEISURE_KIND_LABELS = {watch:'Assistir',read:'Ler',play:'Jogar',listen:'Ouvir',craft:'Criar',experience:'Viver',other:'Fazer'};
+  const LEISURE_STATUSES = ['wishlist','in-progress','paused','done','dropped'];
+  const LEISURE_STATUS_LABELS = {
+    watch:{wishlist:'Quero assistir','in-progress':'Assistindo',paused:'Pausado',done:'Assistido',dropped:'Abandonado'},
+    read:{wishlist:'Quero ler','in-progress':'Lendo',paused:'Pausado',done:'Lido',dropped:'Abandonado'},
+    play:{wishlist:'Quero jogar','in-progress':'Jogando',paused:'Pausado',done:'Zerado',dropped:'Abandonado'},
+    listen:{wishlist:'Quero ouvir','in-progress':'Ouvindo',paused:'Pausado',done:'Ouvido',dropped:'Abandonado'},
+    craft:{wishlist:'Quero fazer','in-progress':'Fazendo',paused:'Pausado',done:'Concluído',dropped:'Abandonado'},
+    experience:{wishlist:'Quero viver','in-progress':'Acontecendo',paused:'Pausado',done:'Concluído',dropped:'Abandonado'},
+    other:{wishlist:'Quero fazer','in-progress':'Em andamento',paused:'Pausado',done:'Concluído',dropped:'Abandonado'}
+  };
+  const LEISURE_STATUS_FILTER_LABELS = {wishlist:'Quero ver/ler/jogar', 'in-progress':'Em andamento', paused:'Pausado', done:'Concluído', dropped:'Abandonado'};
   const COLOR_PALETTE = ['#808080','#FFC001','#5DFF5D','#31869B','#FF5399','#CC66FF','#366092','#60497A','#963634','#76933C','#E26B0A'];
   const OCCURRENCE_TYPES = {reminder:{label:'Lembrete',icon:'◉'},event:{label:'Evento',icon:'◆'},holiday:{label:'Feriado',icon:'⚑'},birthday:{label:'Aniversário',icon:'🎂'},cycle:{label:'Ciclo',icon:'↻'}};
   const MEDIDA_HEIGHT_CM = 176;
@@ -376,6 +390,10 @@
   let activeOccurrenceDate = '';
   let activeOccurrenceKey = '';
   let activeActionId = null;
+  let activeLeisureId = null;
+  let lastLeisureAutoComplete = null;
+  let leisureListFilter = { search: '', status: '', type: '' };
+  let leisureListSort = { key: 'title', dir: 'asc' };
   let currentSection = 'timeline';
   let taskFocusOriginSection = 'planner';
   let supabaseClient = null, session = null, syncTimer = null, saving = false, saveAgain = false, recoveryMode = false, pendingRecovery = false;
@@ -387,10 +405,10 @@
   }
   function makeSeed() {
     const now = SEED_TIMESTAMP;
-    return {version:CURRENT_VERSION, dailyViews:Object.fromEntries(DAILY_VIEW_GROUPS.map(([key,,view,weekly,timeline,monthly])=>[key,{view,weekly,weeklyDays:weekly,weeklyGroups:weekly,timeline,monthly,monthlyWeeks:monthly}])),dailyViewsUpdatedAt:'',menuIcons:{},menuIconsUpdatedAt:'',menuLayout:{order:[],hidden:[],updatedAt:''},leisureTypes:makeLeisureTypeSeed(), routines:SEED.map(([icon,name,color,items], i) => ({id:`routine-seed-${i+1}`,name,description:'',icon,color,scheduledTime:'',weekdays:[0,1,2,3,4,5,6],startDate:'',endDate:'',items:items.map((label,j)=>({id:`routine-seed-${i+1}-item-${j+1}`,label,description:'',active:true})),updatedAt:now,deleted:false})),tasks:[],actions:[],occurrences:[],actionAreas:[],projects:makeProjectSeedData(),taskHistory:{},dayNotes:{},weekNotes:{},monthNotes:{},weekRegistries:{},monthRegistries:{},recordTypes:[],measurements:[],measurementsImportedAt:'',esmalteEntries:[],globalEntries:{text:'',updatedAt:''},areas:makeAreaSeed(),anchors:makeAnchorSeed(),closedProjectMonths:{},everClosedProjectMonths:{},closedProjectMonthsUpdatedAt:'',history:{}};
+    return {version:CURRENT_VERSION, dailyViews:Object.fromEntries(DAILY_VIEW_GROUPS.map(([key,,view,weekly,timeline,monthly])=>[key,{view,weekly,weeklyDays:weekly,weeklyGroups:weekly,timeline,monthly,monthlyWeeks:monthly}])),dailyViewsUpdatedAt:'',menuIcons:{},menuIconsUpdatedAt:'',menuLayout:{order:[],hidden:[],updatedAt:''},leisureTypes:makeLeisureTypeSeed(), leisureEpisodes:[], routines:SEED.map(([icon,name,color,items], i) => ({id:`routine-seed-${i+1}`,name,description:'',icon,color,scheduledTime:'',weekdays:[0,1,2,3,4,5,6],startDate:'',endDate:'',items:items.map((label,j)=>({id:`routine-seed-${i+1}-item-${j+1}`,label,description:'',active:true})),updatedAt:now,deleted:false})),tasks:[],actions:[],occurrences:[],actionAreas:[],projects:makeProjectSeedData(),taskHistory:{},dayNotes:{},weekNotes:{},monthNotes:{},weekRegistries:{},monthRegistries:{},recordTypes:[],measurements:[],measurementsImportedAt:'',esmalteEntries:[],globalEntries:{text:'',updatedAt:''},areas:makeAreaSeed(),anchors:makeAnchorSeed(),closedProjectMonths:{},everClosedProjectMonths:{},closedProjectMonthsUpdatedAt:'',history:{}};
   }
   function makeAreaSeed(){return AREA_SEED.map(([id,name,color],order)=>({id:`area-${id}`,name,color,dailyView:'primary',weeklyView:true,timelineView:true,monthlyView:true,order:id==='tema-do-dia'?-1:order,updatedAt:SEED_TIMESTAMP,deleted:false}));}
-  function makeLeisureTypeSeed(){return LEISURE_TYPE_SEED.map(([id,name,icon,color,usesSeasons],order)=>({id,name,icon,color,usesSeasons,order,updatedAt:SEED_TIMESTAMP,deleted:false}));}
+  function makeLeisureTypeSeed(){return LEISURE_TYPE_SEED.map(([id,name,icon,color,usesSeasons,kind],order)=>({id,name,icon,color,usesSeasons,kind,order,updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function makeAnchorSeed(){return ANCHOR_SEED.map(([area,icon,title,weekdays],index)=>({id:`anchor-seed-${index+1}`,areaId:`area-${area}`,icon,title,description:'',scheduleType:'day',weekdays,monthWeeks:[],scheduledMonths:[],startDate:'',endDate:'',updatedAt:SEED_TIMESTAMP,deleted:false}));}
   function plannerNeedsUpgrade(data){
     return !Array.isArray(data.areas)||!Array.isArray(data.anchors)||!Array.isArray(data.occurrences)||!data.globalEntries||typeof data.globalEntries!=='object'||
@@ -458,6 +476,7 @@
       if(typeof type.icon!=='string')type.icon='';
       if(!/^#[0-9a-f]{6}$/i.test(type.color||''))type.color='#eceae4';
       if(typeof type.usesSeasons!=='boolean')type.usesSeasons=false;
+      if(!LEISURE_KINDS.includes(type.kind))type.kind=leisureKindFromName(type.name,type.id);
       if(!Number.isFinite(Number(type.order)))type.order=index;
       if(typeof type.deleted!=='boolean')type.deleted=false;
       if(!type.updatedAt)type.updatedAt=SEED_TIMESTAMP;
@@ -519,11 +538,48 @@
       if(!Array.isArray(action.history))action.history=[];
       if(action.history.length>30)action.history=action.history.slice(-30);
       if(!action.createdAt)action.createdAt=action.updatedAt||SEED_TIMESTAMP;
-      if(action.completed&&!action.completedAt)action.completedAt=action.completionChangedAt||action.updatedAt||'';
-      if(!action.completed)action.completedAt='';
+      if(action.leisure){
+        action.status=leisureStatusFallback(action);
+        action.startedAt=leisureDateOnly(action.startedAt);
+        const finished=leisureDateOnly(action.finishedAt||action.completedAt||action.completionChangedAt);
+        if(action.completed&&action.status!=='done')action.status='done';
+        if(action.status==='done'){
+          action.completed=true;
+          action.finishedAt=finished||leisureDateOnly(action.updatedAt)||isoToday();
+          action.completedAt=action.finishedAt;
+        }else{
+          action.completed=false;
+          action.finishedAt='';
+          action.completedAt='';
+        }
+        if(action.seasonOf){
+          const count=Number(action.episodeCount);
+          action.episodeCount=Number.isFinite(count)&&count>0?Math.min(500,Math.round(count)):null;
+        }else action.episodeCount=null;
+        if(typeof action.autoCompleted!=='boolean')action.autoCompleted=false;
+      }else if(action.completed&&!action.completedAt)action.completedAt=action.completionChangedAt||action.updatedAt||'';
+      else if(!action.completed)action.completedAt='';
       if(action.backlog&&!action.leisure&&!action.study){
         action.schedule='month';action.scheduledMonth='';action.scheduledDate='';action.week=null;action.dueDate='';action.scheduledTime='';action.durationMinutes=null;
       }
+    }
+    if(!Array.isArray(data.leisureEpisodes))data.leisureEpisodes=[];
+    data.leisureEpisodes.forEach((entry,index)=>{
+      if(!entry||typeof entry!=='object')return;
+      if(typeof entry.id!=='string'||!entry.id)entry.id=`leisure-episode-${index+1}`;
+      if(typeof entry.itemId!=='string')entry.itemId='';
+      entry.date=leisureDateOnly(entry.date);
+      entry.episode=Math.max(1,Math.round(Number(entry.episode)||1));
+      if(typeof entry.note!=='string')entry.note='';
+      if(typeof entry.rewatch!=='boolean')entry.rewatch=false;
+      if(typeof entry.deleted!=='boolean')entry.deleted=false;
+      if(!entry.createdAt)entry.createdAt=entry.updatedAt||SEED_TIMESTAMP;
+      if(!entry.updatedAt)entry.updatedAt=entry.createdAt;
+    });
+    data.leisureEpisodes=data.leisureEpisodes.filter(entry=>entry.itemId&&entry.date);
+    for(const action of data.actions.filter(action=>action.leisure&&action.seasonOf)){
+      const dates=data.leisureEpisodes.filter(entry=>!entry.deleted&&entry.itemId===action.id).map(entry=>entry.date).filter(Boolean).sort();
+      if(dates.length){if(!action.startedAt||action.startedAt>dates[0])action.startedAt=dates[0];if(action.status==='wishlist'&&!action.completed)action.status='in-progress';}
     }
     for(const series of data.actions.filter(action=>!action.deleted&&action.leisure&&!action.seasonOf&&action.season&&action.parentId)){
       const number=Number(series.season);if(!number)continue;
@@ -1465,7 +1521,7 @@
     const leisure=state.actions.filter(action=>!action.deleted&&action.leisure&&leisureIsScheduled(action,selectedDate)).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
     const actionBlock=view=>{const entries=dailyViewOfGroup('actions')===view?actions:[];return entries.length?`<section class="planner-block planner-block-actions"><h2><span class="planner-heading-icon" aria-hidden="true">✦</span><span>Ações</span></h2><div class="planner-block-body">${entries.map(action=>{const area=state.actionAreas.find(entry=>entry.id===action.areaId&&!entry.deleted);return `<div class="planner-item planner-action-item${action.parentId?' is-subaction':''}${action.completed?' is-done':''}"><button type="button" class="planner-action-link" data-open-action="${escapeHTML(action.id)}">${escapeHTML(actionDisplayTitle(action))}</button>${area?`<span class="planner-action-area-tag" style="--tag-color:${escapeHTML(area.color||'#dcebe7')};--tag-ink:${plannerHeadingInk(area.color)}">${escapeHTML(area.name)}</span>`:''}</div>`;}).join('')}</div></section>`:'';};
     const studyBlock=view=>{const entries=dailyViewOfGroup('studies')===view?studies:[];return entries.length?`<section class="planner-block planner-block-studies"><h2><span class="planner-heading-icon">✎</span><span>Estudos</span></h2><div class="planner-block-body">${entries.map(action=>`<div class="planner-item planner-action-item${action.parentId?' is-subaction':''}${action.completed?' is-done':''}"><button type="button" class="planner-action-link" data-open-study="${escapeHTML(action.id)}">${escapeHTML(actionDisplayTitle(action))}</button></div>`).join('')}</div></section>`:'';};
-    const leisureBlock=view=>{const entries=dailyViewOfGroup('leisure')===view?leisure:[];return entries.length?`<section class="planner-block planner-block-studies"><h2><span class="planner-heading-icon">♡</span><span>Lazer</span></h2><div class="planner-block-body">${entries.map(action=>`<div class="planner-item planner-action-item${action.parentId?' is-subaction':''}${action.completed?' is-done':''}"><button type="button" class="planner-action-link" data-open-leisure="${escapeHTML(action.id)}">${escapeHTML(leisureDisplayTitle(action))}</button></div>`).join('')}</div></section>`:'';};
+    const leisureBlock=view=>{const entries=dailyViewOfGroup('leisure')===view?leisure:[];return entries.length?`<section class="planner-block planner-block-studies"><h2><span class="planner-heading-icon">♡</span><span>Lazer</span></h2><div class="planner-block-body">${entries.map(action=>{const status=leisureItemStatus(action);return `<div class="planner-item planner-action-item${action.parentId?' is-subaction':''}${status==='done'?' is-done':''}"><button type="button" class="planner-action-link" data-open-leisure="${escapeHTML(action.id)}">${escapeHTML(leisureDisplayTitle(action))}</button><span class="leisure-status-chip is-derived ${leisureStatusClass(status)}">${escapeHTML(leisureStatusLabel(action,status))}</span></div>`;}).join('')}</div></section>`:'';};
     const projectOccurrenceBlock=view=>{
       if(dailyViewOfGroup('project-occurrences')!==view)return'';
       const entries=projectOccurrenceEntriesForDate(selectedDate);if(!entries.length)return'';
@@ -2023,9 +2079,10 @@
     return items.length?`<section class="planner-block monthly-group" style="--area-color:${color}"><h2><span class="planner-heading-icon" aria-hidden="true">${icon}</span><span>${escapeHTML(title)}</span><span class="monthly-group-count">${items.length}</span></h2><div class="planner-block-body">${items.join('')}</div></section>`:'';
   }
   function groupViewActionItem(action,kind,dateText){
-    const area=kind==='action'?state.actionAreas.find(entry=>entry.id===action.areaId&&!entry.deleted):null;
+    const area=kind==='action'?state.actionAreas.find(entry=>entry.id===action.areaId&&!entry.deleted):null,leisure=kind==='leisure',done=leisure?leisureItemStatus(action)==='done':action.completed;
     const attribute=kind==='study'?`data-open-study="${escapeHTML(action.id)}"`:kind==='leisure'?`data-open-leisure="${escapeHTML(action.id)}"`:`data-open-action="${escapeHTML(action.id)}"`;
-    return `<button type="button" class="monthly-group-item${action.completed?' is-done':''}" ${attribute}><span class="monthly-group-date">${escapeHTML(dateText)}</span><span class="monthly-group-copy"><strong>${escapeHTML(kind==='leisure'?leisureDisplayTitle(action):actionDisplayTitle(action))}</strong>${area?`<small>${escapeHTML(area.name)}</small>`:''}</span>${action.completed?'<span class="monthly-group-done" aria-hidden="true">✓</span>':''}</button>`;
+    const status=leisure?`<small>${escapeHTML([leisureStatusLabel(action,leisureItemStatus(action)),leisureFinishedDate(action)?fmtDate(leisureFinishedDate(action),{day:'2-digit',month:'2-digit'}):''].filter(Boolean).join(' · '))}</small>`:'';
+    return `<button type="button" class="monthly-group-item${done?' is-done':''}" ${attribute}><span class="monthly-group-date">${escapeHTML(dateText)}</span><span class="monthly-group-copy"><strong>${escapeHTML(kind==='leisure'?leisureDisplayTitle(action):actionDisplayTitle(action))}</strong>${status}${area?`<small>${escapeHTML(area.name)}</small>`:''}</span>${done?'<span class="monthly-group-done" aria-hidden="true">✓</span>':''}</button>`;
   }
   function groupViewCollectTasks(dates,filter){
     const found=new Map();
@@ -2743,7 +2800,8 @@
   function openActionFocus(id){
     const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);
     if(!action)return;
-    if(action.study||action.leisure){openActionDialog(action.id,'',action.study,action.leisure);return;}
+    if(action.leisure){openLeisureFocus(action.id);return;}
+    if(action.study){openActionDialog(action.id,'',true);return;}
     activeActionId=id;renderActionFocus();if(!$('#action-focus-dialog').open)$('#action-focus-dialog').showModal();
   }
   function studyActions(){return state.actions.filter(action=>!action.deleted&&action.study);}
@@ -2805,6 +2863,79 @@
   function leisureTypeName(id){const type=leisureTypeRecord(id);return type?type.name:(id?String(id):'');}
   function leisureTypeLabel(type){return leisureTypeName(type);}
   function leisureTypeUsesSeasons(id){return Boolean(leisureTypeRecord(id)?.usesSeasons);}
+  function leisureKindFromName(name,id=''){
+    const text=`${name||''} ${id||''}`.toLocaleLowerCase('pt-BR');
+    if(/s[ée]rie|filme|assist|v[íi]deo|cinema|anime|novela|document[áa]rio/.test(text))return 'watch';
+    if(/livro|ler|leitura|quadrinho|mang[áa]|ebook/.test(text))return 'read';
+    if(/jogo|jogar|game/.test(text))return 'play';
+    if(/podcast|m[úu]sica|ouvir|[áa]udio|disco|[áa]lbum/.test(text))return 'listen';
+    if(/pintura|artesanato|costur|bordad|desenho|criar|craft/.test(text))return 'craft';
+    if(/viagem|passeio|experi[êe]ncia|trilha/.test(text))return 'experience';
+    return 'other';
+  }
+  function leisureTypeKind(typeId){
+    const type=leisureTypeRecord(typeId);
+    if(type?.kind&&LEISURE_KINDS.includes(type.kind))return type.kind;
+    if(LEISURE_KIND_BY_ID[typeId])return LEISURE_KIND_BY_ID[typeId];
+    return leisureKindFromName(type?.name||typeId,typeId);
+  }
+  function leisureStatusFallback(action){
+    if(action&&LEISURE_STATUSES.includes(action.status))return action.status;
+    return action?.completed?'done':'wishlist';
+  }
+  function leisureDateOnly(value){const match=/^(\d{4}-\d{2}-\d{2})/.exec(String(value||''));return match?match[1]:'';}
+  function leisureKindStatusLabels(kind){return LEISURE_STATUS_LABELS[kind]||LEISURE_STATUS_LABELS.other;}
+  function leisureStatusLabel(actionOrType,status){
+    const kind=typeof actionOrType==='string'?leisureTypeKind(actionOrType):leisureTypeKind(actionOrType?.leisureType);
+    return leisureKindStatusLabels(kind)[status]||LEISURE_STATUS_FILTER_LABELS[status]||status;
+  }
+  function leisureStatusOptions(kind){const labels=leisureKindStatusLabels(kind);return LEISURE_STATUSES.map(status=>[status,labels[status]]);}
+  function leisureStatusClass(status){return `is-${LEISURE_STATUSES.includes(status)?status:'wishlist'}`;}
+  function leisureFinishedDate(action){return leisureDateOnly(action?.finishedAt||action?.completedAt);}
+  function leisureStartedDate(action){return leisureDateOnly(action?.startedAt);}
+  function leisureDateLabel(action){
+    const finished=leisureFinishedDate(action);if(finished)return `concluído em ${fmtDate(finished,{day:'2-digit',month:'2-digit',year:'numeric'})}`;
+    const started=leisureStartedDate(action);if(started)return `desde ${fmtDate(started,{day:'2-digit',month:'2-digit',year:'numeric'})}`;
+    return '';
+  }
+  function leisureEpisodesFor(itemId){return (state.leisureEpisodes||[]).filter(entry=>!entry.deleted&&entry.itemId===itemId).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(Number(a.episode)||0)-(Number(b.episode)||0));}
+  function leisureEpisodeProgress(item){
+    const episodes=leisureEpisodesFor(item?.id),watched=new Set(episodes.map(entry=>Number(entry.episode)||0).filter(Boolean)).size,total=Number(item?.episodeCount)||0;
+    return {watched,total,percent:total?Math.min(100,Math.round(watched/total*100)):0,episodes};
+  }
+  function leisureNextEpisode(item){
+    const {episodes}=leisureEpisodeProgress(item),used=new Set(episodes.map(entry=>Number(entry.episode)||0).filter(Boolean));
+    let number=1;while(used.has(number))number++;
+    return number;
+  }
+  function leisureEpisodeLabel(entry){return `E${Number(entry?.episode)||1}`;}
+  function leisureEpisodeDateLabel(entry){return entry?.date?fmtDate(entry.date,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
+  function leisureSeriesStatus(series){
+    const seasons=leisureSeasonsOf(series);
+    if(!seasons.length)return LEISURE_STATUSES.includes(series?.status)?series.status:'wishlist';
+    if(seasons.every(season=>leisureItemStatus(season)==='done'))return 'done';
+    if(seasons.some(season=>leisureItemStatus(season)==='in-progress'))return 'in-progress';
+    if(seasons.some(season=>leisureItemStatus(season)==='paused'))return 'paused';
+    if(seasons.some(season=>leisureItemStatus(season)==='done'))return 'in-progress';
+    if(seasons.every(season=>leisureItemStatus(season)==='dropped'))return 'dropped';
+    return 'wishlist';
+  }
+  function leisureItemStatus(action){
+    if(!action)return 'wishlist';
+    if(leisureIsContainer(action))return leisureSeriesStatus(action);
+    return LEISURE_STATUSES.includes(action.status)?action.status:(action.completed?'done':'wishlist');
+  }
+  function leisureStatusChip(action,options={}){
+    const container=leisureIsContainer(action),status=leisureItemStatus(action),label=leisureStatusLabel(action,status);
+    const className=`leisure-status-chip ${leisureStatusClass(status)}${container||options.static?' is-derived':''}${options.compact?' is-compact':''}`;
+    if(container||options.static===true)return `<span class="${className}"${container?' title="Status calculado pelas temporadas"':''}>${escapeHTML(label)}</span>`;
+    return `<button type="button" class="${className}" data-leisure-status-toggle="${escapeHTML(action.id)}" aria-expanded="false" aria-controls="leisure-status-menu-${escapeHTML(action.id)}" aria-label="Mudar status de ${escapeHTML(leisureDisplayTitle(action))}: ${escapeHTML(label)}">${escapeHTML(label)}<span class="leisure-status-caret" aria-hidden="true">▾</span></button>`;
+  }
+  function leisureStatusMenu(action){
+    if(leisureIsContainer(action))return '';
+    const current=leisureItemStatus(action);
+    return `<div class="leisure-status-menu hidden" id="leisure-status-menu-${escapeHTML(action.id)}" data-leisure-status-menu="${escapeHTML(action.id)}" role="menu">${LEISURE_STATUSES.map(status=>`<button type="button" role="menuitem" class="leisure-status-option ${leisureStatusClass(status)}${status===current?' is-active':''}" data-leisure-status-set="${escapeHTML(action.id)}" data-leisure-status="${status}">${escapeHTML(leisureStatusLabel(action,status))}</button>`).join('')}<button type="button" role="menuitem" class="leisure-status-date-action" data-leisure-open-complete="${escapeHTML(action.id)}">${escapeHTML(leisureStatusLabel(action,'done'))} em outra data…</button></div>`;
+  }
   function leisureTypeChip(action){
     const type=leisureTypeRecord(action?.leisureType);if(!type)return '';
     const color=type.color||'#f4e1e9';
@@ -2827,7 +2958,7 @@
   function leisureDisplayTitle(action){const season=leisureSeasonLabel(action);return season?`${action.title} · ${season}`:action.title;}
   function createLeisureSeason(series,number,now=stamp()){
     const date=isoToday();
-    return {id:uid(),parentId:'',study:false,leisure:true,leisureType:series.leisureType||'',backlog:true,seasonOf:series.id,season:number,title:series.title,description:'',notes:'',icon:series.icon||'',color:series.color||'#d58ca6',areaId:'',scheduledTime:'',durationMinutes:null,schedule:'month',scheduledMonth:'',scheduledDate:'',week:null,dueDate:'',createdAt:date,completed:false,completedAt:'',completionChangedAt:'',updatedAt:now,deleted:false};
+    return {id:uid(),parentId:'',study:false,leisure:true,leisureType:series.leisureType||'',backlog:true,seasonOf:series.id,season:number,title:series.title,description:'',notes:'',icon:series.icon||'',color:series.color||'#d58ca6',areaId:'',scheduledTime:'',durationMinutes:null,schedule:'month',scheduledMonth:'',scheduledDate:'',week:null,dueDate:'',createdAt:date,status:'wishlist',startedAt:'',finishedAt:'',episodeCount:null,autoCompleted:false,completed:false,completedAt:'',completionChangedAt:'',updatedAt:now,deleted:false};
   }
   function ensureLeisureSeasons(series,count,now=stamp()){
     const target=Math.max(0,Math.min(30,Number(count)||0)),used=new Set(leisureSeasonsOf(series).map(item=>Number(item.season)||0)),created=[];
@@ -2838,7 +2969,8 @@
   function addNextLeisureSeason(seriesId){
     const series=state.actions.find(entry=>entry.id===seriesId&&!entry.deleted&&entry.leisure);
     if(!series)return null;
-    const number=leisureSeasonsOf(series).reduce((max,item)=>Math.max(max,Number(item.season)||0),0)+1,season=createLeisureSeason(series,number);
+    const existing=leisureSeasonsOf(series),number=existing.reduce((max,item)=>Math.max(max,Number(item.season)||0),0)+1,season=createLeisureSeason(series,number),sample=existing.find(item=>item.episodeCount)?.episodeCount;
+    if(sample)season.episodeCount=sample;
     state.actions.push(season);series.backlog=true;series.updatedAt=season.updatedAt;
     syncLeisureSeriesCompletion(series.id);
     saveLocal();renderLeisure();toast(`Temporada ${number} adicionada ao backlog.`);
@@ -2847,19 +2979,94 @@
   function syncLeisureSeriesCompletion(seriesId){
     const series=state.actions.find(entry=>entry.id===seriesId&&!entry.deleted);if(!series)return;
     const seasons=leisureSeasonsOf(series);if(!seasons.length)return;
-    const complete=seasons.every(season=>season.completed),now=stamp();
-    series.completed=complete;series.completedAt=complete?(series.completedAt||now):'';series.completionChangedAt=now;series.updatedAt=now;
+    const status=leisureSeriesStatus(series),complete=status==='done',now=stamp();
+    const finishedDates=seasons.map(leisureFinishedDate).filter(Boolean).sort(),startedDates=seasons.map(leisureStartedDate).filter(Boolean).sort();
+    series.status=status;
+    series.completed=complete;
+    series.finishedAt=complete?(finishedDates[finishedDates.length-1]||leisureDateOnly(series.finishedAt)||isoToday()):'';
+    series.completedAt=series.finishedAt;
+    series.startedAt=startedDates[0]||leisureDateOnly(series.startedAt)||'';
+    series.completionChangedAt=now;series.updatedAt=now;
+  }
+  function leisureItemMeta(action){
+    const parts=[leisureTypeChip(action)],season=leisureSeasonLabel(action);
+    if(season)parts.push(`<small>${escapeHTML(season)}</small>`);
+    const progress=leisureEpisodeProgress(action);
+    if(action.seasonOf&&(progress.total||progress.watched))parts.push(`<small>${progress.watched}${progress.total?`/${progress.total}`:''} ${progress.total===1?'episódio':'episódios'}</small>`);
+    const date=leisureDateLabel(action);if(date)parts.push(`<small>${escapeHTML(date)}</small>`);
+    return parts.filter(Boolean).join('');
+  }
+  function leisureReopenStatus(action){
+    if(leisureEpisodeProgress(action).watched)return 'in-progress';
+    return leisureStartedDate(action)?'in-progress':'wishlist';
+  }
+  function setLeisureStatus(id,status,options={}){
+    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
+    if(!action||leisureIsContainer(action)||!LEISURE_STATUSES.includes(status))return false;
+    if(options.manual!==false&&lastLeisureAutoComplete?.itemId===action.id)lastLeisureAutoComplete=null;
+    const now=stamp();
+    if(options.manual!==false)action.autoCompleted=false;
+    action.status=status;
+    if(status==='done'){
+      const date=leisureDateOnly(options.date)||leisureFinishedDate(action)||isoToday();
+      action.completed=true;action.finishedAt=date;action.completedAt=date;
+    }else{
+      action.completed=false;action.finishedAt='';action.completedAt='';
+      if(status==='in-progress'&&!action.startedAt)action.startedAt=isoToday();
+      if(status==='wishlist'&&!leisureEpisodeProgress(action).watched)action.startedAt='';
+    }
+    action.completionChangedAt=now;action.updatedAt=now;
+    if(options.silent!==true)pushActionHistory(action,`Status: ${leisureStatusLabel(action,status)}`,'status',now);
+    if(action.seasonOf)syncLeisureSeriesCompletion(action.seasonOf);
+    return true;
+  }
+  function changeLeisureStatus(id,status,options={}){
+    if(!setLeisureStatus(id,status,options))return;
+    saveLocal();renderLeisure();renderPlanner();
+    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
+  }
+  function toggleLeisureDone(id){
+    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
+    if(!action||leisureIsContainer(action))return;
+    changeLeisureStatus(id,leisureItemStatus(action)==='done'?leisureReopenStatus(action):'done');
+  }
+  function syncLeisureSeasonFromEpisodes(item){
+    if(!item||!item.seasonOf)return;
+    const progress=leisureEpisodeProgress(item),now=stamp(),latest=progress.episodes[progress.episodes.length-1]?.date||isoToday();
+    if(progress.watched){
+      const first=progress.episodes[0]?.date||isoToday();
+      if(!leisureStartedDate(item)||leisureStartedDate(item)>first)item.startedAt=first;
+      if(item.status!=='done')item.status='in-progress';
+    }
+    const preComplete={status:item.status,completed:item.completed,finishedAt:leisureFinishedDate(item),startedAt:leisureStartedDate(item),completedAt:leisureDateOnly(item.completedAt)};
+    if(progress.total&&progress.watched>=progress.total){
+      if(item.status!=='done'){
+        lastLeisureAutoComplete={itemId:item.id,previous:preComplete};
+        item.status='done';item.completed=true;item.autoCompleted=true;
+        item.finishedAt=latest;
+        item.completedAt=item.finishedAt;item.completionChangedAt=now;
+        pushActionHistory(item,'Concluída automaticamente pelos episódios','completed',now);
+        toast(`“${leisureDisplayTitle(item)}” concluída automaticamente.`);
+      }else if(item.autoCompleted){item.finishedAt=latest;item.completedAt=latest;}
+    }else if(item.status==='done'&&item.autoCompleted&&progress.total&&progress.watched<progress.total){
+      item.status='in-progress';item.completed=false;item.autoCompleted=false;item.finishedAt='';item.completedAt='';item.completionChangedAt=now;
+      pushActionHistory(item,'Reaberta: episódios pendentes','reopened',now);
+    }
+    item.updatedAt=now;
+    if(item.seasonOf)syncLeisureSeriesCompletion(item.seasonOf);
   }
   function leisureItemCard(action,options={}){
-    const backlog=options.backlog===true,drag=options.drag===true?` draggable="true" data-drag-leisure="${escapeHTML(action.id)}"`:'',typeChip=leisureTypeChip(action),season=leisureSeasonLabel(action);
-    const meta=[typeChip,season?`<small>${escapeHTML(season)}</small>`:''].filter(Boolean).join('');
-    const toggle=backlog?'':`<button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(leisureDisplayTitle(action))}" aria-pressed="${action.completed?'true':'false'}">${action.completed?'✓':'○'}</button>`;
-    return `<div class="weekly-action leisure-item${action.completed?' is-complete':''}${backlog?' is-backlog':''}"${drag} style="--action-color:${escapeHTML(action.color||'#d58ca6')}">${toggle}<button type="button" data-edit-leisure="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${meta?`<span class="leisure-item-meta">${meta}</span>`:''}</button>${backlog?`<button type="button" class="leisure-backlog-schedule" data-schedule-leisure="${escapeHTML(action.id)}">Agendar</button>`:''}</div>`;
+    const backlog=options.backlog===true,drag=options.drag===true?` draggable="true" data-drag-leisure="${escapeHTML(action.id)}"`:'',status=leisureItemStatus(action),meta=leisureItemMeta(action);
+    const episodeButton=action.seasonOf?`<button type="button" class="leisure-episode-add" data-add-leisure-episode="${escapeHTML(action.id)}" aria-label="Registrar episódio assistido de ${escapeHTML(leisureDisplayTitle(action))}">＋ Ep</button>`:'';
+    const scheduleButton=backlog&&status!=='done'?`<button type="button" class="leisure-backlog-schedule" data-schedule-leisure="${escapeHTML(action.id)}">Agendar</button>`:'';
+    return `<div class="weekly-action leisure-item ${leisureStatusClass(status)}${status==='done'?' is-complete':''}${backlog?' is-backlog':''}"${drag} style="--action-color:${escapeHTML(action.color||'#d58ca6')}">${leisureStatusChip(action)}${leisureStatusMenu(action)}<button type="button" class="leisure-item-main" data-open-leisure="${escapeHTML(action.id)}"><span class="leisure-item-title">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}</span>${meta?`<span class="leisure-item-meta">${meta}</span>`:''}</button>${episodeButton}${scheduleButton}</div>`;
   }
   function leisureCard(action,options={}){return leisureItemCard(action,options);}
   function leisureSeriesGroup(series){
-    const seasons=leisureSeasonsOf(series),done=seasons.filter(season=>season.completed).length,typeIcon=leisureTypeRecord(series.leisureType)?.icon||'📺';
-    return `<div class="leisure-series-group"><div class="leisure-series-head"><span class="project-icon">${escapeHTML(series.icon||typeIcon)}</span><div><strong>${escapeHTML(series.title)}</strong>${leisureTypeChip(series)?`<span class="leisure-series-meta">${leisureTypeChip(series)}<small>${done} de ${seasons.length} temporadas</small></span>`:''}</div><button type="button" class="small-edit" data-edit-leisure="${escapeHTML(series.id)}">Editar</button></div><div class="leisure-season-list">${seasons.map(season=>leisureCard(season)).join('')}</div><button type="button" class="secondary-button study-add-topic" data-add-leisure-season="${escapeHTML(series.id)}">＋ Temporada</button></div>`;
+    const allSeasons=leisureSeasonsOf(series),seasons=hideCompletedLeisure?allSeasons.filter(season=>leisureItemStatus(season)!=='done'):allSeasons,done=allSeasons.filter(season=>leisureItemStatus(season)==='done').length,typeIcon=leisureTypeRecord(series.leisureType)?.icon||'📺';
+    const totals=allSeasons.reduce((acc,season)=>{const progress=leisureEpisodeProgress(season);acc.watched+=progress.watched;if(progress.total)acc.total+=progress.total;return acc;},{watched:0,total:0});
+    const progressLabel=[`${done} de ${allSeasons.length} temporadas`,totals.watched?`${totals.watched}${totals.total?`/${totals.total}`:''} episódios`:''].filter(Boolean).join(' · ');
+    return `<div class="leisure-series-group ${leisureStatusClass(leisureItemStatus(series))}"><div class="leisure-series-head"><span class="project-icon">${escapeHTML(series.icon||typeIcon)}</span><div><button type="button" class="leisure-series-title" data-open-leisure="${escapeHTML(series.id)}"><strong>${escapeHTML(series.title)}</strong></button><span class="leisure-series-meta">${leisureTypeChip(series)}${leisureStatusChip(series)}<small>${escapeHTML(progressLabel)}</small></span></div><button type="button" class="small-edit" data-edit-leisure="${escapeHTML(series.id)}">Editar</button></div><div class="leisure-season-list">${seasons.map(season=>leisureCard(season)).join('')||'<p class="planner-empty">Nenhuma temporada visível.</p>'}</div><button type="button" class="secondary-button study-add-topic" data-add-leisure-season="${escapeHTML(series.id)}">＋ Temporada</button></div>`;
   }
   function leisureTypeGroup(typeId,items,options={}){
     if(!items.length)return '';
@@ -2877,35 +3084,254 @@
       return (typeOrder.get(a)??999)-(typeOrder.get(b)??999)||a.localeCompare(b);
     });
   }
-  function leisureBacklogItems(){return leisureActions().filter(item=>item.backlog&&!leisureIsContainer(item));}
-  function renderLeisureBacklog(){
-    const items=leisureBacklogItems(),groups=leisureTypeGroups(items).map(([typeId,groupItems])=>leisureTypeGroup(typeId,groupItems,{backlog:true})).join('');
-    return `<div class="leisure-backlog-intro"><div><div class="eyebrow">FORA DO CALENDÁRIO</div><h3>Seu backlog</h3><p>Filmes, livros, jogos e temporadas que você quer ver, ler ou jogar um dia. Escolha “Agendar” para levar um item ao mês de ${escapeHTML(fmtDate(`${selectedLeisureMonth}-01`,{month:'long',year:'numeric'}))}.</p></div><div class="leisure-backlog-tools"><span class="leisure-backlog-count">${items.length} ${items.length===1?'item':'itens'}</span><label class="leisure-backlog-month"><span>Mês para agendar</span><input type="month" id="leisure-backlog-month" value="${escapeHTML(selectedLeisureMonth)}" aria-label="Mês para agendar itens do backlog"></label></div></div>${groups||`<div class="empty-state"><h3>Seu backlog está vazio</h3><p>Use o botão “＋ Item no backlog” acima para adicionar algo.</p></div>`}`;
+  function leisureBacklogItems(items=leisureActions()){return items.filter(item=>item.backlog&&!leisureIsContainer(item));}
+  function renderLeisureFilters(){
+    const search=$('#leisure-filter-search'),status=$('#leisure-filter-status'),type=$('#leisure-filter-type');
+    if(search)search.value=leisureListFilter.search;
+    if(status)status.value=leisureListFilter.status;
+    if(type){
+      const current=leisureListFilter.type;
+      type.innerHTML='<option value="">Todos os tipos</option>'+orderedLeisureTypes().map(item=>`<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)}</option>`).join('');
+      type.value=orderedLeisureTypes().some(item=>item.id===current)?current:'';
+      leisureListFilter.type=type.value;
+    }
+  }
+  function renderLeisureUndo(){
+    const banner=$('#leisure-undo-banner');if(!banner)return;
+    const info=lastLeisureAutoComplete,item=info?state.actions.find(entry=>entry.id===info.itemId&&!entry.deleted):null;
+    if(!info||!item||item.status!=='done'){banner.classList.add('hidden');banner.innerHTML='';return;}
+    banner.classList.remove('hidden');
+    banner.innerHTML=`<span>“${escapeHTML(leisureDisplayTitle(item))}” foi concluída automaticamente.</span><button type="button" class="text-button" data-undo-leisure-complete>Desfazer</button>`;
+  }
+  function leisureListMatches(item,filters){
+    const search=String(filters.search||'').trim().toLocaleLowerCase('pt-BR');
+    if(filters.status&&leisureItemStatus(item)!==filters.status)return false;
+    if(filters.type&&(item.leisureType||'')!==filters.type)return false;
+    if(!search)return true;
+    return [item.title,item.description,item.notes,leisureTypeName(item.leisureType),leisureSeasonLabel(item)].some(value=>String(value||'').toLocaleLowerCase('pt-BR').includes(search));
+  }
+  function leisureListSortValue(item,key){
+    const progress=leisureEpisodeProgress(item),container=leisureIsContainer(item),seasons=container?leisureSeasonsOf(item):[];
+    const episodes=container?(seasons.length?seasons.filter(season=>leisureItemStatus(season)==='done').length/seasons.length:0):(progress.total?progress.watched/progress.total:progress.watched);
+    const started=container?(seasons.map(leisureStartedDate).filter(Boolean).sort()[0]||''):leisureStartedDate(item),finished=container?(seasons.map(leisureFinishedDate).filter(Boolean).sort().pop()||''):leisureFinishedDate(item);
+    return ({title:item.title,type:leisureTypeName(item.leisureType),status:leisureStatusLabel(item,leisureItemStatus(item)),schedule:leisureScheduleSummary(item),started:started||'9999-12-31',finished:finished||'9999-12-31',episodes}[key]??'');
+  }
+  function leisureListRow(item,options={}){
+    const season=options.season===true,container=leisureIsContainer(item),seasons=container?leisureSeasonsOf(item):[],progress=leisureEpisodeProgress(item);
+    const episodesLabel=container?`${seasons.filter(entry=>leisureItemStatus(entry)==='done').length}/${seasons.length} temporadas`:progress.total?`${progress.watched}/${progress.total}`:progress.watched?String(progress.watched):'—';
+    const schedule=container?'Série':leisureScheduleSummary(item),started=container?(seasons.map(leisureStartedDate).filter(Boolean).sort()[0]||leisureStartedDate(item)):leisureStartedDate(item),finished=container?(seasons.map(leisureFinishedDate).filter(Boolean).sort().pop()||leisureFinishedDate(item)):leisureFinishedDate(item);
+    const title=season?`↳ Temporada ${escapeHTML(String(item.season||''))}`:`${item.icon?`${escapeHTML(item.icon)} `:''}${escapeHTML(item.title)}`;
+    return `<tr class="leisure-list-row${season?' leisure-list-season':''}${leisureItemStatus(item)==='done'?' is-complete':''}"><td><div class="action-list-title"><button type="button" class="leisure-list-open" data-open-leisure="${escapeHTML(item.id)}"><strong>${title}</strong></button>${container?`<small>${leisureSeasonsOf(item).length} ${leisureSeasonsOf(item).length===1?'temporada':'temporadas'}</small>`:''}</div></td><td>${leisureTypeChip(item)||'—'}</td><td>${leisureStatusChip(item,{compact:true,static:true})}</td><td>${escapeHTML(schedule)}</td><td>${started?escapeHTML(fmtDate(started,{day:'2-digit',month:'2-digit',year:'numeric'})):'—'}</td><td>${finished?escapeHTML(fmtDate(finished,{day:'2-digit',month:'2-digit',year:'numeric'})):'—'}</td><td>${escapeHTML(episodesLabel)}</td><td><div class="leisure-list-actions"><button type="button" class="small-edit" data-open-leisure="${escapeHTML(item.id)}">Abrir</button><button type="button" class="small-edit" data-edit-leisure="${escapeHTML(item.id)}">Editar</button></div></td></tr>`;
+  }
+  function renderLeisureList(items){
+    const filters=leisureListFilter,active=Boolean(filters.search||filters.status||filters.type),matches=item=>leisureListMatches(item,filters);
+    const mains=items.filter(item=>!item.seasonOf),sortHeader=(key,label)=>`<th scope="col"><button type="button" class="leisure-list-sort${leisureListSort.key===key?' is-active':''}" data-leisure-sort="${key}">${label}${leisureListSort.key===key?(leisureListSort.dir==='asc'?' ↑':' ↓'):''}</button></th>`;
+    const direction=leisureListSort.dir==='desc'?-1:1;
+    mains.sort((left,right)=>{
+      const a=leisureListSortValue(left,leisureListSort.key),b=leisureListSortValue(right,leisureListSort.key);
+      return (typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'pt-BR',{numeric:true}))*direction;
+    });
+    const rows=[];
+    for(const main of mains){
+      const seasons=leisureSeasonsOf(main).filter(season=>items.some(entry=>entry.id===season.id)),visibleSeasons=active?seasons.filter(matches):seasons;
+      if(active&&!matches(main)&&!visibleSeasons.length)continue;
+      rows.push(leisureListRow(main,{container:leisureIsContainer(main)}));
+      for(const season of visibleSeasons.sort((a,b)=>(Number(a.season)||0)-(Number(b.season)||0)))rows.push(leisureListRow(season,{season:true}));
+    }
+    const table=`<div class="action-list-scroll leisure-list-scroll"><table class="action-list-table leisure-list-table"><thead><tr>${sortHeader('title','Item')}${sortHeader('type','Tipo')}${sortHeader('status','Status')}${sortHeader('schedule','Agendamento')}${sortHeader('started','Início')}${sortHeader('finished','Conclusão')}${sortHeader('episodes','Episódios')}<th scope="col">Ações</th></tr></thead><tbody>${rows.join('')||`<tr><td colspan="8" class="action-list-empty">${active?'Nenhum item corresponde aos filtros.':'Seu lazer começa aqui. Use ＋ Novo item para adicionar filmes, séries, livros ou jogos.'}</td></tr>`}</tbody></table></div>`;
+    return table;
+  }
+  function renderLeisureCalendar(items){
+    const month=selectedLeisureMonth,[year,monthNumber]=month.split('-').map(Number),first=new Date(year,monthNumber-1,1),start=new Date(year,monthNumber-1,1-(first.getDay()+6)%7),last=new Date(year,monthNumber,0),weeks=Math.ceil(((first.getDay()+6)%7+last.getDate())/7);
+    const dateKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    const allItems=leisureActions(),itemById=new Map(allItems.map(item=>[item.id,item])),episodes=(state.leisureEpisodes||[]).filter(entry=>!entry.deleted&&String(entry.date||'').startsWith(month)&&itemById.has(entry.itemId));
+    const completedItems=items.filter(item=>!leisureIsContainer(item)&&leisureItemStatus(item)==='done'&&String(leisureFinishedDate(item)||'').startsWith(month));
+    const heads=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'].map(label=>`<div class="action-calendar-heading">${label}</div>`).join('');
+    const dayCount=new Set(episodes.map(entry=>entry.date)).size;
+    const cells=Array.from({length:weeks*7},(_,index)=>{
+      const day=new Date(start);day.setDate(start.getDate()+index);const key=dateKey(day);
+      const dayEpisodes=episodes.filter(entry=>entry.date===key).map(entry=>{
+        const item=itemById.get(entry.itemId),series=leisureSeriesOf(item),title=series?series.title:item.title,color=item.color||series?.color||'#d58ca6';
+        return `<div class="action-calendar-item leisure-calendar-episode" style="--action-color:${escapeHTML(color)}"><button type="button" data-open-leisure="${escapeHTML(item.id)}"><span>${escapeHTML(item.icon||'📺')}</span><span class="occurrence-calendar-copy"><span class="occurrence-calendar-title">${escapeHTML(title)}${item.season?` · T${escapeHTML(String(item.season))}`:''}</span><small>${escapeHTML(leisureEpisodeLabel(entry))}${entry.note?` · ${escapeHTML(entry.note)}`:''}</small></span></button></div>`;
+      });
+      const episodeIds=new Set(episodes.filter(entry=>entry.date===key).map(entry=>entry.itemId)),dayCompleted=completedItems.filter(item=>leisureFinishedDate(item)===key&&!episodeIds.has(item.id)),completedIds=new Set(dayCompleted.map(item=>item.id));
+      const completedMarkup=dayCompleted.map(item=>`<div class="action-calendar-item leisure-calendar-completed" style="--action-color:${escapeHTML(item.color||'#d58ca6')}"><button type="button" data-open-leisure="${escapeHTML(item.id)}"><span>${escapeHTML(item.icon||'♡')}</span><span class="occurrence-calendar-copy"><span class="occurrence-calendar-title">${escapeHTML(leisureDisplayTitle(item))}</span><small>${escapeHTML(leisureStatusLabel(item,leisureItemStatus(item)))}</small></span></button></div>`);
+      const dayScheduled=items.filter(item=>item.schedule==='date'&&item.scheduledDate===key&&!leisureIsContainer(item)&&!episodeIds.has(item.id)&&!completedIds.has(item.id)).map(item=>`<div class="action-calendar-item leisure-calendar-scheduled${leisureItemStatus(item)==='done'?' is-complete':''}" style="--action-color:${escapeHTML(item.color||'#d58ca6')}"><button type="button" data-open-leisure="${escapeHTML(item.id)}"><span>${escapeHTML(item.icon||'♡')}</span><span class="occurrence-calendar-copy"><span class="occurrence-calendar-title">${escapeHTML(leisureDisplayTitle(item))}</span><small>${escapeHTML(leisureStatusLabel(item,leisureItemStatus(item)))}</small></span></button></div>`);
+      return `<div class="action-calendar-day${day.getMonth()!==monthNumber-1?' is-outside':''}${key===isoToday()?' is-today':''}" data-leisure-calendar-date="${key}"><div class="action-calendar-day-head"><span>${day.getDate()}</span><button type="button" data-add-leisure-date="${key}" aria-label="Adicionar lazer em ${escapeHTML(fmtDate(key))}">＋</button></div><div class="action-calendar-items">${dayEpisodes.join('')}${completedMarkup.join('')}${dayScheduled.join('')}</div></div>`;
+    }).join('');
+    const monthScheduled=items.filter(item=>!leisureIsContainer(item)&&!item.backlog&&item.schedule==='month'&&item.scheduledMonth===month);
+    const undated=monthScheduled.length?`<section class="leisure-calendar-undated"><div><h3>Sem data específica</h3><p>Itens agendados por mês ou semana.</p></div><div>${monthScheduled.map(item=>`<div class="action-calendar-item leisure-calendar-scheduled${leisureItemStatus(item)==='done'?' is-complete':''}" style="--action-color:${escapeHTML(item.color||'#d58ca6')}"><button type="button" data-open-leisure="${escapeHTML(item.id)}"><span>${escapeHTML(item.icon||'♡')}</span><span class="occurrence-calendar-copy"><span class="occurrence-calendar-title">${escapeHTML(leisureDisplayTitle(item))}</span><small>${escapeHTML([item.week?monthWeekLabel(item.week):'Mês inteiro',leisureStatusLabel(item,leisureItemStatus(item))].filter(Boolean).join(' · '))}</small></span></button></div>`).join('')}</div></section>`:'';
+    const summary=[episodes.length?`${episodes.length} ${episodes.length===1?'episódio':'episódios'} em ${dayCount} ${dayCount===1?'dia':'dias'}`:'Nenhum episódio registrado neste mês.',completedItems.length?`${completedItems.length} ${completedItems.length===1?'item concluído':'itens concluídos'}`:''].filter(Boolean).join(' · ');
+    return `<div class="leisure-calendar-heading"><div><h3 class="action-period-title">${escapeHTML(fmtDate(`${month}-01`,{month:'long',year:'numeric'}))}</h3><p>${escapeHTML(summary)}</p></div><div class="leisure-calendar-legend"><span class="leisure-calendar-episode">Episódio assistido</span><span class="leisure-calendar-completed">Item concluído</span><span class="leisure-calendar-scheduled">Item agendado</span></div></div><div class="action-calendar-scroll"><div class="action-calendar leisure-calendar">${heads}${cells}</div></div>${undated}`;
+  }
+  function renderLeisureBacklog(items=leisureActions()){
+    const backlogItems=leisureBacklogItems(items),groups=leisureTypeGroups(backlogItems).map(([typeId,groupItems])=>leisureTypeGroup(typeId,groupItems,{backlog:true})).join('');
+    return `<div class="leisure-backlog-intro"><div><div class="eyebrow">FORA DO CALENDÁRIO</div><h3>Seu backlog</h3><p>Filmes, livros, jogos e temporadas que você quer ver, ler ou jogar um dia. Mude o status direto no item ou use “Agendar” para levá-lo ao mês de ${escapeHTML(fmtDate(`${selectedLeisureMonth}-01`,{month:'long',year:'numeric'}))}.</p></div><div class="leisure-backlog-tools"><span class="leisure-backlog-count">${backlogItems.length} ${backlogItems.length===1?'item':'itens'}</span><label class="leisure-backlog-month"><span>Mês para agendar</span><input type="month" id="leisure-backlog-month" value="${escapeHTML(selectedLeisureMonth)}" aria-label="Mês para agendar itens do backlog"></label></div></div>${groups||`<div class="empty-state"><h3>Seu backlog está vazio</h3><p>Use o botão “＋ Item no backlog” acima para adicionar algo.</p></div>`}`;
   }
   function renderLeisure(){
     const items=leisureActions();
     $$('.leisure-tab').forEach(button=>{const active=button.dataset.leisureView===leisureView;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
-    const isList=leisureView==='list',isBacklog=leisureView==='backlog';
+    const isList=leisureView==='list',isBacklog=leisureView==='backlog',isCalendar=leisureView==='calendar';
     const addItemButton=$('#add-leisure-item');if(addItemButton)addItemButton.textContent=isBacklog?'＋ Item no backlog':'＋ Novo item';
-    const supportsCompletedToggle=!isList&&!isBacklog,completedToggle=$('#leisure-toggle-completed');
-    completedToggle.classList.toggle('hidden',!supportsCompletedToggle);completedToggle.setAttribute('aria-pressed',String(hideCompletedLeisure));
+    const completedToggle=$('#leisure-toggle-completed');
+    completedToggle.classList.remove('hidden');completedToggle.setAttribute('aria-pressed',String(hideCompletedLeisure));
     $('#leisure-toggle-completed-label').textContent=hideCompletedLeisure?'Mostrar concluídas':'Ocultar concluídas';
-    const viewItems=supportsCompletedToggle&&hideCompletedLeisure?items.filter(item=>!item.completed):items;
+    const viewItems=hideCompletedLeisure?items.filter(item=>leisureItemStatus(item)!=='done'):items;
     $('.leisure-month-navigator').classList.toggle('hidden',isList||isBacklog||leisureView==='week');$('.leisure-week-navigator').classList.toggle('hidden',leisureView!=='week');$('#leisure-month').value=selectedLeisureMonth;$('#leisure-week-date').value=selectedLeisureWeekDate;$('#leisure-current-month').classList.toggle('hidden',selectedLeisureMonth===isoToday().slice(0,7));$('#leisure-week-today').classList.toggle('hidden',weekDates(selectedLeisureWeekDate).includes(isoToday()));
-    if(isBacklog){$('#leisure-content').innerHTML=renderLeisureBacklog();return;}
+    $('#leisure-list-filters').classList.toggle('hidden',!isList);if(isList)renderLeisureFilters();
+    renderLeisureUndo();
+    if(isBacklog){$('#leisure-content').innerHTML=renderLeisureBacklog(viewItems);return;}
+    if(isCalendar){$('#leisure-content').innerHTML=renderLeisureCalendar(viewItems);return;}
     if(!isList){renderCatalogSchedule(viewItems.filter(leisureInCalendar),'#leisure-content','Lazer','data-edit-leisure',{annualNavigation:true,unscheduledColumn:true});return;}
-    const mainItems=items.filter(item=>!item.seasonOf),groups=leisureTypeGroups(mainItems).map(([typeId,groupItems])=>leisureTypeGroup(typeId,groupItems)).join('');
-    $('#leisure-content').innerHTML=groups||'<div class="empty-state"><h3>Seu lazer começa aqui</h3><p>Use ＋ Novo item para adicionar filmes, séries, livros ou projetos criativos.</p></div>';
+    $('#leisure-content').innerHTML=renderLeisureList(viewItems);
   }
   function scheduleLeisureItem(id){
     const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
-    if(!action)return;
+    if(!action||leisureIsContainer(action))return;
     action.backlog=false;action.schedule='month';action.scheduledMonth=selectedLeisureMonth;action.scheduledDate='';action.week=null;action.updatedAt=stamp();
     saveLocal();renderLeisure();renderPlanner();
     toast(`“${leisureDisplayTitle(action)}” agendado para ${fmtDate(`${selectedLeisureMonth}-01`,{month:'long',year:'numeric'})}.`);
   }
   function openNewLeisureItem(backlog=false){
     openActionDialog(null,'',false,true,Boolean(backlog));
+  }
+  function openLeisureFocus(id){
+    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
+    if(!action)return;
+    activeLeisureId=id;renderLeisureFocus();
+    if(!$('#leisure-focus-dialog').open)$('#leisure-focus-dialog').showModal();
+  }
+  function leisureFocusDateInput(id,field,value){
+    return `<input type="date" class="text-input leisure-focus-date" aria-label="${field==='started'?'Início':'Conclusão'}" data-leisure-focus-${field}="${escapeHTML(id)}" value="${escapeHTML(value||'')}">`;
+  }
+  function leisureEpisodeHistory(action){
+    const episodes=leisureEpisodesFor(action.id);
+    if(!episodes.length)return '<p class="planner-empty">Nenhum episódio registrado ainda.</p>';
+    const days=new Map();
+    for(const entry of episodes){if(!days.has(entry.date))days.set(entry.date,[]);days.get(entry.date).push(entry);}
+    return `<div class="leisure-episode-days">${[...days.entries()].map(([date,entries])=>`<section class="leisure-episode-day"><h4>${escapeHTML(fmtDate(date,{weekday:'short',day:'2-digit',month:'short',year:'numeric'}))}</h4><div>${entries.map(entry=>`<div class="leisure-episode-row"><strong>${escapeHTML(leisureEpisodeLabel(entry))}</strong><span>${entry.note?escapeHTML(entry.note):'Episódio assistido'}</span><div class="leisure-episode-actions"><button type="button" class="small-edit" data-edit-leisure-episode="${escapeHTML(entry.id)}">Editar</button><button type="button" class="text-button" data-delete-leisure-episode="${escapeHTML(entry.id)}">Excluir</button></div></div>`).join('')}</div></section>`).join('')}</div>`;
+  }
+  function renderLeisureFocus(){
+    if(!activeLeisureId)return;
+    const action=state.actions.find(entry=>entry.id===activeLeisureId&&!entry.deleted&&entry.leisure);
+    if(!action){$('#leisure-focus-dialog').close();return;}
+    const parent=leisureSeriesOf(action),type=leisureTypeRecord(action.leisureType),container=leisureIsContainer(action),seasons=container?leisureSeasonsOf(action):[],status=leisureItemStatus(action),progress=leisureEpisodeProgress(action);
+    $('#leisure-focus-dialog').style.setProperty('--routine-color',action.color||'#d58ca6');
+    const contextLabel=container?'SÉRIE':parent?'TEMPORADA':'LAZER',typeLabel=(type?.name||'SEM TIPO').toUpperCase();
+    $('#leisure-focus-eyebrow').textContent=`${contextLabel}${typeLabel!==contextLabel?` · ${typeLabel}`:''} · ${leisureStatusLabel(action,status).toUpperCase()}`;
+    $('#leisure-focus-icon').textContent=action.icon||type?.icon||'♡';
+    $('#leisure-focus-name').textContent=container?action.title:leisureDisplayTitle(action);
+    const count=[leisureScheduleSummary(action),parent?`série ${parent.title}`:'',container?`${seasons.length} temporadas`:progress.total?`${progress.watched} de ${progress.total} episódios`:progress.watched?`${progress.watched} episódios`:''].filter(Boolean).join(' · ');
+    $('#leisure-focus-count').textContent=count;
+    const percent=container?(seasons.length?Math.round(seasons.filter(season=>leisureItemStatus(season)==='done').length/seasons.length*100):0):progress.percent;
+    $('#leisure-focus-progress-wrap').classList.toggle('hidden',container?!seasons.length:!progress.total);
+    $('#leisure-focus-progress-bar').style.width=`${percent}%`;
+    $('#leisure-focus-description-section').classList.toggle('hidden',!action.description);
+    $('#leisure-focus-description').textContent=action.description||'';
+    $('#leisure-focus-status-section').classList.toggle('hidden',container);
+    $('#leisure-focus-status-options').innerHTML=container?'':LEISURE_STATUSES.map(value=>`<button type="button" class="leisure-status-option ${leisureStatusClass(value)}${value===status?' is-active':''}" data-leisure-focus-status="${value}">${escapeHTML(leisureStatusLabel(action,value))}</button>`).join('');
+    const containerStarted=container?(seasons.map(leisureStartedDate).filter(Boolean).sort()[0]||''):'',containerFinished=container?(seasons.map(leisureFinishedDate).filter(Boolean).sort().pop()||''):'';
+    const rows=[
+      ['Tipo',type?`${type.icon?`${escapeHTML(type.icon)} `:''}${escapeHTML(type.name)}`:'—'],
+      ['Status',leisureStatusChip(action,{compact:true,static:true})],
+      ['Agendamento',escapeHTML(leisureScheduleSummary(action))],
+      ['Início',container?escapeHTML(containerStarted?fmtDate(containerStarted,{day:'2-digit',month:'2-digit',year:'numeric'}):'—'):leisureFocusDateInput(action.id,'started',leisureStartedDate(action))],
+      ['Conclusão',container?escapeHTML(containerFinished?fmtDate(containerFinished,{day:'2-digit',month:'2-digit',year:'numeric'}):'—'):leisureFocusDateInput(action.id,'finished',leisureFinishedDate(action))],
+      ['Série',parent?`<button type="button" class="action-parent-link" data-leisure-focus-open="${escapeHTML(parent.id)}">${escapeHTML(parent.title)}</button>`:'—'],
+      ['Temporada',parent?`Temporada ${escapeHTML(String(action.season||''))}`:'—'],
+      ['Episódios',container?`${seasons.filter(season=>leisureItemStatus(season)==='done').length}/${seasons.length} temporadas`:progress.total?`${progress.watched}/${progress.total}`:progress.watched?String(progress.watched):'—'],
+      ['Criado em',escapeHTML(actionFocusStamp(action.createdAt))]
+    ];
+    $('#leisure-focus-details').innerHTML=rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    const showEpisodes=Boolean(action.seasonOf);
+    $('#leisure-focus-episodes-section').classList.toggle('hidden',!showEpisodes);
+    if(showEpisodes){$('#leisure-focus-add-episode').textContent=`＋ Episódio${progress.total?` (${progress.watched}/${progress.total})`:''}`;$('#leisure-focus-episodes').innerHTML=leisureEpisodeHistory(action);}
+    $('#leisure-focus-seasons-section').classList.toggle('hidden',!container);
+    if(container){
+      $('#leisure-focus-seasons').innerHTML=seasons.length?seasons.map(season=>{const p=leisureEpisodeProgress(season);return `<button type="button" class="leisure-focus-season" data-leisure-focus-open="${escapeHTML(season.id)}"><span class="leisure-focus-season-title">Temporada ${escapeHTML(String(season.season||''))}</span>${leisureStatusChip(season,{compact:true,static:true})}<small>${p.total?`${p.watched}/${p.total} episódios`:`${p.watched} episódios`}${leisureFinishedDate(season)?` · ${escapeHTML(fmtDate(leisureFinishedDate(season),{day:'2-digit',month:'2-digit'}))}`:''}</small></button>`;}).join(''):'<p class="planner-empty">Nenhuma temporada cadastrada.</p>';
+    }
+    $('#leisure-focus-notes-section').classList.toggle('hidden',!action.notes);
+    $('#leisure-focus-notes').textContent=action.notes||'';
+    const history=actionHistoryEntries(action);
+    $('#leisure-focus-history-section').classList.toggle('hidden',!history.length);
+    $('#leisure-focus-history').innerHTML=history.map(entry=>`<li><time datetime="${escapeHTML(entry.at)}">${escapeHTML(actionFocusStamp(entry.at))}</time><span>${escapeHTML(entry.label)}</span></li>`).join('');
+    const scheduleButton=$('#leisure-focus-schedule');scheduleButton.classList.toggle('hidden',!action.backlog||container||status==='done');scheduleButton.textContent=`Agendar em ${fmtDate(`${selectedLeisureMonth}-01`,{month:'long'})}`;
+    $('#leisure-focus-undo-complete').classList.toggle('hidden',!(lastLeisureAutoComplete?.itemId===action.id&&action.status==='done'));
+    $('#leisure-focus-edit').textContent=container?'Editar série':parent?'Editar temporada':'Editar item';
+  }
+  function openLeisureEpisodeDialog(itemId,date=isoToday(),episodeId=''){
+    const item=state.actions.find(entry=>entry.id===itemId&&!entry.deleted&&entry.leisure);
+    if(!item||!item.seasonOf){toast('Os episódios são registrados dentro de uma temporada.');return;}
+    const editing=episodeId?state.leisureEpisodes.find(entry=>entry.id===episodeId&&!entry.deleted):null,series=leisureSeriesOf(item),progress=leisureEpisodeProgress(item);
+    $('#leisure-episode-form').reset();
+    $('#leisure-episode-id').value=editing?.id||'';$('#leisure-episode-item').value=item.id;
+    $('#leisure-episode-dialog-title').textContent=editing?'Editar episódio':'Registrar episódio';
+    $('#leisure-episode-title').textContent=`${series?series.title:item.title}${item.season?` · Temporada ${item.season}`:''}`;
+    $('#leisure-episode-date').value=editing?.date||leisureDateOnly(date)||isoToday();
+    $('#leisure-episode-number').value=editing?.episode||leisureNextEpisode(item);
+    $('#leisure-episode-note').value=editing?.note||'';
+    $('#leisure-episode-hint').textContent=progress.total?`${progress.watched} de ${progress.total} episódios registrados.`:'Sem total de episódios definido.';
+    $('#delete-leisure-episode').classList.toggle('hidden',!editing);
+    if(!$('#leisure-episode-dialog').open)$('#leisure-episode-dialog').showModal();
+    $('#leisure-episode-number').focus();
+  }
+  function saveLeisureEpisode(event,saveNext=false){
+    if(event)event.preventDefault();
+    const itemId=$('#leisure-episode-item').value,id=$('#leisure-episode-id').value,date=leisureDateOnly($('#leisure-episode-date').value),rawNumber=Number($('#leisure-episode-number').value);
+    const item=state.actions.find(entry=>entry.id===itemId&&!entry.deleted&&entry.leisure);
+    if(!item){toast('Temporada não encontrada.');return;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('Escolha o dia em que assistiu.');return;}
+    if(!Number.isInteger(rawNumber)||rawNumber<1){toast('Informe o número do episódio.');return;}
+    const number=rawNumber;
+    const duplicate=leisureEpisodesFor(itemId).find(entry=>entry.id!==id&&Number(entry.episode)===number);
+    if(duplicate){toast(`O episódio ${number} já foi registrado em ${leisureEpisodeDateLabel(duplicate)}.`);return;}
+    const now=stamp(),existing=id?state.leisureEpisodes.find(entry=>entry.id===id):null,entry={...existing,id:existing?.id||uid(),itemId,date,episode:number,note:$('#leisure-episode-note').value.trim(),rewatch:existing?.rewatch===true,deleted:false,createdAt:existing?.createdAt||now,updatedAt:now};
+    if(existing){const index=state.leisureEpisodes.findIndex(entry=>entry.id===id);state.leisureEpisodes[index]=entry;}
+    else state.leisureEpisodes.push(entry);
+    lastLeisureAutoComplete=null;
+    syncLeisureSeasonFromEpisodes(item);
+    pushActionHistory(item,`${existing?'Episódio atualizado':'Episódio assistido'}: E${number} em ${fmtDate(date,{day:'2-digit',month:'2-digit',year:'numeric'})}`,'episode',now);
+    const auto=lastLeisureAutoComplete?.itemId===item.id;
+    saveLocal();renderLeisure();renderPlanner();
+    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
+    if(saveNext){
+      $('#leisure-episode-id').value='';$('#leisure-episode-number').value=leisureNextEpisode(item);$('#leisure-episode-note').value='';$('#delete-leisure-episode').classList.add('hidden');$('#leisure-episode-dialog-title').textContent='Registrar episódio';
+      const progress=leisureEpisodeProgress(item);$('#leisure-episode-hint').textContent=progress.total?`${progress.watched} de ${progress.total} episódios registrados.`:'Sem total de episódios definido.';
+      if(!auto)toast(`Episódio ${number} registrado.`);
+      $('#leisure-episode-number').focus();
+    }else{
+      $('#leisure-episode-dialog').close();
+      if(!auto)toast(`Episódio ${number} registrado em ${fmtDate(date,{day:'2-digit',month:'2-digit',year:'numeric'})}.`);
+    }
+  }
+  function deleteLeisureEpisode(id){
+    const entry=state.leisureEpisodes.find(item=>item.id===id&&!item.deleted),item=entry?state.actions.find(action=>action.id===entry.itemId&&!action.deleted):null;
+    if(!entry||!item)return;
+    if(!confirm(`Excluir o registro do episódio ${entry.episode}?`))return;
+    entry.deleted=true;entry.updatedAt=stamp();
+    lastLeisureAutoComplete=null;
+    syncLeisureSeasonFromEpisodes(item);
+    pushActionHistory(item,`Episódio removido: E${entry.episode}`,'episode',stamp());
+    saveLocal();renderLeisure();renderPlanner();
+    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
+    $('#leisure-episode-dialog').close();
+    toast('Registro de episódio removido.');
+  }
+  function undoLeisureAutoComplete(){
+    const info=lastLeisureAutoComplete,item=info?state.actions.find(entry=>entry.id===info.itemId&&!entry.deleted):null;
+    if(!info||!item)return;
+    item.status=info.previous.status||'in-progress';
+    item.completed=info.previous.completed===true;
+    item.finishedAt=info.previous.finishedAt||'';
+    item.completedAt=info.previous.completedAt||'';
+    item.startedAt=info.previous.startedAt||leisureStartedDate(item)||'';
+    item.autoCompleted=false;item.completionChangedAt=stamp();item.updatedAt=stamp();
+    pushActionHistory(item,'Conclusão automática desfeita','reopened',item.completionChangedAt);
+    if(item.seasonOf)syncLeisureSeriesCompletion(item.seasonOf);
+    lastLeisureAutoComplete=null;
+    saveLocal();renderLeisure();renderPlanner();
+    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
+    toast('Conclusão automática desfeita.');
   }
 
   function renderActions(){
@@ -3119,7 +3545,7 @@
     const types=orderedLeisureTypes();
     list.innerHTML=types.length?types.map((type,index)=>{
       const count=leisureTypeUsageCount(type.id),color=type.color||'#f4e1e9';
-      return `<article class="area-card leisure-type-row"><span class="leisure-type-mark" style="background:${escapeHTML(color)};color:${escapeHTML(plannerHeadingInk(color))}">${escapeHTML(type.icon||'✦')}</span><strong>${escapeHTML(type.name)}</strong><small class="area-view-tag">${count} ${count===1?'item':'itens'}${type.usesSeasons?' · temporadas':''}</small><div class="area-card-actions"><button type="button" data-move-leisure-type="up" data-leisure-type-id="${escapeHTML(type.id)}" aria-label="Mover ${escapeHTML(type.name)} para cima" ${index===0?'disabled':''}>↑</button><button type="button" data-move-leisure-type="down" data-leisure-type-id="${escapeHTML(type.id)}" aria-label="Mover ${escapeHTML(type.name)} para baixo" ${index===types.length-1?'disabled':''}>↓</button><button type="button" class="small-edit" data-edit-leisure-type="${escapeHTML(type.id)}">Editar</button></div></article>`;
+      return `<article class="area-card leisure-type-row"><span class="leisure-type-mark" style="background:${escapeHTML(color)};color:${escapeHTML(plannerHeadingInk(color))}">${escapeHTML(type.icon||'✦')}</span><strong>${escapeHTML(type.name)}</strong><small class="area-view-tag">${escapeHTML(LEISURE_KIND_LABELS[type.kind]||'Fazer')} · ${count} ${count===1?'item':'itens'}${type.usesSeasons?' · temporadas':''}</small><div class="area-card-actions"><button type="button" data-move-leisure-type="up" data-leisure-type-id="${escapeHTML(type.id)}" aria-label="Mover ${escapeHTML(type.name)} para cima" ${index===0?'disabled':''}>↑</button><button type="button" data-move-leisure-type="down" data-leisure-type-id="${escapeHTML(type.id)}" aria-label="Mover ${escapeHTML(type.name)} para baixo" ${index===types.length-1?'disabled':''}>↓</button><button type="button" class="small-edit" data-edit-leisure-type="${escapeHTML(type.id)}">Editar</button></div></article>`;
     }).join(''):'<p class="planner-empty">Nenhum tipo cadastrado. Crie o primeiro para classificar seus itens.</p>';
   }
   function openLeisureTypeDialog(id=null){
@@ -3127,12 +3553,12 @@
     const type=state.leisureTypes.find(entry=>entry.id===id&&!entry.deleted);
     $('#leisure-type-form').reset();$('#leisure-type-id').value=type?.id||'';
     $('#leisure-type-dialog-title').textContent=type?'Editar tipo':'Novo tipo';
-    $('#leisure-type-name').value=type?.name||'';$('#leisure-type-icon').value=type?.icon||'';$('#leisure-type-color').value=type?.color||'#f4e1e9';$('#leisure-type-seasons').checked=type?.usesSeasons===true;
+    $('#leisure-type-name').value=type?.name||'';$('#leisure-type-icon').value=type?.icon||'';$('#leisure-type-color').value=type?.color||'#f4e1e9';$('#leisure-type-seasons').checked=type?.usesSeasons===true;$('#leisure-type-kind').value=type?.kind||leisureKindFromName(type?.name||'',type?.id||'');
     $('#delete-leisure-type').classList.toggle('hidden',!type);refreshColorPalettes();$('#leisure-type-dialog').showModal();
   }
   function saveLeisureType(event){
     event.preventDefault();state.leisureTypes=state.leisureTypes||[];const name=$('#leisure-type-name').value.trim();if(!name){toast('Dê um nome ao tipo de lazer.');return;}
-    const id=$('#leisure-type-id').value||uid(),existing=state.leisureTypes.find(type=>type.id===id),order=existing&&Number.isFinite(Number(existing.order))?existing.order:state.leisureTypes.reduce((max,type)=>Math.max(max,Number(type.order)||0),-1)+1,next={id,name,icon:$('#leisure-type-icon').value.trim(),color:$('#leisure-type-color').value,usesSeasons:$('#leisure-type-seasons').checked,order,updatedAt:stamp(),deleted:false};
+    const id=$('#leisure-type-id').value||uid(),existing=state.leisureTypes.find(type=>type.id===id),order=existing&&Number.isFinite(Number(existing.order))?existing.order:state.leisureTypes.reduce((max,type)=>Math.max(max,Number(type.order)||0),-1)+1,next={id,name,icon:$('#leisure-type-icon').value.trim(),color:$('#leisure-type-color').value,usesSeasons:$('#leisure-type-seasons').checked,kind:LEISURE_KINDS.includes($('#leisure-type-kind').value)?$('#leisure-type-kind').value:leisureKindFromName(name,id),order,updatedAt:stamp(),deleted:false};
     if(existing?.usesSeasons&&!next.usesSeasons&&state.actions.some(action=>!action.deleted&&action.leisure&&action.leisureType===id&&action.seasonOf)){toast('Este tipo tem temporadas em uso. Exclua essas temporadas antes de desativar o uso de temporadas.');return;}
     const index=state.leisureTypes.findIndex(type=>type.id===id);
     if(index<0)state.leisureTypes.push(next);else state.leisureTypes[index]=next;
@@ -3200,6 +3626,12 @@
     $('#action-due').value=action?.dueDate||'';
     $('#action-week').value=action?.week||suggestedParent?.week||'';
     $('#action-completed').checked=action?.completed===true;
+    const leisureStatusKind=leisureTypeKind(typeSelect.value);
+    $('#action-leisure-status').innerHTML=leisureStatusOptions(leisureStatusKind).map(([value,label])=>`<option value="${value}">${escapeHTML(label)}</option>`).join('');
+    $('#action-leisure-status').value=action?.leisure?leisureItemStatus(action):'wishlist';
+    $('#action-started-at').value=leisureStartedDate(action);$('#action-finished-at').value=leisureFinishedDate(action);$('#action-episode-count').value=action?.episodeCount||'';
+    const knownSeasonCounts=action&&leisureActive&&!editingSeason?leisureSeasonsOf(action).map(season=>Number(season.episodeCount)||0).filter(Boolean):[];
+    $('#action-series-episode-count').value=knownSeasonCounts.length&&new Set(knownSeasonCounts).size===1?knownSeasonCounts[0]:'';
     $('#action-created-at').textContent=action?`${['tópico','item'].includes(contextNoun)?'Criado':'Criada'} em ${fmtDate((action.createdAt||action.updatedAt).slice(0,10),{day:'numeric',month:'long',year:'numeric'})}`:'';
     $('#action-created-at').classList.toggle('hidden',!action);
     $('#action-notes').value=action?.notes||'';
@@ -3212,7 +3644,7 @@
     $('#add-subaction').dataset.addSeason=showSeasons?action.id:'';
     if(showSeasons){
       $('#action-subactions-count').textContent=seriesSeasons.length?`${seriesSeasons.length} ${seriesSeasons.length===1?'temporada':'temporadas'}`:'Nenhuma temporada';
-      $('#action-subactions-list').innerHTML=seriesSeasons.length?seriesSeasons.map(season=>`<button type="button" class="action-dialog-child${season.completed?' is-complete':''}" data-edit-subaction="${escapeHTML(season.id)}"><span>${season.completed?'✓':'○'}</span><strong>Temporada ${escapeHTML(season.season)}</strong><small>${escapeHTML(leisureScheduleSummary(season))}</small></button>`).join(''):'<p class="planner-empty">Adicione temporadas para agendar cada uma separadamente.</p>';
+      $('#action-subactions-list').innerHTML=seriesSeasons.length?seriesSeasons.map(season=>{const progress=leisureEpisodeProgress(season);return `<button type="button" class="action-dialog-child${leisureItemStatus(season)==='done'?' is-complete':''}" data-edit-subaction="${escapeHTML(season.id)}"><span>${leisureItemStatus(season)==='done'?'✓':'○'}</span><strong>Temporada ${escapeHTML(season.season)}</strong><small>${escapeHTML([leisureStatusLabel(season,leisureItemStatus(season)),progress.total?`${progress.watched}/${progress.total} episódios`:progress.watched?`${progress.watched} episódios`:'',leisureScheduleSummary(season)].filter(Boolean).join(' · '))}</small></button>`;}).join(''):'<p class="planner-empty">Adicione temporadas para agendar cada uma separadamente.</p>';
     }else{
       $('#action-subactions-count').textContent=children.length?`${children.length} ${children.length===1?childSingular:childPlural}`:(studyActive?'Nenhum tópico':leisureActive?'Nenhum item':'Nenhuma subação');
       $('#action-subactions-list').innerHTML=children.length?children.map(child=>`<button type="button" class="action-dialog-child${child.completed?' is-complete':''}" data-edit-subaction="${escapeHTML(child.id)}"><span>${child.completed?'✓':'○'}</span><strong>${escapeHTML(child.title)}</strong><small>${escapeHTML(actionScheduleDetail(child)||'Sem período')}</small></button>`).join(''):`<p class="planner-empty">${studyActive?'Crie tópicos para organizar a matéria.':leisureActive?'Crie temporadas para organizar a série.':'Crie ações menores, cada uma com seu próprio planejamento.'}</p>`;
@@ -3227,12 +3659,21 @@
     $('#action-series-container-hint').classList.add('hidden');
     $('#action-time-fields').classList.remove('hidden');
     $('#action-due-field').classList.remove('hidden');
-    $('#action-completed-field').classList.remove('hidden');
+    $('#action-completed-field').classList.toggle('hidden',leisureActive);
     $('#action-regular-backlog-field').classList.toggle('hidden',leisureActive||$('#action-study').value==='true');
     $('#leisure-extra-fields').classList.toggle('hidden',!leisureActive);
     if(!leisureActive){updateActionSchedule();return;}
     const current=state.actions.find(entry=>entry.id===$('#action-id').value&&!entry.deleted),existingSeasons=current?leisureSeasonsOf(current):[];
     const seriesContainer=leisureActive&&!isSeason&&(existingSeasons.length>0||(usesSeasons&&(Number($('#action-series-seasons').value)||0)>0));
+    const statusSelect=$('#action-leisure-status'),currentStatus=statusSelect.value||'wishlist';
+    statusSelect.innerHTML=leisureStatusOptions(leisureTypeKind(typeId)).map(([value,label])=>`<option value="${value}">${escapeHTML(label)}</option>`).join('');
+    statusSelect.value=LEISURE_STATUSES.includes(currentStatus)?currentStatus:'wishlist';
+    $('#action-leisure-status-row').classList.toggle('hidden',seriesContainer);
+    $('#action-leisure-dates-row').classList.toggle('hidden',seriesContainer);
+    $('#action-episode-count-field').classList.toggle('hidden',!isSeason);
+    $('#action-series-episode-count-field').classList.toggle('hidden',!seriesContainer);
+    $('#action-leisure-status-hint').classList.toggle('hidden',!seriesContainer);
+    $('#action-leisure-status-hint').textContent=seriesContainer?'O status e as datas da série são calculados pelas temporadas.':'';
     $('#action-leisure-type-field').classList.toggle('hidden',isSeason);
     $('#action-series-seasons-field').classList.toggle('hidden',isSeason||!usesSeasons);
     $('#action-season-field').classList.toggle('hidden',!isSeason);
@@ -3266,6 +3707,7 @@
     const contextNoun=studyFlag?(hasParent?'tópico':'matéria'):leisureFlag?(editingSeason?'temporada':'item'):(hasParent?'subação':'ação'),contextArticle=['tópico','item'].includes(contextNoun)?'ao':'à';
     if(!title){toast(`Dê um nome ${contextArticle} ${contextNoun}.`);return;}
     const existingId=$('#action-id').value,existing=state.actions.find(action=>action.id===existingId),leisureTypeValue=$('#action-leisure-type').value,existingSeasonCount=existing?leisureSeasonsOf(existing).length:0,seriesContainerFlag=leisureFlag&&!editingSeason&&(existingSeasonCount>0||(leisureTypeUsesSeasons(leisureTypeValue)&&(Number($('#action-series-seasons').value)||0)>0)),containerLike=seriesContainerFlag;
+    if(existing&&lastLeisureAutoComplete?.itemId===existing.id)lastLeisureAutoComplete=null;
     if(!backlogFlag&&!seriesContainerFlag&&(schedule==='date'?!scheduledDate:!scheduledMonth)){toast('Escolha a data ou o mês, ou deixe o item no backlog.');return;}
     const id=existingId||uid(),now=stamp(),completed=$('#action-completed').checked,parentId=leisureFlag?'':($('#action-parent').disabled?existing?.parentId||'':$('#action-parent').value);
     const parent=parentId?state.actions.find(action=>action.id===parentId&&!action.deleted&&!action.parentId):null;if(parentId&&!parent){toast('Escolha um vínculo válido.');return;}
@@ -3277,14 +3719,27 @@
     if(editingSeason&&(!Number.isInteger(season)||season<1)){toast('Informe um número de temporada válido.');return;}
     if(editingSeason){const series=leisureSeriesOf(existing),duplicate=series?leisureSeasonsOf(series).find(item=>item.id!==existing.id&&Number(item.season)===season):null;if(duplicate){toast(`A Temporada ${season} já existe nesta série.`);return;}}
     const previousTitle=existing?.title||'',previousIcon=existing?.icon||'',previousColor=existing?.color||'';
-    const next={id,parentId:parent?.id||'',study,leisure,leisureType:leisure?leisureType:'',backlog:seriesContainerFlag||backlogFlag,seasonOf:existing?.seasonOf||'',season,title,description:$('#action-description').value.trim(),notes:$('#action-notes').value.trim(),icon:$('#action-icon').value.trim(),color:$('#action-color').value,areaId:(study||leisure)?'':$('#action-area').value,scheduledTime:(containerLike||backlogFlag)?'':$('#action-time').value,durationMinutes:(containerLike||backlogFlag)?null:($('#action-duration').value?Number($('#action-duration').value):null),schedule:(containerLike||backlogFlag)?'month':schedule,scheduledMonth:(containerLike||backlogFlag)?'':(schedule==='month'?scheduledMonth:''),scheduledDate:(containerLike||backlogFlag)?'':(schedule==='date'?scheduledDate:''),week:(containerLike||backlogFlag)?null:(schedule==='month'?Number($('#action-week').value)||null:null),dueDate:(containerLike||backlogFlag)?'':$('#action-due').value,createdAt:existing?.createdAt||isoToday(),completed,completedAt:completed?(existing?.completed?existing.completedAt||existing.completionChangedAt||isoToday():isoToday()):'',completionChangedAt:existing?.completed===completed?existing?.completionChangedAt||'':now,history:Array.isArray(existing?.history)?existing.history.slice():[],updatedAt:now,deleted:false};
+    const finishedInput=leisureDateOnly($('#action-finished-at').value),requestedStatus=leisure&&!containerLike?$('#action-leisure-status').value:'';
+    let leisureStatus=leisure?(LEISURE_STATUSES.includes(requestedStatus)?requestedStatus:(existing?.status||'wishlist')):(existing?.status||'');
+    if(leisure&&!containerLike&&finishedInput&&leisureStatus!=='done')leisureStatus='done';
+    const leisureFinishedAt=leisure&&!containerLike&&leisureStatus==='done'?(finishedInput||leisureFinishedDate(existing)||isoToday()):'';
+    const leisureStartedAt=leisure&&!containerLike?leisureDateOnly($('#action-started-at').value):'';
+    const episodeCountValue=leisure&&editingSeason?(Number($('#action-episode-count').value)||null):null;
+    const seriesEpisodeCountValue=leisure&&containerLike?(Number($('#action-series-episode-count').value)||null):null;
+    if(leisureStartedAt&&leisureFinishedAt&&leisureFinishedAt<leisureStartedAt){toast('A conclusão não pode ser anterior ao início.');return;}
+    const completedFinal=leisure?(containerLike?false:leisureStatus==='done'):$('#action-completed').checked;
+    const completionChangedAtFinal=leisure
+      ?(existing&&existing.completed===completedFinal&&existing.status===leisureStatus&&leisureFinishedDate(existing)===leisureFinishedAt?existing.completionChangedAt||'':now)
+      :(existing?.completed===completedFinal?existing?.completionChangedAt||'':now);
+    const next={id,parentId:parent?.id||'',study,leisure,leisureType:leisure?leisureType:'',backlog:seriesContainerFlag||backlogFlag,seasonOf:existing?.seasonOf||'',season,title,description:$('#action-description').value.trim(),notes:$('#action-notes').value.trim(),icon:$('#action-icon').value.trim(),color:$('#action-color').value,areaId:(study||leisure)?'':$('#action-area').value,scheduledTime:(containerLike||backlogFlag)?'':$('#action-time').value,durationMinutes:(containerLike||backlogFlag)?null:($('#action-duration').value?Number($('#action-duration').value):null),schedule:(containerLike||backlogFlag)?'month':schedule,scheduledMonth:(containerLike||backlogFlag)?'':(schedule==='month'?scheduledMonth:''),scheduledDate:(containerLike||backlogFlag)?'':(schedule==='date'?scheduledDate:''),week:(containerLike||backlogFlag)?null:(schedule==='month'?Number($('#action-week').value)||null:null),dueDate:(containerLike||backlogFlag)?'':$('#action-due').value,createdAt:existing?.createdAt||isoToday(),completed:completedFinal,completedAt:completedFinal?(leisure?(leisureFinishedAt||isoToday()):(existing?.completed?existing.completedAt||existing.completionChangedAt||isoToday():isoToday())):'',completionChangedAt:completionChangedAtFinal,...(leisure?{status:containerLike?(existing?.status||leisureItemStatus(existing)):leisureStatus,startedAt:containerLike?(existing?.startedAt||''):leisureStartedAt,finishedAt:containerLike?(existing?.finishedAt||''):leisureFinishedAt,episodeCount:episodeCountValue,autoCompleted:existing?.autoCompleted===true&&leisureStatus==='done'}:{}),history:Array.isArray(existing?.history)?existing.history.slice():[],updatedAt:now,deleted:false};
     const index=state.actions.findIndex(action=>action.id===id);
     if(index<0)state.actions.push(next);else state.actions[index]=next;
     const saved=state.actions.find(action=>action.id===id)||next;
     if(!existing){
       pushActionHistory(saved,saved.backlog?'Ação criada em Algum dia':saved.study?'Tópico criado':saved.leisure?'Item criado':'Ação criada','created',now);
     }else{
-      if(existing.completed!==saved.completed)pushActionHistory(saved,saved.completed?'Concluída':'Reaberta',saved.completed?'completed':'reopened',now);
+      if(!(saved.leisure&&leisureIsContainer(saved))&&existing.completed!==saved.completed)pushActionHistory(saved,saved.leisure?`Status: ${leisureStatusLabel(saved,leisureItemStatus(saved))}`:saved.completed?'Concluída':'Reaberta',saved.completed?'completed':'reopened',now);
+      else if(saved.leisure&&!leisureIsContainer(saved)&&existing.status!==saved.status)pushActionHistory(saved,`Status: ${leisureStatusLabel(saved,leisureItemStatus(saved))}`,'status',now);
       if(!existing.backlog&&saved.backlog)pushActionHistory(saved,'Movida para Algum dia','backlog',now);
       else if(existing.backlog&&!saved.backlog)pushActionHistory(saved,`Agendada para ${actionScheduleDetail(saved)||'o calendário'}`,'scheduled',now);
       else if(!saved.backlog&&(existing.schedule!==saved.schedule||existing.scheduledMonth!==saved.scheduledMonth||existing.scheduledDate!==saved.scheduledDate||Number(existing.week||0)!==Number(saved.week||0)))pushActionHistory(saved,`Agendamento atualizado: ${actionScheduleDetail(saved)||'sem período'}`,'schedule',now);
@@ -3301,14 +3756,12 @@
         const requested=Math.max(0,Math.min(30,Number($('#action-series-seasons').value)||0));
         ensureLeisureSeasons(saved,requested,now);
       }
-      if(leisureHasSeasons(saved)&&(!existing||existing.completed!==saved.completed)){
-        for(const seasonItem of leisureSeasonsOf(saved)){
-          if(seasonItem.completed!==saved.completed){seasonItem.completed=saved.completed;seasonItem.completedAt=saved.completed?now:'';seasonItem.completionChangedAt=now;seasonItem.updatedAt=now;}
-        }
+      if(seriesEpisodeCountValue){
+        for(const seasonItem of leisureSeasonsOf(saved)){if(!seasonItem.episodeCount){seasonItem.episodeCount=seriesEpisodeCountValue;seasonItem.updatedAt=now;}}
       }
       if(leisureHasSeasons(saved))syncLeisureSeriesCompletion(saved.id);
     }
-    if(saved.seasonOf)syncLeisureSeriesCompletion(saved.seasonOf);
+    if(saved.seasonOf){syncLeisureSeasonFromEpisodes(saved);syncLeisureSeriesCompletion(saved.seasonOf);}
     const monthKey=(containerLike||backlogFlag)?'':(schedule==='date'?scheduledDate:scheduledMonth).slice(0,7);
     if(/^\d{4}-\d{2}$/.test(monthKey)){selectedActionMonth=monthKey;if(leisure)selectedLeisureMonth=monthKey;}
     saveLocal();$('#action-dialog').close();renderActions();renderStudies();renderLeisure();renderPlanner();
@@ -3321,15 +3774,18 @@
     if(!confirm(`Excluir ${noun} “${action.title}”?${seasonNote}${kept}`))return;
     const now=stamp();action.deleted=true;action.updatedAt=now;
     for(const seasonItem of seasons){seasonItem.deleted=true;seasonItem.updatedAt=now;}
+    const deletedIds=new Set([action.id,...seasons.map(item=>item.id)]);
+    for(const episode of state.leisureEpisodes||[]){if(!episode.deleted&&deletedIds.has(episode.itemId)){episode.deleted=true;episode.updatedAt=now;}}
     for(const childItem of children){childItem.parentId='';childItem.updatedAt=now;}
     const seriesId=action.seasonOf;
-    if(seriesId){const series=state.actions.find(entry=>entry.id===seriesId&&!entry.deleted);if(series&&!leisureSeasonsOf(series).length){series.completed=false;series.completedAt='';series.backlog=true;series.updatedAt=now;}syncLeisureSeriesCompletion(seriesId);}
+    if(seriesId){const series=state.actions.find(entry=>entry.id===seriesId&&!entry.deleted);if(series&&!leisureSeasonsOf(series).length){series.completed=false;series.completedAt='';series.status='wishlist';series.finishedAt='';series.startedAt='';series.backlog=true;series.updatedAt=now;}syncLeisureSeriesCompletion(seriesId);}
     saveLocal();$('#action-dialog').close();renderActions();renderStudies();renderLeisure();renderPlanner();
     const label=noun.charAt(0).toUpperCase()+noun.slice(1),suffix=['tópico','item'].includes(noun)?'o':'a';
     toast(seasons.length?`${label} excluíd${suffix}; ${seasons.length} ${seasons.length===1?'temporada também foi excluída':'temporadas também foram excluídas'}.`:children.length?`${label} excluíd${suffix}; ${children.length} ${children.length===1?childNoun:childPlural} ${children.length===1?'permaneceu':'permaneceram'} na lista.`:`${label} excluíd${suffix}.`);
   }
   function toggleAction(id){
     const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);if(!action)return;
+    if(action.leisure){toggleLeisureDone(id);return;}
     const scroll=$('.action-month-board')?.scrollLeft,now=stamp();
     action.completed=!action.completed;action.completionChangedAt=now;action.completedAt=action.completed?isoToday():'';action.updatedAt=now;
     pushActionHistory(action,action.completed?'Concluída':'Reaberta',action.completed?'completed':'reopened',now);
@@ -5421,7 +5877,7 @@
   }
   function toggleProjectTask(id,projectId){const{project,task}=findProjectTask(projectId,id);if(!task)return;task.completed=task.status!=='Concluída';task.status=task.completed?'Concluída':'Em andamento';task.progress=task.completed?100:0;if(task.completed&&!task.endDate)task.endDate=isoToday();task.updatedAt=stamp();project.updatedAt=stamp();saveLocal();renderProjects();}
   function moveProjectTask(projectId,taskId,direction){const project=projectList().find(item=>item.id===projectId);if(!project)return;const tasks=project.tasks.filter(task=>!task.deleted).sort((a,b)=>(a.order??0)-(b.order??0)),index=tasks.findIndex(task=>task.id===taskId),other=index+(direction==='up'?-1:1);if(index<0||other<0||other>=tasks.length)return;[tasks[index].order,tasks[other].order]=[tasks[other].order,tasks[index].order];project.updatedAt=stamp();saveLocal();renderProjects();}
-  function render() { applyMenuLayout(); applyMenuIcons(); renderDay(); renderManage(); renderHistory(); renderTasks(); renderTaskReview(); renderPlanner(); renderWeekly(); renderMonthly(); renderRegistries(); renderTaskWeekly(); renderTaskMonthly(); renderTaskAnnual(); renderTaskCalendar(); renderSummaryWorkspace(); renderAnchors(); renderActions(); renderStudies(); renderLeisure(); renderProjects(); renderOccurrences(); if($('#routine-focus-dialog').open)renderFocusRoutine(); if($('#task-focus-dialog').open)renderTaskFocus(); if($('#action-focus-dialog')?.open)renderActionFocus(); }
+  function render() { applyMenuLayout(); applyMenuIcons(); renderDay(); renderManage(); renderHistory(); renderTasks(); renderTaskReview(); renderPlanner(); renderWeekly(); renderMonthly(); renderRegistries(); renderTaskWeekly(); renderTaskMonthly(); renderTaskAnnual(); renderTaskCalendar(); renderSummaryWorkspace(); renderAnchors(); renderActions(); renderStudies(); renderLeisure(); renderProjects(); renderOccurrences(); if($('#routine-focus-dialog').open)renderFocusRoutine(); if($('#task-focus-dialog').open)renderTaskFocus(); if($('#action-focus-dialog')?.open)renderActionFocus(); if($('#leisure-focus-dialog')?.open)renderLeisureFocus(); }
   function setSection(section){
     currentSection=section;
     $$('.workspace-view').forEach(view=>view.classList.toggle('active-workspace',view.id===`${section}-workspace`));
@@ -5732,7 +6188,7 @@
       }
       return [...records.values()];
     };
-    const areas=mergeRecords(a.areas,b.areas),anchors=mergeRecords(a.anchors,b.anchors),tasks=mergeRecords(a.tasks,b.tasks),actions=mergeRecords(a.actions,b.actions),occurrences=mergeRecords(a.occurrences,b.occurrences),actionAreas=mergeRecords(a.actionAreas,b.actionAreas),leisureTypes=mergeRecords(a.leisureTypes,b.leisureTypes),projects=mergeRecords(a.projects,b.projects);
+    const areas=mergeRecords(a.areas,b.areas),anchors=mergeRecords(a.anchors,b.anchors),tasks=mergeRecords(a.tasks,b.tasks),actions=mergeRecords(a.actions,b.actions),occurrences=mergeRecords(a.occurrences,b.occurrences),actionAreas=mergeRecords(a.actionAreas,b.actionAreas),leisureTypes=mergeRecords(a.leisureTypes,b.leisureTypes),leisureEpisodes=mergeRecords(a.leisureEpisodes||[],b.leisureEpisodes||[]),projects=mergeRecords(a.projects,b.projects);
     dedupeActionAreas({actionAreas,actions,tasks,projects});
     const leftActions=new Map(a.actions.map(action=>[action.id,action])),rightActions=new Map(b.actions.map(action=>[action.id,action]));
     for(const action of actions){
@@ -5887,7 +6343,7 @@
       if((item.updatedAt||'')>=(existing.updatedAt||''))esmalteEntriesMap.set(item.id,structuredClone(item));
     }
     const esmalteEntries=[...esmalteEntriesMap.values()].map((item,index)=>normalizeEsmalte(item,index));
-    return {version:CURRENT_VERSION,dailyViews,dailyViewsUpdatedAt,menuIcons,menuIconsUpdatedAt,menuLayout,leisureTypes,routines:[...routines.values()],tasks,actions,occurrences,actionAreas,projects,areas,anchors,closedProjectMonths,everClosedProjectMonths,closedProjectMonthsUpdatedAt,history,taskHistory,dayNotes,weekNotes,monthNotes,weekRegistries,monthRegistries,recordTypes,measurements,measurementsImportedAt,esmalteEntries,globalEntries};
+    return {version:CURRENT_VERSION,dailyViews,dailyViewsUpdatedAt,menuIcons,menuIconsUpdatedAt,menuLayout,leisureTypes,leisureEpisodes,routines:[...routines.values()],tasks,actions,occurrences,actionAreas,projects,areas,anchors,closedProjectMonths,everClosedProjectMonths,closedProjectMonthsUpdatedAt,history,taskHistory,dayNotes,weekNotes,monthNotes,weekRegistries,monthRegistries,recordTypes,measurements,measurementsImportedAt,esmalteEntries,globalEntries};
   }
   function configured() { const c=window.ANCORA_SUPABASE;return Boolean(window.supabase?.createClient&&c?.url&&c?.anonKey); }
   function configureSupabase() {
@@ -5923,7 +6379,7 @@
     const {data,error}=await supabaseClient.from(c.table).select('data,updated_at').eq('user_id',session.user.id).eq('id',actionRecordId()).maybeSingle();
     if(error)throw error;return data;
   }
-  function actionBackupData(){return {version:state.version,actions:state.actions,actionAreas:state.actionAreas,leisureTypes:state.leisureTypes};}
+  function actionBackupData(){return {version:state.version,actions:state.actions,actionAreas:state.actionAreas,leisureTypes:state.leisureTypes,leisureEpisodes:state.leisureEpisodes};}
   async function syncActionBackup(initialBackup){
     let backup=initialBackup;
     for(let attempt=0;attempt<7;attempt++){
@@ -6230,7 +6686,7 @@
     const task=event.target.closest('[data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskDate);return;}
     const action=event.target.closest('[data-open-action]');if(action){openActionFocus(action.dataset.openAction);return;}
     const study=event.target.closest('[data-open-study]');if(study){openActionDialog(study.dataset.openStudy,'',true);return;}
-    const leisure=event.target.closest('[data-open-leisure]');if(leisure){openActionDialog(leisure.dataset.openLeisure,'',false,true);return;}
+    const leisure=event.target.closest('[data-open-leisure]');if(leisure){openLeisureFocus(leisure.dataset.openLeisure);return;}
     const occurrence=event.target.closest('[data-open-occurrence]');if(occurrence)openOccurrenceFocusFromElement(occurrence);
   });
   const shiftMonthlyMonth=amount=>{const [year,month]=selectedMonthlyMonth.split('-').map(Number),date=new Date(year,month-1+amount,1);selectedMonthlyMonth=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderMonthly();};
@@ -6242,7 +6698,7 @@
     const task=event.target.closest('[data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskDate);return;}
     const action=event.target.closest('[data-open-action]');if(action){openActionFocus(action.dataset.openAction);return;}
     const study=event.target.closest('[data-open-study]');if(study){openActionDialog(study.dataset.openStudy,'',true);return;}
-    const leisure=event.target.closest('[data-open-leisure]');if(leisure){openActionDialog(leisure.dataset.openLeisure,'',false,true);return;}
+    const leisure=event.target.closest('[data-open-leisure]');if(leisure){openLeisureFocus(leisure.dataset.openLeisure);return;}
     const occurrence=event.target.closest('[data-open-occurrence]');if(occurrence)openOccurrenceFocusFromElement(occurrence);
   });
   $$('.registries-tab').forEach(button=>button.onclick=()=>{const view=button.dataset.registriesView;selectedRegistriesView=['trackers','items','linked'].includes(view)?view:'trackers';renderRegistries();});
@@ -6735,6 +7191,7 @@
   };
   leisureContent.addEventListener('touchstart',event=>{
     if(!['annual','monthly','week'].includes(leisureView)||event.touches.length!==1)return;
+    if(event.target.closest('[data-leisure-status-toggle],[data-leisure-status-menu],[data-add-leisure-episode],[data-schedule-leisure]'))return;
     const card=event.target.closest('[data-drag-leisure]');if(!card)return;
     const touch=event.touches[0];
     touchLeisureDrag={id:card.dataset.dragLeisure,view:leisureView,touchId:touch.identifier,startX:touch.clientX,startY:touch.clientY,x:touch.clientX,y:touch.clientY,source:card,preview:null,active:false,timer:null};
@@ -6774,7 +7231,39 @@
   $('#leisure-toggle-completed').onclick=()=>{hideCompletedLeisure=!hideCompletedLeisure;renderLeisure();};
   $('#leisure-prev-month').onclick=()=>{const d=safeDate(`${selectedLeisureMonth}-01`);d.setMonth(d.getMonth()-1);selectedLeisureMonth=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;renderLeisure();};$('#leisure-next-month').onclick=()=>{const d=safeDate(`${selectedLeisureMonth}-01`);d.setMonth(d.getMonth()+1);selectedLeisureMonth=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;renderLeisure();};$('#leisure-current-month').onclick=()=>{selectedLeisureMonth=isoToday().slice(0,7);renderLeisure();};$('#leisure-month').onchange=e=>{if(e.target.value){selectedLeisureMonth=e.target.value;renderLeisure();}};
   $('#leisure-week-prev').onclick=()=>{const d=safeDate(selectedLeisureWeekDate);d.setDate(d.getDate()-7);selectedLeisureWeekDate=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;renderLeisure();};$('#leisure-week-next').onclick=()=>{const d=safeDate(selectedLeisureWeekDate);d.setDate(d.getDate()+7);selectedLeisureWeekDate=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;renderLeisure();};$('#leisure-week-today').onclick=()=>{selectedLeisureWeekDate=isoToday();renderLeisure();};$('#leisure-week-date').onchange=e=>{if(e.target.value){selectedLeisureWeekDate=e.target.value;renderLeisure();}};
-  $('#leisure-content').addEventListener('click',event=>{if(Date.now()<ignoreLeisureClickUntil){event.preventDefault();return;}const annualMonth=event.target.closest('[data-open-leisure-month]');if(annualMonth){selectedLeisureMonth=annualMonth.dataset.openLeisureMonth;leisureView='monthly';renderLeisure();return;}const edit=event.target.closest('[data-edit-leisure]');if(edit){openActionDialog(edit.dataset.editLeisure,'',false,true);return;}const season=event.target.closest('[data-add-leisure-season]');if(season){addNextLeisureSeason(season.dataset.addLeisureSeason);return;}const schedule=event.target.closest('[data-schedule-leisure]');if(schedule){scheduleLeisureItem(schedule.dataset.scheduleLeisure);return;}const toggle=event.target.closest('[data-toggle-action]');if(toggle)toggleAction(toggle.dataset.toggleAction);});
+  $('#leisure-content').addEventListener('click',event=>{
+    if(Date.now()<ignoreLeisureClickUntil){event.preventDefault();return;}
+    const annualMonth=event.target.closest('[data-open-leisure-month]');if(annualMonth){selectedLeisureMonth=annualMonth.dataset.openLeisureMonth;leisureView='monthly';renderLeisure();return;}
+    const statusToggle=event.target.closest('[data-leisure-status-toggle]');if(statusToggle){const menu=statusToggle.parentElement.querySelector('[data-leisure-status-menu]'),open=Boolean(menu&&menu.classList.contains('hidden'));$$('[data-leisure-status-menu]').forEach(item=>item.classList.add('hidden'));$$('[data-leisure-status-toggle]').forEach(button=>button.setAttribute('aria-expanded','false'));if(menu&&open){const rect=statusToggle.getBoundingClientRect(),gap=6;menu.style.visibility='hidden';menu.style.left='0px';menu.style.top='0px';menu.classList.remove('hidden');const width=menu.offsetWidth,height=menu.offsetHeight;let left=rect.left,top=rect.bottom+gap;if(left+width>window.innerWidth-8)left=Math.max(8,window.innerWidth-width-8);if(top+height>window.innerHeight-8)top=Math.max(8,rect.top-height-gap);menu.style.left=`${left}px`;menu.style.top=`${top}px`;menu.style.visibility='';statusToggle.setAttribute('aria-expanded','true');}return;}
+    const statusSet=event.target.closest('[data-leisure-status-set]');if(statusSet){changeLeisureStatus(statusSet.dataset.leisureStatusSet,statusSet.dataset.leisureStatus);return;}
+    const completeDate=event.target.closest('[data-leisure-open-complete]');if(completeDate){$$('[data-leisure-status-menu]').forEach(item=>item.classList.add('hidden'));$$('[data-leisure-status-toggle]').forEach(button=>button.setAttribute('aria-expanded','false'));openLeisureFocus(completeDate.dataset.leisureOpenComplete);requestAnimationFrame(()=>$('[data-leisure-focus-finished]')?.focus());return;}
+    const open=event.target.closest('[data-open-leisure]');if(open){openLeisureFocus(open.dataset.openLeisure);return;}
+    const edit=event.target.closest('[data-edit-leisure]');if(edit){openActionDialog(edit.dataset.editLeisure,'',false,true);return;}
+    const episode=event.target.closest('[data-add-leisure-episode]');if(episode){openLeisureEpisodeDialog(episode.dataset.addLeisureEpisode);return;}
+    const season=event.target.closest('[data-add-leisure-season]');if(season){addNextLeisureSeason(season.dataset.addLeisureSeason);return;}
+    const schedule=event.target.closest('[data-schedule-leisure]');if(schedule){scheduleLeisureItem(schedule.dataset.scheduleLeisure);return;}
+    const addDate=event.target.closest('[data-add-leisure-date]');if(addDate){openActionDialog(null,'',false,true);$('#action-schedule').value='date';$('#action-scheduled-date').value=addDate.dataset.addLeisureDate;updateActionSchedule();updateLeisureFields();return;}
+    const sort=event.target.closest('[data-leisure-sort]');if(sort){const key=sort.dataset.leisureSort;leisureListSort=leisureListSort.key===key?{key,dir:leisureListSort.dir==='asc'?'desc':'asc'}:{key,dir:'asc'};renderLeisure();return;}
+    const undo=event.target.closest('[data-undo-leisure-complete]');if(undo){undoLeisureAutoComplete();return;}
+    const toggle=event.target.closest('[data-toggle-action]');if(toggle)toggleAction(toggle.dataset.toggleAction);
+  });
+  document.addEventListener('click',event=>{if(event.target.closest('[data-leisure-status-menu]')||event.target.closest('[data-leisure-status-toggle]'))return;$$('[data-leisure-status-menu]').forEach(menu=>menu.classList.add('hidden'));$$('[data-leisure-status-toggle]').forEach(button=>button.setAttribute('aria-expanded','false'));});
+  document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;$$('[data-leisure-status-menu]').forEach(menu=>menu.classList.add('hidden'));$$('[data-leisure-status-toggle]').forEach(button=>button.setAttribute('aria-expanded','false'));});
+  $('#leisure-undo-banner').addEventListener('click',event=>{if(event.target.closest('[data-undo-leisure-complete]'))undoLeisureAutoComplete();});
+  $('#leisure-list-filters').addEventListener('input',event=>{if(event.target.id==='leisure-filter-search'){leisureListFilter.search=event.target.value;renderLeisure();}});
+  $('#leisure-list-filters').addEventListener('change',event=>{if(event.target.id==='leisure-filter-status')leisureListFilter.status=event.target.value;else if(event.target.id==='leisure-filter-type')leisureListFilter.type=event.target.value;else return;renderLeisure();});
+  $('#leisure-clear-filters').onclick=()=>{leisureListFilter={search:'',status:'',type:''};renderLeisure();};
+  $('#close-leisure-focus').onclick=()=>$('#leisure-focus-dialog').close();
+  $('#leisure-focus-edit').onclick=()=>{const id=activeLeisureId;$('#leisure-focus-dialog').close();openActionDialog(id,'',false,true);};
+  $('#leisure-focus-add-episode').onclick=()=>{if(activeLeisureId)openLeisureEpisodeDialog(activeLeisureId);};
+  $('#leisure-focus-undo-complete').onclick=()=>undoLeisureAutoComplete();
+  $('#leisure-focus-schedule').onclick=()=>{if(activeLeisureId){scheduleLeisureItem(activeLeisureId);renderLeisureFocus();}};
+  $('#leisure-focus-dialog').addEventListener('click',event=>{const status=event.target.closest('[data-leisure-focus-status]');if(status){changeLeisureStatus(activeLeisureId,status.dataset.leisureFocusStatus);return;}const open=event.target.closest('[data-leisure-focus-open]');if(open){openLeisureFocus(open.dataset.leisureFocusOpen);return;}const editEpisode=event.target.closest('[data-edit-leisure-episode]');if(editEpisode){openLeisureEpisodeDialog(activeLeisureId,'',editEpisode.dataset.editLeisureEpisode);return;}const deleteEpisode=event.target.closest('[data-delete-leisure-episode]');if(deleteEpisode){deleteLeisureEpisode(deleteEpisode.dataset.deleteLeisureEpisode);return;}});
+  $('#leisure-focus-dialog').addEventListener('change',event=>{const started=event.target.closest('[data-leisure-focus-started]'),finished=event.target.closest('[data-leisure-focus-finished]');if(!started&&!finished)return;const action=state.actions.find(entry=>entry.id===activeLeisureId&&!entry.deleted);if(!action)return;const startedValue=started?leisureDateOnly(started.value):leisureStartedDate(action),finishedValue=finished?leisureDateOnly(finished.value):leisureFinishedDate(action);if(startedValue&&finishedValue&&finishedValue<startedValue){toast('A conclusão não pode ser anterior ao início.');renderLeisureFocus();return;}if(started){action.startedAt=startedValue;action.updatedAt=stamp();if(action.seasonOf)syncLeisureSeriesCompletion(action.seasonOf);pushActionHistory(action,'Início atualizado','updated',action.updatedAt);}if(finished){if(finishedValue)setLeisureStatus(action.id,'done',{date:finishedValue});else setLeisureStatus(action.id,leisureReopenStatus(action));}saveLocal();renderLeisure();renderLeisureFocus();renderPlanner();});
+  $('#leisure-focus-dialog').addEventListener('close',()=>{activeLeisureId=null;});
+  $('#leisure-episode-form').addEventListener('submit',saveLeisureEpisode);
+  $('#leisure-episode-save-next').onclick=()=>saveLeisureEpisode(null,true);
+  $('#delete-leisure-episode').onclick=()=>deleteLeisureEpisode($('#leisure-episode-id').value);
   $('#add-action-area').onclick=()=>openActionAreaDialog();
   $('#action-area-form').addEventListener('submit',saveActionArea);$('#delete-action-area').onclick=deleteActionArea;
   $('#action-area-list').addEventListener('click',event=>{const move=event.target.closest('[data-move-action-area]');if(move){moveActionArea(move.dataset.areaId,move.dataset.moveActionArea);return;}const edit=event.target.closest('[data-edit-action-area]');if(edit)openActionAreaDialog(edit.dataset.editActionArea);});
@@ -6783,6 +7272,10 @@
   $('#action-regular-backlog').onchange=updateActionSchedule;
   $('#action-leisure-type').onchange=updateLeisureFields;
   $('#action-leisure-backlog').onchange=updateLeisureFields;
+  $('#action-series-seasons').onchange=updateLeisureFields;
+  $('#action-series-episode-count').onchange=updateLeisureFields;
+  $('#action-leisure-status').onchange=()=>{const status=$('#action-leisure-status').value;$('#action-completed').checked=status==='done';if(status!=='done')$('#action-finished-at').value='';else if(!$('#action-finished-at').value)$('#action-finished-at').value=isoToday();};
+  $('#action-finished-at').onchange=()=>{if($('#action-finished-at').value){$('#action-leisure-status').value='done';$('#action-completed').checked=true;}else if($('#action-leisure-status').value==='done'){$('#action-leisure-status').value='in-progress';$('#action-completed').checked=false;}};
   $('#action-parent').onchange=updateLeisureFields;
   $('#leisure-type-form').addEventListener('submit',saveLeisureType);$('#delete-leisure-type').onclick=deleteLeisureType;$('#add-leisure-type').onclick=()=>openLeisureTypeDialog();
   $('#leisure-type-list').addEventListener('click',event=>{const move=event.target.closest('[data-move-leisure-type]');if(move){moveLeisureType(move.dataset.leisureTypeId,move.dataset.moveLeisureType);return;}const edit=event.target.closest('[data-edit-leisure-type]');if(edit)openLeisureTypeDialog(edit.dataset.editLeisureType);});
@@ -6967,9 +7460,9 @@
     if(event.target.closest('[data-open-action-week]')){openActionsWeek();return;}
     if(event.target.closest('[data-open-routine-day]')){setSection('routines');setView('day');window.scrollTo({top:0,behavior:'smooth'});return;}
     if(event.target.closest('[data-open-task-day]')){setSection('tasks');setTaskView('day');window.scrollTo({top:0,behavior:'smooth'});return;}
-    const routine=event.target.closest('[data-planner-routine]'),task=event.target.closest('[data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(routine)openFocusRoutine(routine.dataset.plannerRoutine);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskOverdueDate||selectedDate);else if(action)openActionFocus(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.openLeisure,'',false,true);else if(occurrence)openOccurrenceFocusFromElement(occurrence,selectedDate);
+    const routine=event.target.closest('[data-planner-routine]'),task=event.target.closest('[data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(routine)openFocusRoutine(routine.dataset.plannerRoutine);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskOverdueDate||selectedDate);else if(action)openActionFocus(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openLeisureFocus(leisure.dataset.openLeisure);else if(occurrence)openOccurrenceFocusFromElement(occurrence,selectedDate);
   });
-  $('#planner-timeline').addEventListener('click',event=>{const routine=event.target.closest('[data-timeline-routine]'),task=event.target.closest('[data-timeline-task]'),action=event.target.closest('[data-timeline-action]'),study=event.target.closest('[data-timeline-study]'),leisure=event.target.closest('[data-timeline-leisure]');if(routine)openFocusRoutine(routine.dataset.timelineRoutine);else if(task)openTaskFocus(task.dataset.timelineTask);else if(action)openActionFocus(action.dataset.timelineAction);else if(study)openActionDialog(study.dataset.timelineStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.timelineLeisure,'',false,true);});
+  $('#planner-timeline').addEventListener('click',event=>{const routine=event.target.closest('[data-timeline-routine]'),task=event.target.closest('[data-timeline-task]'),action=event.target.closest('[data-timeline-action]'),study=event.target.closest('[data-timeline-study]'),leisure=event.target.closest('[data-timeline-leisure]');if(routine)openFocusRoutine(routine.dataset.timelineRoutine);else if(task)openTaskFocus(task.dataset.timelineTask);else if(action)openActionFocus(action.dataset.timelineAction);else if(study)openActionDialog(study.dataset.timelineStudy,'',true);else if(leisure)openLeisureFocus(leisure.dataset.timelineLeisure);});
   for(const selector of ['#planner-secondary-grid','#task-day-list'])$(selector).addEventListener('click',event=>{
     if(event.target.closest('[data-open-action-week]')){openActionsWeek();return;}
     if(event.target.closest('[data-open-task-day]')){setSection('tasks');setTaskView('day');window.scrollTo({top:0,behavior:'smooth'});return;}
@@ -6983,7 +7476,7 @@
   for(const selector of ['#task-month-grid','#task-annual-grid'])$(selector).addEventListener('click',event=>{const month=event.target.closest('[data-open-task-month]');if(month){selectedTaskMonth=month.dataset.openTaskMonth;setTaskView('month');return;}const button=event.target.closest('[data-edit-task]');if(button)openTaskDialog(button.dataset.editTask);});
   $('#task-annual-grid').addEventListener('click',event=>{if(!event.target.closest('[data-toggle-task-annual-monthly]'))return;taskAnnualMonthlyHidden=!taskAnnualMonthlyHidden;renderTaskAnnual();});
   $('#task-calendar-grid').addEventListener('click',event=>{const task=event.target.closest('[data-task-calendar-task-date][data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskCalendarTaskDate,true);return;}const day=event.target.closest('[data-task-calendar-date]');if(day){setSelectedDate(day.dataset.taskCalendarDate);setTaskView('day');window.scrollTo({top:0,behavior:'smooth'});}});
-  $('#weekly-grid').addEventListener('click',event=>{const day=event.target.closest('[data-weekly-open-date]'),routine=event.target.closest('[data-weekly-routine]'),task=event.target.closest('[data-task-week-date][data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(day){setSelectedDate(day.dataset.weeklyOpenDate);setSection('planner');window.scrollTo({top:0,behavior:'smooth'});}else if(routine)openFocusRoutine(routine.dataset.weeklyRoutine,routine.dataset.weeklyRoutineDate);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskWeekDate,true);else if(action)openActionFocus(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openActionDialog(leisure.dataset.openLeisure,'',false,true);else if(occurrence)openOccurrenceFocusFromElement(occurrence);});
+  $('#weekly-grid').addEventListener('click',event=>{const day=event.target.closest('[data-weekly-open-date]'),routine=event.target.closest('[data-weekly-routine]'),task=event.target.closest('[data-task-week-date][data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(day){setSelectedDate(day.dataset.weeklyOpenDate);setSection('planner');window.scrollTo({top:0,behavior:'smooth'});}else if(routine)openFocusRoutine(routine.dataset.weeklyRoutine,routine.dataset.weeklyRoutineDate);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskWeekDate,true);else if(action)openActionFocus(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openLeisureFocus(leisure.dataset.openLeisure);else if(occurrence)openOccurrenceFocusFromElement(occurrence);});
   $('#task-focus-complete').onchange=event=>mutateTaskDay(day=>{const task=day.tasks[activeTaskId];if(task&&task.kind!=='block'&&!taskIsConsultation(task)){task.done=event.target.checked;task.doneTouched=true;task.doneChangedAt=stamp();}});
   $('#task-focus-remove-day').onclick=()=>{if(activeTaskId)removeTaskFromDay(activeTaskId,activeTaskDate||selectedDate);};
   $('#task-focus-postpone').onclick=()=>{
