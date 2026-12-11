@@ -457,6 +457,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Estado inicial e migrações | `js/ancora-state.js` → `makeSeed`, `ensurePlannerData`, `plannerNeedsUpgrade`, `normalizeMeasurement` |
 | Domínio de tarefas | `js/ancora-tasks.js` → `taskIsScheduled`, `ensureTaskDay`, `taskOccurrenceStatus`, `overdueTaskOccurrences`, `taskPostponementHistory` |
 | Renderização de tarefas | `js/render/tasks.js` → `taskRow`, `taskGroup`, `taskManageTableHtml`, `taskPlanningCard` |
+| Telas de tarefas | `js/render/tasks-views.js` → `renderTaskWeekly`, `renderTaskMonthly`, `renderTaskAnnual`, `renderTaskCalendar` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
