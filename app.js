@@ -1,13 +1,13 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
     monthWeekLabel, monthWeekHasFourDays, monthlyWeeksFor, weekDates, dateKeyOffset,
   } = window.AncoraCore;
   const {
-    PROGRESS_ORIGIN_META, projectValue, progressAverage, progressResult,
+    PROGRESS_ORIGIN_META, projectValue, progressAverage, progressLabel, progressResult,
     projectStatusClass, statusIsFinal, progressMonthKeyValue, shiftProgressMonth,
     recurringWeightedValues, recurringTaskProgress, recurringMonthValues,
   } = window.AncoraProgress;
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v369';
+  const APP_VERSION = 'v370';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -314,6 +314,25 @@
     refreshColorPalettes();
   }
   const MENU_ICON_DEFAULTS = new Map($$('.sidebar-link[data-section]').map(link=>[link.dataset.section,link.querySelector('span')?.textContent.trim()||'•']));
+  const projectMonthKey=date=>String(date||isoToday()).slice(0,7).replace('-','');
+  const habits=window.AncoraHabits.createHabits({
+    isoToday,progressMonthLabel,progressMonthKeyValue,shiftProgressMonth,projectMonthKey,
+    projectMonthClosed:(...args)=>progressEngine.projectMonthClosed(...args),
+    resolveProgress:(...args)=>progressEngine.resolveProgress(...args),
+    projectList,
+  });
+  const {
+    defaultHabitTarget,habitTargetOf,taskIsQuantityHabit,habitUnitOf,habitQuantityTargetOf,
+    habitQuantityPeriodOf,habitQuantityPeriodShort,habitQuantityTargetLabel,habitAmountValue,
+    habitAmountLabel,habitQuantityAmount,habitQuantityMonthAmount,habitQuantityDaysInMonth,
+    habitQuantityDailyTarget,habitQuantityExpected,habitQuantityWeekStats,taskTypeIsHabit,
+    taskIsHabit,activeHabits,habitDoneOn,habitMonthStats,habitProgress,habitHistoryPercent,
+    habitMonthDetail,habitConsistencyStats,
+  }=habits;
+  const recurrence=window.AncoraRecurrence.createRecurrence({
+    safeDate,isoToday,monthWeekRange,TASK_FREQUENCY_MONTHS,MONTHLY_TASK_FREQUENCIES,taskIsHabit,
+  });
+  const {projectTaskScheduleDates,projectTaskNextDate}=recurrence;
   let state = loadState();
   restoreLocalMeasurementBackup();
   let selectedDate = isoToday();
@@ -357,6 +376,13 @@
   let ignoreStudyClickUntil = 0;
   let ignoreLeisureClickUntil = 0;
   let selectedStudyMonth = isoToday().slice(0,7), selectedStudyWeekDate = isoToday();
+  const { studyActions, studyCard, renderStudies } = window.AncoraStudies.createStudies({
+    getState: () => state,
+    getView: () => ({ view: studyView, hideCompleted: hideCompletedStudies, month: selectedStudyMonth, week: selectedStudyWeekDate }),
+    isoToday, weekDates, fmtDate, escapeHTML, monthWeekLabel, MONTH_WEEK_OPTIONS,
+    actionIsScheduled, actionMonth, actionWeek, actionParent,
+    renderCatalogSchedule, $, $$,
+  });
   let leisureView = 'annual';
   let selectedLeisureMonth = isoToday().slice(0,7), selectedLeisureWeekDate = isoToday();
   let selectedOccurrenceMonth = isoToday().slice(0,7);
@@ -2850,8 +2876,6 @@
     if(action.study){openActionDialog(action.id,'',true);return;}
     activeActionId=id;renderActionFocus();if(!$('#action-focus-dialog').open)$('#action-focus-dialog').showModal();
   }
-  function studyActions(){return state.actions.filter(action=>!action.deleted&&action.study);}
-  function studyCard(action,options={}){const drag=options.drag===true?` draggable="true" data-drag-study="${escapeHTML(action.id)}"`:'';return `<div class="weekly-action study-item${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}"${drag} style="--action-color:${escapeHTML(action.color||'#8e7cae')}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}">${action.completed?'✓':'○'}</button><button type="button" data-edit-study="${escapeHTML(action.id)}">${action.icon?`${escapeHTML(action.icon)} `:''}${escapeHTML(action.title)}${action.parentId?`<small>↳ ${escapeHTML(actionParent(action)?.title||'Matéria')}</small>`:''}${action.schedule==='month'&&action.week?`<small>${escapeHTML(monthWeekLabel(action.week))}</small>`:''}</button></div>`;}
   function renderCatalogSchedule(items,target,label,editAttr,options={}){
     releaseTopScrolls($(target));
     const dates=weekDates(label==='Lazer'?selectedLeisureWeekDate:selectedStudyWeekDate),month=label==='Lazer'?selectedLeisureMonth:selectedStudyMonth;
@@ -2888,20 +2912,6 @@
     $(target).innerHTML=`<h3 class="action-period-title">${year}</h3><div class="action-month-board" role="region" aria-label="${label} por mês" tabindex="0">${columns}</div>`;
     if(annualNavigation){const container=$(target),board=container?.querySelector('.action-month-board'),selected=board?.querySelector('.action-month-column.is-selected');if(board&&selected)board.scrollLeft=Math.max(0,selected.offsetLeft-board.offsetLeft-12);}
     setupTopScroll($(target)?.querySelector('.action-month-board'));
-  }
-  function renderStudies(){
-    const studies=studyActions(), subjects=studies.filter(item=>!item.parentId), children=studies.filter(item=>item.parentId);
-    const completedToggle=$('#study-toggle-completed'),supportsCompletedToggle=studyView!=='list';
-    completedToggle.classList.toggle('hidden',!supportsCompletedToggle);
-    completedToggle.setAttribute('aria-pressed',String(hideCompletedStudies));
-    $('#study-toggle-completed-label').textContent=hideCompletedStudies?'Mostrar concluídas':'Ocultar concluídas';
-    const viewStudies=supportsCompletedToggle&&hideCompletedStudies?studies.filter(item=>!item.completed):studies;
-    $$('.study-tab').forEach(button=>{const active=button.dataset.studyView===studyView;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
-    $('.study-month-navigator').classList.toggle('hidden',studyView==='list'||studyView==='week');$('.study-week-navigator').classList.toggle('hidden',studyView!=='week');
-    $('#study-month').value=selectedStudyMonth;$('#study-week-date').value=selectedStudyWeekDate;$('#study-current-month').classList.toggle('hidden',selectedStudyMonth===isoToday().slice(0,7));$('#study-week-today').classList.toggle('hidden',weekDates(selectedStudyWeekDate).includes(isoToday()));
-    if(studyView!=='list'){renderCatalogSchedule(viewStudies,'#studies-content','Estudos','data-edit-study',{annualNavigation:true,unscheduledColumn:true});return;}
-    const body=studyView==='list'?subjects.map(subject=>`<article class="study-subject-card"><div class="study-subject-head"><span class="project-icon">${escapeHTML(subject.icon||'✎')}</span><div><strong>${escapeHTML(subject.title)}</strong><small>${children.filter(item=>item.parentId===subject.id).length} tópicos</small></div><button type="button" class="small-edit" data-edit-study="${escapeHTML(subject.id)}">Editar</button></div><div class="study-topic-list">${children.filter(item=>item.parentId===subject.id).map(studyCard).join('')||'<p class="planner-empty">Nenhum tópico cadastrado.</p>'}</div><button type="button" class="secondary-button study-add-topic" data-add-study-topic="${escapeHTML(subject.id)}">＋ Novo tópico</button></article>`).join('')||'<div class="empty-state"><h3>Seus estudos começam aqui</h3><p>Cadastre uma matéria e distribua seus tópicos ao longo do tempo.</p></div>':studyView==='week'?`<h3 class="action-period-title">${escapeHTML(fmtDate(weekDates(selectedStudyWeekDate)[0],{day:'numeric',month:'short'}))} a ${escapeHTML(fmtDate(weekDates(selectedStudyWeekDate)[6],{day:'numeric',month:'short',year:'numeric'}))}</h3><div class="study-week-list">${weekDates(selectedStudyWeekDate).map(date=>{const entries=studies.filter(item=>actionIsScheduled(item,date));return `<section><h4>${escapeHTML(fmtDate(date,{weekday:'long',day:'numeric',month:'short'}))}</h4>${entries.map(studyCard).join('')||'<p class="planner-empty">Nenhum tópico planejado.</p>'}</section>`}).join('')}</div>`:studyView==='monthly'?`<h3 class="action-period-title">${escapeHTML(fmtDate(`${selectedStudyMonth}-01`,{month:'long',year:'numeric'}))}</h3><div class="study-month-grid">${MONTH_WEEK_OPTIONS.map(week=>`<section><h4>${escapeHTML(monthWeekLabel(week))}</h4>${studies.filter(item=>actionMonth(item)===selectedStudyMonth&&actionWeek(item)===week).map(studyCard).join('')||'<p class="planner-empty">Nenhum tópico.</p>'}</section>`).join('')}</div>`:`<h3 class="action-period-title">${selectedStudyMonth.slice(0,4)}</h3><div class="action-month-board study-annual-board">${Array.from({length:12},(_,i)=>{const month=`${selectedStudyMonth.slice(0,4)}-${String(i+1).padStart(2,'0')}`,entries=studies.filter(item=>actionMonth(item)===month);return `<section class="action-month-column"><header><span class="annual-month-label">${escapeHTML(fmtDate(`${month}-01`,{month:'short'}))}</span><b>${entries.length}</b></header><div class="action-card-list">${entries.map(studyCard).join('')||'<p class="planner-empty">—</p>'}</div></section>`}).join('')}</div>`;
-    $('#studies-content').innerHTML=body;
   }
   function leisureActions(){return state.actions.filter(action=>!action.deleted&&action.leisure);}
   function orderedLeisureTypes(){return (state.leisureTypes||[]).filter(type=>!type.deleted).sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||a.name.localeCompare(b.name,'pt-BR'));}
@@ -4675,15 +4685,13 @@
     toast('Configurações salvas.');
   }
   function saveDailyViewGroups(event){event.preventDefault();persistDailyViewGroups();}
-  let projectView='progress',selectedProjectHistoryId='',projectMonthEditMode=false,selectedProjectCalendarMonth=isoToday().slice(0,7),selectedProjectMonth=isoToday().slice(0,7),activeProjectId='',expandedProjectTasks=new Set(),selectedHabitWeekDate=isoToday(),selectedHabitMonth=isoToday().slice(0,7),activeHabitId='',activeHabitProjectId='',projectMonthNoteTimer=null,showGanttTasks=true,ganttGroup='month',projectGanttScrollLeft=0,lastClosedProjectMonthCache={stamp:'',value:''},activeProjectTaskId='',activeProjectTaskProjectId='',selectedProjectActivityMonth=isoToday().slice(0,7);
+  let projectView='progress',selectedProjectHistoryId='',projectMonthEditMode=false,selectedProjectCalendarMonth=isoToday().slice(0,7),selectedProjectMonth=isoToday().slice(0,7),activeProjectId='',expandedProjectTasks=new Set(),selectedHabitWeekDate=isoToday(),selectedHabitMonth=isoToday().slice(0,7),activeHabitId='',activeHabitProjectId='',projectMonthNoteTimer=null,showGanttTasks=true,ganttGroup='month',projectGanttScrollLeft=0,activeProjectTaskId='',activeProjectTaskProjectId='',selectedProjectActivityMonth=isoToday().slice(0,7);
   const projectHistoryEditTargets=new Set(),projectHistorySnapshots=new Map();
   const collapsedRecurringTasks=new Set();
   const collapsedProjectHistory=new Set();
   const projectNoteDirty=new Set();
   const projectOpenNoteMonths=new Set(),projectExtraNoteMonths=new Set();
   const openProjects=new Set();
-  const PROJECT_EXCLUDED_STATUSES=new Set(['Remodelada','Descartada']);
-  const projectMonthKey=date=>String(date||isoToday()).slice(0,7).replace('-','');
   function projectList(){return state.projects.filter(project=>!project.deleted);}
   function projectAreaName(project){return project?actionAreaName(project):'';}
   function projectArea(project){return state.actionAreas.find(area=>area.id===project?.areaId&&!area.deleted)||null;}
@@ -4701,252 +4709,37 @@
     return `<span class="progress-origin is-${escapeHTML(meta.tone)}${options.className?` ${options.className}`:''}" title="${escapeHTML(result.detail||meta.detail)}">${escapeHTML(label)}</span>`;
   }
   function progressMonthLabel(value){const key=progressMonthKeyValue(value);return /^\d{4}-\d{2}$/.test(key)?fmtDate(`${key}-01`,{month:'long',year:'numeric'}):String(value||'');}
-  function isStoredRecurringAutoValue(owner,monthKey,stored){
-    const key=progressMonthKeyValue(monthKey);
-    if(!owner?.recurring||projectMonthClosed(key)||key>=isoToday().slice(0,7)||stored===null)return false;
-    const simple=progressAverage(recurringMonthValues(owner,key));
-    return simple!==null&&Math.abs(simple-stored)<0.001;
-  }
-  function finalProgressResult(owner,status,scope,monthKey){
-    const completion=completionPeriod(owner),value=finalStatusProgress(owner,status),detail=status==='Concluída'?'Concluída: 100% automático.':`${status}: progresso replicado do encerramento${completion?` (${progressMonthLabel(completion)})`:''}.`;
-    if(value===null)return progressResult(null,'empty',scope,{monthKey,detail:`${status}: sem progresso registrado para replicar.`});
-    return progressResult(value,'final',scope,{monthKey,detail});
-  }
-  function resolveCurrentProgress(owner,isProject,scope='global',skipStandBy=false){
-    const currentMonth=isoToday().slice(0,7);
-    if(projectStatusClass(owner.status)==='concluida')return progressResult(100,'final',scope,{detail:'Concluída: 100% automático.'});
-    if(!skipStandBy&&projectStatusClass(owner.status)==='stand-by'){
-      const source=standBySourceMonth(owner,currentMonth);
-      if(source){
-        const carried=resolveMonthProgress(owner,isProject,{monthKey:source,skipStandBy:true});
-        if(carried.value!==null)return progressResult(carried.value,'standby',scope,{monthKey:currentMonth,detail:`Stand-by: usa o valor de ${progressMonthLabel(source)}.`});
-      }
-      return progressResult(null,'empty',scope,{monthKey:currentMonth,detail:'Stand-by sem valor herdado.'});
-    }
-    if(!isProject){
-      const frozen=finalStatusForMonth(owner,currentMonth);
-      if(frozen)return finalProgressResult(owner,frozen,scope,currentMonth);
-      if(taskIsHabit(owner)){
-        const consistency=habitConsistencyStats(owner);
-        return consistency.percent===null?progressResult(null,'empty',scope,{monthKey:currentMonth,detail:consistency.detail}):progressResult(consistency.percent,'habit-consistency',scope,{monthKey:currentMonth,detail:consistency.detail});
-      }
-      if(owner.recurring){
-        const measured=recurringWeightedValues(owner),value=recurringTaskProgress(owner);
-        return value===null?progressResult(null,'empty',scope,{monthKey:currentMonth,detail:'Sem ocorrências medidas e sem progresso manual.'}):progressResult(value,'recurring-global',scope,{monthKey:currentMonth,detail:measured.length?`Média ponderada de ${measured.length} ${measured.length===1?'ocorrência medida':'ocorrências medidas'} (pesos 3/2/1).`:'Sem ocorrências medidas; usa o progresso manual.'});
-      }
-      const manual=projectValue(owner.progress);
-      return manual===null?progressResult(null,'empty',scope,{monthKey:currentMonth,detail:'Sem progresso manual nem ocorrências medidas.'}):progressResult(manual,'manual',scope,{monthKey:currentMonth});
-    }
-    if(isProject){const frozen=finalStatusForMonth(owner,currentMonth);if(frozen)return finalProgressResult(owner,frozen,scope,currentMonth);}
-    if(owner.progress!==null&&owner.progress!==undefined&&owner.progress!=='')return progressResult(projectValue(owner.progress),'manual',scope,{monthKey:currentMonth});
-    const values=owner.tasks.filter(task=>!task.deleted&&ownerExistsInMonth(task,currentMonth)&&!PROJECT_EXCLUDED_STATUSES.has(task.status)).map(task=>resolveCurrentProgress(task,false,scope).value).filter(value=>value!==null);
-    return values.length?progressResult(progressAverage(values),'average',scope,{monthKey:currentMonth,detail:`Média simples de ${values.length} ${values.length===1?'atividade com medição':'atividades com medição'}.`}):progressResult(null,'empty',scope,{monthKey:currentMonth});
-  }
-  function resolveMonthProgress(owner,isProject,options={}){
-    const monthKey=progressMonthKeyValue(options.monthKey||options.period||''),currentMonth=isoToday().slice(0,7);
-    if(!/^\d{4}-\d{2}$/.test(monthKey))return progressResult(null,'empty','month');
-    if(!ownerExistsInMonth(owner,monthKey))return progressResult(null,'empty','month',{monthKey,detail:'Item ainda não existia neste mês.'});
-    if(monthKey>currentMonth){const current=resolveCurrentProgress(owner,isProject,'month');return current.value===null?progressResult(null,'empty','month',{monthKey,detail:'Mês futuro sem previsão de progresso.'}):progressResult(current.value,'forecast','month',{monthKey,detail:`Previsão para ${progressMonthLabel(monthKey)}: ${current.detail}`});}
-    if(!options.skipStandBy&&isStandByProgressMonth(owner,monthKey)){
-      const source=standBySourceMonth(owner,monthKey);
-      if(source){
-        const carried=resolveMonthProgress(owner,isProject,{monthKey:source,skipStandBy:true});
-        if(carried.value!==null)return progressResult(carried.value,'standby','month',{monthKey,detail:`Stand-by: usa o valor de ${progressMonthLabel(source)}.`});
-      }
-      return progressResult(null,'empty','month',{monthKey,detail:'Stand-by sem valor herdado.'});
-    }
-    if(monthKey===currentMonth&&projectStatusClass(owner.status)==='concluida')return progressResult(100,'final','month',{monthKey,detail:'Concluída: 100% automático.'});
-    const final=finalStatusForMonth(owner,monthKey);
-    if(final)return finalProgressResult(owner,final,'month',monthKey);
-    const period=projectMonthKey(monthKey);
-    if(!isProject){
-      if(taskIsHabit(owner)&&monthKey===currentMonth&&!projectMonthClosed(monthKey)){
-        const stats=habitMonthStats(owner,monthKey);
-        return stats.percent===null?progressResult(null,'empty','month',{monthKey,detail:habitMonthDetail(stats,monthKey)}):progressResult(stats.percent,'habit','month',{monthKey,detail:habitMonthDetail(stats,monthKey)});
-      }
-      if(owner.recurring&&!taskIsHabit(owner)&&monthKey>=currentMonth&&!projectMonthClosed(monthKey)){
-        const current=resolveCurrentProgress(owner,false,'month');
-        return{...current,scope:'month',monthKey,detail:`Mês aberto: ${current.detail}`};
-      }
-      const recordedValue=projectValue(owner.history?.[period]),recorded=recordedValue!==null&&!isStoredRecurringAutoValue(owner,monthKey,recordedValue)?recordedValue:null;
-      if(recorded!==null)return progressResult(recorded,projectMonthClosed(monthKey)?'snapshot':'recorded','month',{monthKey,detail:projectMonthClosed(monthKey)?`Snapshot salvo no fechamento de ${progressMonthLabel(monthKey)}.`:`Valor registrado para ${progressMonthLabel(monthKey)}.`});
-      if(projectMonthFrozen(monthKey))return progressResult(null,'empty','month',{monthKey,detail:projectMonthFrozenDetail(monthKey)});
-      if(taskIsHabit(owner)){
-        const stats=habitMonthStats(owner,monthKey);
-        return stats.percent===null?progressResult(null,'empty','month',{monthKey,detail:habitMonthDetail(stats,monthKey)}):progressResult(stats.percent,'habit','month',{monthKey,detail:habitMonthDetail(stats,monthKey)});
-      }
-      if(monthKey<currentMonth&&owner.recurring){
-        const measured=recurringWeightedValues(owner,monthKey);
-        if(measured.length){
-          const monthValue=recurringTaskProgress(owner,monthKey),globalValue=recurringTaskProgress(owner);
-          return progressResult(monthValue,'recurring-month','month',{monthKey,globalValue,detail:`Mês ponderado até ${progressMonthLabel(monthKey)}: ${progressLabel(monthValue)} com ${measured.length} ${measured.length===1?'ocorrência':'ocorrências'} até o mês (pesos 3/2/1; ocorrências posteriores não entram). Global atual: ${progressLabel(globalValue)}.`});
-        }
-      }
-      const monthStatus=ownerStatusForMonth(owner,monthKey),skipForStatus=options.skipStandBy||(projectStatusClass(monthStatus)==='em-andamento'&&projectStatusClass(owner?.status)!=='em-andamento');
-      if(monthKey>=currentMonth)return resolveCurrentProgress(owner,false,'month',skipForStatus);
-      return progressResult(null,'empty','month',{monthKey});
-    }
-    const recorded=projectValue(owner.history?.[period]);
-    if(recorded!==null)return progressResult(recorded,projectMonthClosed(monthKey)?'snapshot':'recorded','month',{monthKey,detail:projectMonthClosed(monthKey)?`Snapshot salvo no fechamento de ${progressMonthLabel(monthKey)}.`:`Valor registrado para ${progressMonthLabel(monthKey)}.`});
-    if(projectMonthFrozen(monthKey))return progressResult(null,'empty','month',{monthKey,detail:projectMonthFrozenDetail(monthKey)});
-    if(monthKey===currentMonth){const manual=projectValue(owner.progress);if(manual!==null)return progressResult(manual,'manual','month',{monthKey,detail:`Progresso manual do projeto em ${progressMonthLabel(monthKey)}.`});}
-    const included=owner.tasks.filter(task=>!task.deleted&&ownerExistsInMonth(task,monthKey)&&!PROJECT_EXCLUDED_STATUSES.has(taskStatusForMonth(task,monthKey))).map(task=>({task,result:projectTaskCalcResult(task,monthKey)})).filter(item=>item.result.value!==null),values=included.map(item=>item.result.value),habitConsistencyIncluded=included.some(item=>taskIsHabit(item.task)&&item.result.origin==='habit-consistency');
-    if(values.length)return progressResult(progressAverage(values),'average','month',{monthKey,detail:`Média de ${values.length} ${values.length===1?'atividade com medição':'atividades com medição'} em ${progressMonthLabel(monthKey)}${habitConsistencyIncluded?' (hábitos pela consistência 3m)':''}.`});
-    const monthStatus=ownerStatusForMonth(owner,monthKey),skipForStatus=options.skipStandBy||(projectStatusClass(monthStatus)==='em-andamento'&&projectStatusClass(owner?.status)!=='em-andamento');
-    if(monthKey>=currentMonth)return resolveCurrentProgress(owner,true,'month',skipForStatus);
-    return progressResult(null,'empty','month',{monthKey});
-  }
-  function resolveHistoryProgress(owner,isProject,options={}){
-    const raw=String(options.period||''),monthKey=progressMonthKeyValue(raw),currentMonth=isoToday().slice(0,7);
-    if(/^\d{4}-\d{2}$/.test(monthKey)&&!ownerExistsInMonth(owner,monthKey))return progressResult(null,'empty','history',{monthKey,detail:'Item ainda não existia neste mês.'});
-    if(!options.skipStandBy&&isStandByProgressMonth(owner,raw||monthKey)){
-      const source=standBySourceMonth(owner,raw||monthKey);
-      if(source){
-        const carried=resolveHistoryProgress(owner,isProject,{period:projectMonthKey(source),skipStandBy:true});
-        if(carried.value!==null)return progressResult(carried.value,'standby','history',{monthKey,detail:`Stand-by: usa o valor de ${progressMonthLabel(source)}.`});
-      }
-      return progressResult(null,'empty','history',{monthKey,detail:'Stand-by sem valor herdado.'});
-    }
-    if(monthKey===currentMonth&&projectStatusClass(owner?.status)==='concluida')return progressResult(100,'final','history',{monthKey,detail:'Concluída: 100% automático.'});
-    const final=finalStatusForMonth(owner,raw||monthKey);
-    if(final)return finalProgressResult(owner,final,'history',monthKey);
-    if(!isProject){
-      if(taskIsHabit(owner)&&monthKey===currentMonth&&!projectMonthClosed(monthKey)){
-        const stats=habitMonthStats(owner,monthKey);
-        return stats.percent===null?progressResult(null,'empty','history',{monthKey,detail:habitMonthDetail(stats,monthKey)}):progressResult(stats.percent,'habit','history',{monthKey,detail:habitMonthDetail(stats,monthKey)});
-      }
-      if(monthKey===currentMonth&&!projectMonthClosed(monthKey)&&owner.recurring&&!taskIsHabit(owner)){const current=resolveCurrentProgress(owner,false,'history');return{...current,scope:'history',monthKey,detail:`Mês atual: ${current.detail}`};}
-      const recordedValue=projectValue(owner?.history?.[raw]),recorded=recordedValue!==null&&!isStoredRecurringAutoValue(owner,monthKey,recordedValue)?recordedValue:null;
-      if(recorded!==null)return progressResult(recorded,projectMonthClosed(monthKey)?'snapshot':'recorded','history',{monthKey,detail:projectMonthClosed(monthKey)?`Snapshot salvo no fechamento de ${progressMonthLabel(monthKey)}.`:`Valor registrado para ${progressMonthLabel(monthKey)}.`});
-      if(projectMonthFrozen(monthKey))return progressResult(null,'empty','history',{monthKey,detail:projectMonthFrozenDetail(monthKey)});
-      if(!/^\d{6}$/.test(raw))return progressResult(null,'empty','history',{monthKey});
-      if(monthKey>currentMonth)return progressResult(null,'empty','history',{monthKey,detail:'Mês futuro: ainda sem histórico.'});
-      if(taskIsHabit(owner)){
-        const habit=habitHistoryPercent(owner,monthKey);
-        if(habit!==null){const stats=habitMonthStats(owner,monthKey);return progressResult(habit,'habit','history',{monthKey,detail:habitMonthDetail(stats,monthKey)});}
-      }
-      if(owner.recurring){
-        const measured=recurringWeightedValues(owner,monthKey);
-        if(measured.length){
-          const monthValue=recurringTaskProgress(owner,monthKey),globalValue=recurringTaskProgress(owner);
-          return progressResult(monthValue,'recurring-month','history',{monthKey,globalValue,detail:`Mês ponderado até ${progressMonthLabel(monthKey)}: ${progressLabel(monthValue)} com ${measured.length} ${measured.length===1?'ocorrência':'ocorrências'} até o mês (pesos 3/2/1; ocorrências posteriores não entram). Global atual: ${progressLabel(globalValue)}.`});
-        }
-      }
-      return progressResult(null,'empty','history',{monthKey});
-    }
-    const recorded=projectValue(owner?.history?.[raw]);
-    if(recorded!==null)return progressResult(recorded,projectMonthClosed(monthKey)?'snapshot':'recorded','history',{monthKey,detail:projectMonthClosed(monthKey)?`Snapshot salvo no fechamento de ${progressMonthLabel(monthKey)}.`:`Valor registrado para ${progressMonthLabel(monthKey)}.`});
-    if(projectMonthFrozen(monthKey))return progressResult(null,'empty','history',{monthKey,detail:projectMonthFrozenDetail(monthKey)});
-    if(monthKey>currentMonth)return progressResult(null,'empty','history',{monthKey,detail:'Mês futuro: ainda sem histórico.'});
-    const result=resolveMonthProgress(owner,true,{monthKey});
-    return {...result,scope:'history'};
-  }
-  function resolveProgress(owner,options={}){
-    const mode=options.mode||'month',isProject=Array.isArray(owner?.tasks);
-    if(!owner)return progressResult(null,'empty',mode);
-    if(mode==='current')return resolveCurrentProgress(owner,isProject,'global',options.skipStandBy);
-    if(mode==='history')return resolveHistoryProgress(owner,isProject,options);
-    return resolveMonthProgress(owner,isProject,options);
-  }
-  function taskProgress(task){return resolveProgress(task,{mode:'current'}).value;}
-  function projectProgress(project){return resolveProgress(project,{mode:'current'}).value;}
-  function projectTaskCalcResult(task,monthKey){
-    if(!taskIsHabit(task))return resolveMonthProgress(task,false,{monthKey});
-    if(finalStatusForMonth(task,monthKey)||isStandByProgressMonth(task,monthKey))return resolveMonthProgress(task,false,{monthKey});
-    const stats=habitConsistencyStats(task,monthKey);
-    return stats.percent===null?progressResult(null,'empty','month',{monthKey,detail:stats.detail}):progressResult(stats.percent,'habit-consistency','month',{monthKey,detail:stats.detail});
-  }
-  function projectStatus(project){return project.status||'Em andamento';}
-  function ownerEndDate(owner){const own=String(owner?.endDate||'');if(own)return own;if(owner?.projectId){const project=state.projects.find(item=>item.id===owner.projectId);return String(project?.endDate||'');}return '';}
-  function ownerStartDate(owner){const own=String(owner?.startDate||'');if(own)return own;if(owner?.projectId){const project=state.projects.find(item=>item.id===owner.projectId);return String(project?.startDate||'');}return '';}
-  function ownerStartPeriod(owner){const value=ownerStartDate(owner);return /^\d{4}-\d{2}/.test(value)?value.slice(0,7).replace('-',''):'';}
-  function projectStartPeriod(project){const own=String(project?.startDate||'').slice(0,10);return /^\d{4}-\d{2}/.test(own)?own.slice(0,7).replace('-',''):'';}
-  function ownerStartPeriodForExistence(owner){
-    if(Array.isArray(owner?.tasks))return projectStartPeriod(owner);
-    const project=owner?.projectId?state.projects.find(item=>item.id===owner.projectId):null,projectStart=projectStartPeriod(project);
-    if(!projectStart)return '';
-    const own=String(owner?.startDate||'').slice(0,10),ownPeriod=/^\d{4}-\d{2}/.test(own)?own.slice(0,7).replace('-',''):'';
-    return ownPeriod&&ownPeriod>projectStart?ownPeriod:projectStart;
-  }
-  function ownerExistsInMonth(owner,monthKey){const start=ownerStartPeriodForExistence(owner);if(!start)return false;return start<=projectMonthKey(monthKey);}
-  function monthAfterCompletion(owner,monthKey){return Boolean(finalStatusForMonth(owner,monthKey));}
-  function currentConcluidaMonth(owner,monthKey){return progressMonthKeyValue(monthKey)===isoToday().slice(0,7)&&projectStatusClass(owner?.status)==='concluida'&&!isStandByProgressMonth(owner,monthKey);}
-  function completionPeriod(owner){const status=String(owner?.status||'');return statusIsFinal(status)&&/^\d{4}-\d{2}/.test(ownerEndDate(owner))?ownerEndDate(owner).slice(0,7).replace('-',''):'';}
-  function projectStatusForMonth(project,monthKey=selectedProjectMonth){
-    if(!ownerExistsInMonth(project,monthKey))return '';
-    const final=finalStatusForMonth(project,monthKey);if(final)return final;
-    const key=progressMonthKeyValue(monthKey),saved=project?.statusHistory?.[projectMonthKey(monthKey)];if(saved)return saved;
-    const lastClosed=lastClosedProjectMonth(),rawKey=projectMonthKey(key);
-    if(lastClosed&&projectMonthClosed(key)){const carried=lastRecordedStatusAtOrBefore(project,key);if(carried)return carried;}
-    if(lastClosed&&rawKey>lastClosed){
-      if(ownerEndDate(project))return projectStatus(project);
-      const carried=lastRecordedStatusAtOrBefore(project,lastClosed);
-      if(carried)return carried;
-    }
-    return key===isoToday().slice(0,7)?projectStatus(project):'';
-  }
-  function lastRecordedStatusAtOrBefore(owner,monthKey){
-    let key=progressMonthKeyValue(monthKey),guard=0;
-    const start=ownerStartPeriodForExistence(owner);
-    while(key&&guard++<240){
-      const status=finalStatusForMonth(owner,key)||owner?.statusHistory?.[projectMonthKey(key)];
-      if(status)return status;
-      if(start&&projectMonthKey(key)<=start)break;
-      key=shiftProgressMonth(key,-1);
-    }
-    return '';
-  }
-  function statusForMonthOnClose(owner,monthKey){
-    return ownerStatusForMonth(owner,monthKey)||lastRecordedStatusAtOrBefore(owner,monthKey)||(Array.isArray(owner?.tasks)?projectStatus(owner):(owner?.status||'Em andamento'));
-  }
+  const progressEngine=window.AncoraProgressEngine.createProgressEngine({
+    getState:()=>state,
+    getSelectedProjectMonth:()=>selectedProjectMonth,
+    isoToday,projectMonthKey,progressMonthLabel,progressMonthKeyValue,shiftProgressMonth,
+    projectStatusClass,statusIsFinal,projectValue,progressAverage,progressLabel,progressResult,
+    recurringWeightedValues,recurringTaskProgress,recurringMonthValues,
+    taskIsHabit,habitMonthStats,habitConsistencyStats,habitHistoryPercent,habitMonthDetail,
+  });
+  const {
+    PROJECT_EXCLUDED_STATUSES,isStoredRecurringAutoValue,finalProgressResult,
+    resolveCurrentProgress,resolveMonthProgress,resolveHistoryProgress,resolveProgress,
+    taskProgress,projectProgress,projectTaskCalcResult,projectStatus,
+    ownerEndDate,ownerStartDate,ownerStartPeriod,projectStartPeriod,ownerStartPeriodForExistence,
+    ownerExistsInMonth,monthAfterCompletion,currentConcluidaMonth,completionPeriod,
+    projectStatusForMonth,lastRecordedStatusAtOrBefore,statusForMonthOnClose,
+    finalStatusForMonth,finalStatusProgress,ownerStatusForMonth,isStandByProgressMonth,
+    standBySourceMonth,canRecalculateTaskHistory,completionEndDate,projectIsFinalized,
+    taskStatusForMonth,taskProgressForMonth,taskHistoryValue,projectHistoryValue,
+    recurringHistoryPercent,projectProgressForMonth,projectMonthPeriod,projectMonthClosed,
+    lastClosedProjectMonth,projectMonthEverClosed,projectMonthFrozen,projectMonthFrozenDetail,
+    projectCloseValue,taskCloseValue,
+  }=progressEngine;
   function projectMonthStatusTag(project,period){const status=projectStatusForMonth(project,period);if(!status)return'';return `<span class="project-status project-status-${projectStatusClass(status)} project-history-status" title="${escapeHTML(projectPeriodLabel(period))}: ${escapeHTML(status)}">${escapeHTML(status)}</span>`;}
-  function finalStatusForMonth(owner,monthKey){const status=String(owner?.status||'');if(!statusIsFinal(status))return'';const end=/^\d{4}-\d{2}/.test(ownerEndDate(owner))?ownerEndDate(owner).slice(0,7):'';if(!end)return'';const raw=String(monthKey||''),key=/^\d{6}$/.test(raw)?`${raw.slice(0,4)}-${raw.slice(4)}`:raw.slice(0,7);return /^\d{4}-\d{2}$/.test(key)&&key>end?status:'';}
-  function finalStatusProgress(owner,status){
-    if(status==='Concluída')return 100;
-    const period=completionPeriod(owner),history=owner?.history||{};
-    if(period){
-      const recorded=projectValue(history[period]);if(recorded!==null)return recorded;
-      const keys=Object.keys(history).filter(key=>/^\d{6}$/.test(key)&&key<=period).sort();
-      for(let index=keys.length-1;index>=0;index--){const value=projectValue(history[keys[index]]);if(value!==null)return value;}
-    }
-    return null;
-  }
-  function ownerStatusForMonth(owner,monthKey){return Array.isArray(owner?.tasks)?projectStatusForMonth(owner,monthKey):taskStatusForMonth(owner,monthKey);}
-  function isStandByProgressMonth(owner,value){const monthKey=progressMonthKeyValue(value);if(!/^\d{4}-\d{2}$/.test(monthKey))return false;return projectStatusClass(ownerStatusForMonth(owner,monthKey))==='stand-by';}
-  function standBySourceMonth(owner,value){let key=shiftProgressMonth(progressMonthKeyValue(value),-1),guard=0;while(key&&guard++<120){const standBy=projectStatusClass(ownerStatusForMonth(owner,key))==='stand-by',recorded=projectValue(owner?.history?.[projectMonthKey(key)]);if(standBy&&recorded===null){key=shiftProgressMonth(key,-1);continue;}return key;}return '';}
-  function canRecalculateTaskHistory(periodKey){
-    const raw=String(periodKey||'');if(!/^\d{6}$/.test(raw))return false;
-    const monthKey=`${raw.slice(0,4)}-${raw.slice(4)}`;
-    return monthKey===isoToday().slice(0,7)&&!projectMonthClosed(monthKey);
-  }
-  function completionEndDate(status,endDate){const value=String(endDate||'').trim();return value||(status==='Concluída'?isoToday():'');}
-  function projectIsFinalized(project){return statusIsFinal(projectStatus(project));}
   function projectStartLabel(project){const value=String(project?.startDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
   function projectEndLabel(project){const value=String(project?.endDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
   function taskStartLabel(task){const value=String(task?.startDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
   function taskEndLabel(task){const value=String(task?.endDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
-  function taskStatusForMonth(task,monthKey=selectedProjectMonth){
-    if(!ownerExistsInMonth(task,monthKey))return '';
-    const final=finalStatusForMonth(task,monthKey);if(final)return final;
-    const key=progressMonthKeyValue(monthKey),saved=task?.statusHistory?.[projectMonthKey(monthKey)];if(saved)return saved;
-    const lastClosed=lastClosedProjectMonth(),rawKey=projectMonthKey(key);
-    if(lastClosed&&projectMonthClosed(key)){const carried=lastRecordedStatusAtOrBefore(task,key);if(carried)return carried;}
-    if(lastClosed&&rawKey>lastClosed){
-      if(ownerEndDate(task))return task?.status||'Em andamento';
-      const carried=lastRecordedStatusAtOrBefore(task,lastClosed);
-      if(carried)return carried;
-    }
-    return key===isoToday().slice(0,7)?(task?.status||'Em andamento'):'';
-  }
   function taskMonthStatusTag(task,period){const status=taskStatusForMonth(task,period);if(!status)return'';return `<span class="project-status project-status-${projectStatusClass(status)} project-history-status" title="${escapeHTML(projectPeriodLabel(period))}: ${escapeHTML(status)}">${escapeHTML(status)}</span>`;}
   const PROJECT_STATUS_OPTIONS=['Em andamento','Stand-by','Concluída','Remodelada','Descartada'];
   function historyStatusOptions(saved){return `<option value="">—</option>${PROJECT_STATUS_OPTIONS.map(item=>`<option value="${escapeHTML(item)}"${saved===item?' selected':''}>${escapeHTML(item)}</option>`).join('')}`;}
-  function taskProgressForMonth(task,monthKey,skipStandBy=false){return resolveProgress(task,{mode:'month',monthKey,skipStandBy}).value;}
-  function taskHistoryValue(task,period){return resolveProgress(task,{mode:'history',period}).value;}
-  function projectHistoryValue(project,period){return resolveProgress(project,{mode:'history',period}).value;}
-  function recurringHistoryPercent(task,monthKey){const values=recurringWeightedValues(task,monthKey);return values.length?recurringTaskProgress(task,monthKey):null;}
   function recurringChartBarColor(value){return value>=80?'#2b812f':value>=50?'#d9a441':'#c85b54';}
-  function projectProgressForMonth(project,monthKey,skipStandBy=false){return resolveProgress(project,{mode:'month',monthKey,skipStandBy}).value;}
   const projectScrollMemory=new Map();
   function captureProjectScroll(){
     const content=$('#projects-content');if(!content)return;
@@ -4959,7 +4752,6 @@
     const gantt=content.querySelector('.project-gantt-scroll');if(gantt&&projectGanttScrollLeft)gantt.scrollLeft=projectGanttScrollLeft;
   }
   function projectProgressForView(project){return projectView==='progress'?projectProgressForMonth(project,selectedProjectMonth):projectProgress(project);}
-  function projectMonthPeriod(monthKey=selectedProjectMonth){return projectMonthKey(monthKey);}
   function markProjectMonthClosed(period,closed){
     if(!state.closedProjectMonths||typeof state.closedProjectMonths!=='object'||Array.isArray(state.closedProjectMonths))state.closedProjectMonths={};
     if(!state.everClosedProjectMonths||typeof state.everClosedProjectMonths!=='object'||Array.isArray(state.everClosedProjectMonths))state.everClosedProjectMonths={};
@@ -4967,29 +4759,8 @@
     else delete state.closedProjectMonths[period];
     state.closedProjectMonthsUpdatedAt=stamp();
   }
-  function projectMonthClosed(monthKey=selectedProjectMonth){return Boolean(state.closedProjectMonths?.[projectMonthPeriod(monthKey)]);}
-  function lastClosedProjectMonth(){
-    const stamp=String(state.closedProjectMonthsUpdatedAt||'');
-    if(lastClosedProjectMonthCache.stamp===stamp)return lastClosedProjectMonthCache.value;
-    const keys=Object.keys(state.closedProjectMonths||{}).filter(key=>/^\d{6}$/.test(key)&&state.closedProjectMonths[key]).sort();
-    lastClosedProjectMonthCache={stamp,value:keys[keys.length-1]||''};
-    return lastClosedProjectMonthCache.value;
-  }
-  function projectMonthEverClosed(monthKey=selectedProjectMonth){return Boolean(state.everClosedProjectMonths?.[projectMonthPeriod(monthKey)]);}
-  function projectMonthFrozen(monthKey=selectedProjectMonth){return projectMonthClosed(monthKey)||(String(monthKey).slice(0,7)<isoToday().slice(0,7)&&projectMonthEverClosed(monthKey));}
-  function projectMonthFrozenDetail(monthKey){const label=progressMonthLabel(monthKey);return projectMonthClosed(monthKey)?`Mês fechado sem snapshot salvo para ${label}.`:`Mês passado já fechado sem snapshot salvo para ${label}.`;}
   function projectMonthState(monthKey=selectedProjectMonth){const current=isoToday().slice(0,7),key=progressMonthKeyValue(monthKey);if(key>current)return{key:'forecast',label:'Previsão',title:'Mês futuro: previsão do progresso global; não é salvo no histórico e não pode ser fechado.'};if(projectMonthClosed(key))return{key:'closed',label:'Fechado',title:'Mês fechado; use Reabrir histórico para editar.'};if(projectMonthEverClosed(key))return key===current?{key:'reopened',label:'Reaberto',title:'Mês atual reaberto; volta a calcular pelas recorrências/hábitos.'}:{key:'ever-closed',label:'Já fechado',title:'Mês passado já fechado; usa valores manuais e não recalcula recorrências/hábitos.'};return{key:'open',label:'Aberto',title:'Mês aberto.'};}
   function projectMonthManualProgress(){return projectMonthEditMode&&selectedProjectMonth<isoToday().slice(0,7);}
-  function projectCloseValue(project,monthKey){return projectProgressForMonth(project,monthKey);}
-  function taskCloseValue(task,monthKey){
-    if(isStandByProgressMonth(task,monthKey))return monthKey===isoToday().slice(0,7)?taskProgress(task):taskProgressForMonth(task,monthKey);
-    if(monthKey===isoToday().slice(0,7)&&projectStatusClass(task.status)==='concluida')return 100;
-    const final=finalStatusForMonth(task,monthKey);if(final)return finalStatusProgress(task,final);
-    if(taskIsHabit(task))return habitMonthStats(task,monthKey).percent;
-    const current=monthKey===isoToday().slice(0,7);
-    if(current)return taskProgress(task);
-    return taskProgressForMonth(task,monthKey);
-  }
   function closeProjectMonth(){
     if(selectedProjectMonth>isoToday().slice(0,7)){toast('Meses futuros são apenas previsão e não podem ser fechados.');return;}
     const monthKey=selectedProjectMonth,period=projectMonthPeriod(monthKey),past=monthKey<isoToday().slice(0,7);
@@ -5034,7 +4805,6 @@
     }
     projectMonthEditMode=true;saveLocal();renderProjects();toast(`Histórico de ${projectPeriodLabel(period)} reaberto para edição.`);
   }
-  function progressLabel(value){return value===null?'Sem medição':`${Math.round(value)}%`;}
   function progressInputValue(value){const number=Number(value);return value===null||value===undefined||value===''||!Number.isFinite(number)?'':Math.round(number);}
   function progressTrend(current,previous){
     if(current===null||current===undefined||previous===null||previous===undefined)return null;
@@ -5058,159 +4828,6 @@
   function progressToneClass(value){const numeric=value===null||value===undefined?null:Number(value);return numeric===null||!Number.isFinite(numeric)?'progress-tone-empty':numeric<50?'progress-tone-low':numeric<80?'progress-tone-mid':'progress-tone-high';}
   function historyValueLabel(value){return value===null?'<span class="project-history-empty" title="Sem medição">—</span>':progressLabel(value);}
   function projectFrequencyLabel(frequency){return TASK_FREQUENCY_LABELS[frequency]||'Recorrente';}
-  function defaultHabitTarget(frequency){return frequency==='daily'?30:frequency==='weekly'?4:frequency==='biweekly'?2:1;}
-  function habitTargetOf(task){const target=Number(task?.habitTarget);return Number.isFinite(target)&&target>0?Math.round(target):defaultHabitTarget(task?.frequency);}
-  function taskIsQuantityHabit(task){return taskIsHabit(task)&&task?.habitTracking==='quantity';}
-  function habitUnitOf(task){return String(task?.habitUnitLabel||'vezes').trim()||'vezes';}
-  function habitQuantityTargetOf(task){const value=Number(task?.habitQuantityTarget);return Number.isFinite(value)&&value>0?value:1;}
-  function habitQuantityPeriodOf(task){return ['day','week','month'].includes(task?.habitQuantityPeriod)?task.habitQuantityPeriod:'day';}
-  function habitQuantityPeriodShort(task){const period=habitQuantityPeriodOf(task);return period==='day'?'dia':period==='week'?'semana':'mês';}
-  function habitQuantityTargetLabel(task){return `${habitAmountLabel(habitQuantityTargetOf(task),habitUnitOf(task))}/${habitQuantityPeriodShort(task)}`;}
-  function habitAmountValue(value){const number=Number(value);return Number.isFinite(number)?Math.max(0,number):0;}
-  function habitAmountLabel(value,unit=''){const text=habitAmountValue(value).toLocaleString('pt-BR',{maximumFractionDigits:2});return unit?`${text} ${unit}`:text;}
-  function habitQuantityAmount(task,date){const entries=(task?.occurrences||[]).filter(item=>String(item.date||'')===String(date||''));return entries.reduce((sum,item)=>sum+(item.amount!==undefined&&item.amount!==null?habitAmountValue(item.amount):item.result==='realized'?1:0),0);}
-  function habitQuantityMonthAmount(task,monthKey){return (task?.occurrences||[]).filter(item=>String(item.date||'').startsWith(monthKey)).reduce((sum,item)=>sum+(item.amount!==undefined&&item.amount!==null?habitAmountValue(item.amount):item.result==='realized'?1:0),0);}
-  function habitQuantityDaysInMonth(monthKey){const [year,month]=String(monthKey||isoToday().slice(0,7)).split('-').map(Number);return Number.isFinite(year)&&Number.isFinite(month)?new Date(year,month,0).getDate():31;}
-  function habitQuantityDailyTarget(task,monthKey=isoToday().slice(0,7)){const target=habitQuantityTargetOf(task),period=habitQuantityPeriodOf(task);return period==='day'?target:period==='week'?target/7:target/habitQuantityDaysInMonth(monthKey);}
-  function habitQuantityExpected(task,monthKey,activeDays){const target=habitQuantityTargetOf(task),period=habitQuantityPeriodOf(task);return period==='day'?target*activeDays:period==='week'?target*activeDays/7:target*activeDays/habitQuantityDaysInMonth(monthKey);}
-  function habitQuantityWeekStats(task,dates){const list=Array.isArray(dates)?dates:[],amount=list.reduce((sum,date)=>sum+habitQuantityAmount(task,date),0),monthKey=String(list[0]||isoToday()).slice(0,7),target=habitQuantityTargetOf(task),period=habitQuantityPeriodOf(task),days=habitQuantityDaysInMonth(monthKey),expected=period==='day'?target*list.length:period==='week'?target:target*list.length/days;return{amount,expected,percent:expected>0?Math.min(100,amount/expected*100):null};}
-  function taskTypeIsHabit(type){return /h[aá]bito/i.test(String(type||''));}
-  function taskIsHabit(task){return taskTypeIsHabit(task?.type);}
-  function activeHabits(){return projectList().flatMap(project=>project.tasks.filter(task=>!task.deleted&&taskIsHabit(task)&&task.status==='Em andamento').map(task=>({project,task}))).sort((a,b)=>String(a.task.code||'').localeCompare(String(b.task.code||''),'pt-BR',{numeric:true})||a.task.title.localeCompare(b.task.title,'pt-BR'));}
-  function projectTaskScheduleDates(task,fromDate,toDate){
-    if(!task||!fromDate||!toDate||toDate<fromDate)return [];
-    const dateKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-    const from=safeDate(fromDate);let to=safeDate(toDate);
-    if(task.endDate&&toDate>task.endDate)to=safeDate(task.endDate);
-    if(to<from)return [];
-    const frequency=task.frequency||(taskIsHabit(task)?'daily':'monthly');
-    const anchorSource=task.startDate||task.createdAt?.slice(0,10)||(task.occurrences||[]).map(item=>item.date).filter(Boolean).sort()[0]||fromDate;
-    const anchor=safeDate(anchorSource);
-    if(anchor>to)return [];
-    const dates=[];
-    if(frequency==='daily'||frequency==='weekly'||frequency==='biweekly'){
-      if(frequency!=='daily'&&Array.isArray(task.weekdays)&&task.weekdays.length){
-        const mondayUTC=value=>{const day=safeDate(value);day.setDate(day.getDate()-(day.getDay()+6)%7);return Date.UTC(day.getFullYear(),day.getMonth(),day.getDate());};
-        const anchorWeek=mondayUTC(anchor),startDate=anchor>from?anchor:from,cursor=new Date(startDate);
-        while(cursor<=to&&dates.length<800){
-          const key=dateKey(cursor);
-          if(key>=dateKey(anchor)&&task.weekdays.includes(cursor.getDay())){
-            const weeks=Math.round((mondayUTC(cursor)-anchorWeek)/604800000);
-            if(frequency==='weekly'||weeks%2===0)dates.push(key);
-          }
-          cursor.setDate(cursor.getDate()+1);
-        }
-        return dates;
-      }
-      const step=frequency==='daily'?1:frequency==='weekly'?7:14,cursor=new Date(anchor);
-      if(cursor<from){const diff=Math.floor((from-cursor)/86400000),jump=Math.floor(diff/step)*step;cursor.setDate(cursor.getDate()+jump);while(cursor<from)cursor.setDate(cursor.getDate()+step);}
-      while(cursor<=to&&dates.length<800){dates.push(dateKey(cursor));cursor.setDate(cursor.getDate()+step);}
-      return dates;
-    }
-    const stepMonths=TASK_FREQUENCY_MONTHS[frequency]||1;
-    for(let index=0;index<800;index++){
-      const monthDate=new Date(anchor.getFullYear(),anchor.getMonth()+index*stepMonths,1),monthKey=`${monthDate.getFullYear()}-${String(monthDate.getMonth()+1).padStart(2,'0')}`;
-      let expected;
-      if(task.monthWeek){
-        const [start,end]=monthWeekRange(monthKey,Number(task.monthWeek)),candidate=new Date(start);
-        while(candidate<=end&&candidate.getDay()!==anchor.getDay())candidate.setDate(candidate.getDate()+1);
-        expected=candidate>end?new Date(start):candidate;
-      }else{
-        const lastDay=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0).getDate(),day=Math.min(anchor.getDate(),lastDay);
-        expected=new Date(monthDate.getFullYear(),monthDate.getMonth(),day);
-      }
-      expected.setHours(12,0,0,0);
-      if(expected>to)break;
-      if(expected>=anchor&&expected>=from)dates.push(dateKey(expected));
-    }
-    return dates;
-  }
-  function projectTaskNextDate(task,fromDate=isoToday()){
-    if(!task)return '';
-    const frequency=task.frequency||(taskIsHabit(task)?'daily':'monthly'),occurrences=(task.occurrences||[]).filter(item=>item.date).sort((a,b)=>String(a.date).localeCompare(String(b.date))),latest=occurrences[occurrences.length-1],monthly=MONTHLY_TASK_FREQUENCIES.includes(frequency);
-    if(monthly&&latest){
-      const anchor=latest.expectedDate||latest.date,step=TASK_FREQUENCY_MONTHS[frequency]||1,day=Number(String(anchor).slice(8,10))||1,anchorDate=safeDate(anchor);
-      let cursor=new Date(anchorDate.getFullYear(),anchorDate.getMonth(),1);
-      for(let guard=0;guard<240;guard++){
-        cursor=new Date(cursor.getFullYear(),cursor.getMonth()+step,1);
-        const lastDay=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate();
-        cursor.setDate(Math.min(day,lastDay));
-        const key=`${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,'0')}-${String(cursor.getDate()).padStart(2,'0')}`;
-        if(task.endDate&&key>task.endDate)return '';
-        if(key<=latest.date||key<fromDate)continue;
-        if(!occurrences.some(item=>(item.expectedDate||item.date)===key))return key;
-      }
-      return '';
-    }
-    const toDate=task.endDate&&task.endDate>=fromDate?task.endDate:`${Number(fromDate.slice(0,4))+2}-12-31`;
-    const covered=new Set(occurrences.map(item=>item.expectedDate||item.date));
-    return projectTaskScheduleDates(task,fromDate,toDate).find(date=>!covered.has(date))||'';
-  }
-  function habitDoneOn(task,date){if(taskIsQuantityHabit(task))return habitQuantityAmount(task,date)>0;return (task.occurrences||[]).some(item=>item.date===date&&item.result==='realized');}
-  function habitMonthStats(task,monthKey=isoToday().slice(0,7)){
-    const current=isoToday().slice(0,7),target=habitTargetOf(task),quantity=taskIsQuantityHabit(task),unit=habitUnitOf(task),quantityTarget=habitQuantityTargetOf(task),quantityPeriod=habitQuantityPeriodOf(task);
-    const empty={done:0,expected:0,expectedTotal:quantity?quantityTarget:target,percent:null,prorated:false,monthKey,quantity,unit,quantityTarget,quantityPeriod,dailyTarget:null,amount:0,expectedAmount:0};
-    if(!taskIsHabit(task)||!/^\d{4}-\d{2}$/.test(monthKey))return empty;
-    if(monthKey>current)return{...empty};
-    const [year,month]=monthKey.split('-').map(Number),daysInMonth=new Date(year,month,0).getDate(),startDate=String(task.startDate||'').slice(0,10),startMonth=startDate?startDate.slice(0,7):'';
-    const occurrenceMonths=(task.occurrences||[]).map(item=>String(item.date||'').slice(0,7)).filter(key=>/^\d{4}-\d{2}$/.test(key)).sort(),firstMonth=startMonth||occurrenceMonths[0]||'';
-    if(firstMonth&&monthKey<firstMonth)return{...empty};
-    if(monthKey<current&&!firstMonth)return{...empty};
-    const startDay=startDate&&startDate.startsWith(monthKey)?Number(startDate.slice(8,10)):1;
-    const activeDays=(()=>{if(monthKey===current){const todayDay=Number(isoToday().slice(8,10));return todayDay<startDay?0:todayDay-startDay+1;}return Math.max(0,daysInMonth-startDay+1);})();
-    if(quantity){
-      const amount=habitQuantityMonthAmount(task,monthKey);
-      if(activeDays<=0)return{...empty,amount,quantity:true,unit,quantityTarget,quantityPeriod,dailyTarget:habitQuantityDailyTarget(task,monthKey),expectedAmount:0};
-      const expectedAmount=habitQuantityExpected(task,monthKey,activeDays),percent=expectedAmount>0?Math.min(100,amount/expectedAmount*100):null;
-      return{done:amount,expected:expectedAmount,expectedTotal:quantityTarget,percent,prorated:monthKey===current||startDay>1,monthKey,daysInMonth,elapsedDays:monthKey===current?activeDays:null,quantity:true,unit,quantityTarget,quantityPeriod,dailyTarget:habitQuantityDailyTarget(task,monthKey),amount,expectedAmount};
-    }
-    const done=new Set((task.occurrences||[]).filter(item=>item.result==='realized'&&String(item.date||'').startsWith(monthKey)).map(item=>item.date)).size;
-    let expected=target,prorated=false,elapsedDays=null;
-    if(monthKey===current){
-      const today=isoToday(),todayDay=Number(today.slice(8,10));
-      if(todayDay<startDay)return{...empty,done,prorated:true};
-      elapsedDays=todayDay-startDay+1;
-      expected=Math.round(target*elapsedDays/daysInMonth);
-      prorated=true;
-    }else if(startDay>1){
-      const activeDaysInMonth=daysInMonth-startDay+1;
-      expected=Math.round(target*activeDaysInMonth/daysInMonth);
-      prorated=true;
-    }
-    return{done,expected,expectedTotal:target,percent:expected>0?Math.min(100,done/expected*100):null,prorated,monthKey,daysInMonth,elapsedDays,quantity:false,unit,quantityTarget,quantityPeriod,dailyTarget:null,amount:0,expectedAmount:0};
-  }
-  function habitProgress(task,monthKey=isoToday().slice(0,7)){return habitMonthStats(task,monthKey);}
-  function habitHistoryPercent(task,monthKey){
-    if(!taskIsHabit(task)||!/^\d{4}-\d{2}$/.test(monthKey)||monthKey>isoToday().slice(0,7))return null;
-    return habitMonthStats(task,monthKey).percent;
-  }
-  function habitMonthDetail(stats,monthKey){
-    if(stats.quantity){
-      const label=progressMonthLabel(monthKey),amount=habitAmountLabel(stats.amount,stats.unit),expected=habitAmountLabel(stats.expectedAmount,stats.unit);
-      if(stats.percent===null)return stats.prorated?'Hábito sem quantidade esperada até hoje.':'Hábito sem medição neste mês.';
-      return stats.prorated?`Hábito — ${amount} de ${expected} até hoje (${label}).`:`Hábito — ${amount} de ${expected} em ${label}.`;
-    }
-    if(stats.percent===null)return stats.prorated?'Hábito sem marcações esperadas até hoje.':'Hábito sem medição neste mês.';
-    const label=progressMonthLabel(monthKey);
-    return stats.prorated?`Hábito — ${stats.done} de ${stats.expected} marcações até hoje (${label}).`:`Hábito — ${stats.done} de ${stats.expectedTotal} marcações em ${label}.`;
-  }
-  function habitConsistencyStats(task,endMonthKey=isoToday().slice(0,7)){
-    const current=isoToday().slice(0,7),end=progressMonthKeyValue(endMonthKey)||current,windowEnd=end>current?current:end,months=[windowEnd,shiftProgressMonth(windowEnd,-1),shiftProgressMonth(windowEnd,-2)],weights=[3,2,1],parts=[];
-    let weighted=0,totalWeight=0;
-    for(let index=0;index<months.length;index++){
-      const monthKey=months[index],period=projectMonthKey(monthKey);
-      let value=null;
-      if(monthKey===current&&!projectMonthClosed(current)){value=habitMonthStats(task,current).percent;}
-      else value=resolveProgress(task,{mode:'history',period}).value;
-      if(value===null)continue;
-      const weight=weights[index];
-      weighted+=value*weight;totalWeight+=weight;
-      parts.push(`${progressMonthLabel(monthKey)}: ${Math.round(value)}% ×${weight}`);
-    }
-    const endLabel=progressMonthLabel(windowEnd);
-    if(!totalWeight)return{percent:null,detail:`Hábito sem medição nos 3 meses até ${endLabel}.`,parts:[],monthsUsed:0,endMonthKey:windowEnd};
-    return{percent:weighted/totalWeight,detail:`Consistência dos 3 meses até ${endLabel} (pesos 3/2/1): ${parts.join(' · ')}.`,parts,monthsUsed:parts.length,endMonthKey:windowEnd};
-  }
   function habitConsistencyBadge(task,endMonthKey=isoToday().slice(0,7),options={}){
     if(!taskIsHabit(task))return '';
     const stats=habitConsistencyStats(task,endMonthKey);
@@ -7885,7 +7502,7 @@
   if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
     window.__ancoraTest={
       getState:()=>state,
-      setState:next=>{state=next;lastClosedProjectMonthCache={stamp:'',value:''};},
+      setState:next=>{state=next;progressEngine.resetCache();},
       resolveProgress,
       taskProgress,
       projectProgress,
@@ -7904,7 +7521,7 @@
         if(closed){state.closedProjectMonths[period]=true;state.everClosedProjectMonths[period]=true;}
         else delete state.closedProjectMonths[period];
         state.closedProjectMonthsUpdatedAt=stamp();
-        lastClosedProjectMonthCache={stamp:'',value:''};
+        progressEngine.resetCache();
       },
     };
   }

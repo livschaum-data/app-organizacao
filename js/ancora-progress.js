@@ -34,6 +34,10 @@
     return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
   }
 
+  function progressLabel(value) {
+    return value === null ? 'Sem medição' : `${Math.round(value)}%`;
+  }
+
   function progressResult(value, origin, scope, options = {}) {
     const meta = PROGRESS_ORIGIN_META[origin] || PROGRESS_ORIGIN_META.empty;
     const normalized = value === null || value === undefined || value === '' ? null : projectValue(value);
@@ -99,6 +103,7 @@
     PROJECT_FINAL_STATUSES,
     projectValue,
     progressAverage,
+    progressLabel,
     progressResult,
     projectStatusClass,
     statusIsFinal,

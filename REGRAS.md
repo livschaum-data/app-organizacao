@@ -454,7 +454,10 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 
 | Regra | Local |
 | --- | --- |
-| Resolvedor e origens | `app.js` → `resolveProgress`; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
+| Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
+| Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
+| Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
+| Estudos | `js/ancora-studies.js` → `studyActions`, `studyCard`, `renderStudies` |
 | Semanas e datas | `js/ancora-core.js` → `monthWeekPeriod`, `monthWeekRange`, `weekDates`, `monthWeekMatches` |
 | Armazenamento local | `js/ancora-storage.js` → `readState`, `writeState`, `decodeRawState`, `copyRaw` |
 | Fechamento/reabertura | `closeProjectMonth`, `reopenProjectMonthHistory`, `projectMonthFrozen`, `everClosedProjectMonths` |
