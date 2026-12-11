@@ -100,7 +100,7 @@ A aba **Lista** de Ações reúne todos os meses e permite combinar busca, estad
 
 ## Testes e publicação
 
-Os testes têm duas camadas. Os unitários usam `node:test` e cobrem as regras de semana/mês, as primitivas e o motor de progresso, hábitos, recorrência, a seção Estudos e a leitura/gravação segura do armazenamento. Os testes de fumaça usam Playwright e cobrem a matriz de visões, a tela de foco das tarefas, a renderização dos grupos mensais/semanais, a migração de dados, as regras de progresso, a recuperação de dados locais, o debounce das anotações, o registro de medidas (cadastro, mesclagem, edição, exclusão, notas das medidas e importação única do legado) e o cadastro de esmaltes.
+Os testes têm duas camadas. Os unitários usam `node:test` e cobrem as regras de semana/mês, as primitivas e o motor de progresso, hábitos, recorrência, estado inicial/migrações, a seção Estudos e a leitura/gravação segura do armazenamento. Os testes de fumaça usam Playwright e cobrem a matriz de visões, a tela de foco das tarefas, a renderização dos grupos mensais/semanais, a migração de dados, as regras de progresso, a recuperação de dados locais, o debounce das anotações, o registro de medidas (cadastro, mesclagem, edição, exclusão, notas das medidas e importação única do legado) e o cadastro de esmaltes.
 
 ```bash
 npm install
@@ -117,7 +117,7 @@ npm run test:e2e
 
 O workflow `.github/workflows/deploy-pages.yml` executa esses testes antes de publicar. Se algum falhar, o GitHub Pages não é atualizado.
 
-Os módulos base ficam em `js/ancora-core.js` (datas, semanas e utilidades), `js/ancora-storage.js` (compressão, cópia de segurança e leitura tolerante a falhas), `js/ancora-progress.js` (primitivas puras de progresso), `js/ancora-progress-engine.js` (motor stateful de progresso), `js/ancora-habits.js` (metas, quantidade e consistência 3m), `js/ancora-recurrence.js` (datas de recorrência) e `js/ancora-studies.js` (seção Estudos). O `app.js` continua concentrando estado, telas e eventos; novas extrações devem seguir esses mesmos limites e ser cobertas pelos testes antes de mover código.
+Os módulos base ficam em `js/ancora-core.js` (datas, semanas e utilidades), `js/ancora-storage.js` (compressão, cópia de segurança e leitura tolerante a falhas), `js/ancora-state.js` (estado inicial, normalização e migrações), `js/ancora-progress.js` (primitivas puras de progresso), `js/ancora-progress-engine.js` (motor stateful de progresso), `js/ancora-habits.js` (metas, quantidade e consistência 3m), `js/ancora-recurrence.js` (datas de recorrência) e `js/ancora-studies.js` (seção Estudos). O `app.js` continua concentrando estado, telas e eventos; novas extrações devem seguir esses mesmos limites e ser cobertas pelos testes antes de mover código.
 
 O armazenamento local mantém uma cópia de segurança (`ritmo-routine-tracker-v1-backup`). Se o estado principal não puder ser lido, o app tenta a cópia, preserva o conteúdo original em `ritmo-routine-tracker-v1-corrupt` e mostra um aviso na tela. Quando o compactador não carrega, o app entra em modo somente leitura para não sobrescrever o histórico salvo.
 

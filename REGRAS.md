@@ -454,6 +454,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 
 | Regra | Local |
 | --- | --- |
+| Estado inicial e migrações | `js/ancora-state.js` → `makeSeed`, `ensurePlannerData`, `plannerNeedsUpgrade`, `normalizeMeasurement` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |

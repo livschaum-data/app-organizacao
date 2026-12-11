@@ -1,0 +1,88 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const stateModule = require('../../js/ancora-state.js');
+
+function createState() {
+  return stateModule.createState({
+    CURRENT_VERSION: 23,
+    SEED_TIMESTAMP: '2025-01-01T00:00:00.000Z',
+    SEED: [['✨', 'Rotina', '#ffffff', ['Passo']]],
+    AREA_SEED: [['casa', 'Casa', '#ffffff']],
+    LEISURE_TYPE_SEED: [['filme', 'Filme', '🎬', '#ffffff', false, 'watch']],
+    ANCHOR_SEED: [['casa', '⚓', 'Âncora', [0]]],
+    DAILY_VIEW_GROUPS: [['routines', 'Rotinas', 'primary', true, true]],
+    MONTHLY_TASK_FREQUENCIES: ['monthly', 'bimonthly', 'quarterly', 'semiannual', 'annual'],
+    OCCURRENCE_TYPES: { reminder: { label: 'Lembrete', icon: '!' } },
+    RECORD_FREQUENCY_LABELS: { daily: 'Diária', weekly: 'Semanal' },
+    RECORD_CATEGORY_LABELS: { record: 'Registro' },
+    LEISURE_KINDS: ['watch'],
+    MEDIDA_FIELDS: [{ key: 'waist' }],
+    uid: () => 'id-test',
+    isoToday: () => '2026-12-11',
+    stamp: () => '2026-12-11T12:00:00.000Z',
+    getProjectSeed: () => [],
+    getProjectImportSeed: () => [],
+    ensureProjectArea: () => {},
+    actionAreasNeedDedupe: () => false,
+    dedupeActionAreas: () => {},
+    taskIsHabit: task => /hábito/i.test(String(task?.type || '')),
+    defaultHabitTarget: () => 30,
+    leisureKindFromName: () => 'watch',
+    leisureStatusFallback: action => action.status || 'wishlist',
+    leisureDateOnly: value => String(value || '').slice(0, 10),
+  });
+}
+
+test('makeSeed cria a estrutura inicial', () => {
+  const state = createState();
+  const seed = state.makeSeed();
+  assert.equal(seed.version, 23);
+  assert.equal(seed.routines.length, 1);
+  assert.equal(seed.areas.length, 1);
+  assert.equal(seed.anchors.length, 1);
+  assert.equal(seed.leisureTypes.length, 1);
+});
+
+test('ensurePlannerData completa estado antigo e aplica defaults', () => {
+  const state = createState();
+  const data = { version: 1, routines: [], history: {} };
+  const result = state.ensurePlannerData(data);
+  assert.equal(result.version, 23);
+  assert.equal(Array.isArray(result.projects), true);
+  assert.equal(Array.isArray(result.actions), true);
+  assert.equal(Array.isArray(result.occurrences), true);
+  assert.equal(result.areas.length, 1);
+  assert.equal(result.anchors.length, 1);
+  assert.equal(result.dailyViews.routines.view, 'primary');
+});
+
+test('ensurePlannerData define meta padrão de hábito', () => {
+  const state = createState();
+  const data = {
+    version: 23,
+    routines: [],
+    history: {},
+    projects: [{
+      id: 'p1',
+      title: 'Projeto',
+      startDate: '2020-01-01',
+      tasks: [{ id: 't1', title: 'Hábito', type: 'Hábito', frequency: 'daily', status: 'Em andamento' }],
+    }],
+  };
+  const result = state.ensurePlannerData(data);
+  assert.equal(result.projects[0].tasks[0].habitTarget, 30);
+  assert.equal(result.projects[0].tasks[0].recurring, true);
+});
+
+test('plannerNeedsUpgrade reconhece versão antiga', () => {
+  const state = createState();
+  assert.equal(state.plannerNeedsUpgrade({ version: 1, routines: [], history: {}, areas: [], anchors: [], occurrences: [], globalEntries: {}, measurements: [], esmalteEntries: [] }), true);
+});
+
+test('normalizeMeasurement descarta campos inválidos', () => {
+  const state = createState();
+  const item = state.normalizeMeasurement({ date: '2026-12-01', weightKg: '70', measures: { waist: '80', other: '10' } }, 0);
+  assert.equal(item.id, 'measurement-1');
+  assert.equal(item.weightKg, 70);
+  assert.equal(item.measures.waist, 80);
+});
