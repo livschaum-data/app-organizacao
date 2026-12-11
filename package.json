@@ -4,7 +4,9 @@
   "private": true,
   "description": "Testes de fumaça do Âncora",
   "scripts": {
-    "test": "playwright test",
+    "test": "npm run test:unit && playwright test",
+    "test:unit": "node --test tests/unit/ancora-core.test.js tests/unit/ancora-storage.test.js tests/unit/ancora-progress.test.js",
+    "test:e2e": "playwright test",
     "test:headed": "playwright test --headed"
   },
   "devDependencies": {

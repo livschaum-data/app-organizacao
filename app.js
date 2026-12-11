@@ -1,48 +1,41 @@
 (() => {
   'use strict';
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress) throw new Error('Os módulos base do Âncora não carregaram.');
+  const {
+    uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
+    monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
+    monthWeekLabel, monthWeekHasFourDays, monthlyWeeksFor, weekDates, dateKeyOffset,
+  } = window.AncoraCore;
+  const {
+    PROGRESS_ORIGIN_META, projectValue, progressAverage, progressResult,
+    projectStatusClass, statusIsFinal, progressMonthKeyValue, shiftProgressMonth,
+    recurringWeightedValues, recurringTaskProgress, recurringMonthValues,
+  } = window.AncoraProgress;
+  const storageApi = window.AncoraStorage;
   // Chave antiga mantida para preservar os dados já salvos neste navegador.
   const STORAGE_KEY = 'ritmo-routine-tracker-v1';
   const LAST_SYNC_KEY = `${STORAGE_KEY}-last-sync`;
   const PENDING_KEY = `${STORAGE_KEY}-pending-sync`;
+  const BACKUP_KEY = `${STORAGE_KEY}-backup`;
+  const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const STORAGE_FORMAT_PREFIX = 'ancora-gz1:';
-  const APP_VERSION = 'v368';
+  const APP_VERSION = 'v369';
   const CURRENT_VERSION = 23;
-  function decodeStoredState(value) {
-    if (!window.pako) throw new Error('Compactador indisponível');
-    const binary = atob(value);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-    return JSON.parse(window.pako.inflate(bytes, { to: 'string' }));
-  }
+  let storageReadOnly = false;
+  let storageNotice = '';
   function readStoredState() {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    try {
-      if (raw.startsWith(STORAGE_FORMAT_PREFIX)) return decodeStoredState(raw.slice(STORAGE_FORMAT_PREFIX.length));
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.ancoraCompressed === 'string') return decodeStoredState(parsed.ancoraCompressed);
-      return parsed;
-    } catch (error) {
-      console.error('Falha ao ler os dados salvos:', error);
-      return null;
+    const primary = storageApi.readState(localStorage, STORAGE_KEY, window.pako);
+    if (primary.status === 'ok' && storageApi.stateLooksValid(primary.data)) return primary;
+    if (primary.status === 'empty') return primary;
+    const backup = storageApi.readState(localStorage, BACKUP_KEY, window.pako);
+    if (backup.status === 'ok' && storageApi.stateLooksValid(backup.data)) {
+      return { ...backup, status: 'recovered', error: primary.error, code: primary.code, raw: primary.raw };
     }
+    return primary;
   }
-  function writeStoredState(data) {
-    const json = JSON.stringify(data);
-    let value = json;
-    if (window.pako) {
-      try {
-        const compressed = window.pako.deflate(json, { level: 9 });
-        const chunks = [];
-        const chunkSize = 0x8000;
-        for (let index = 0; index < compressed.length; index += chunkSize) chunks.push(String.fromCharCode.apply(null, compressed.subarray(index, index + chunkSize)));
-        value = JSON.stringify({ ancoraCompressed: btoa(chunks.join('')), routines: [], history: {} });
-      } catch (error) {
-        console.warn('Não foi possível compactar os dados; salvando sem compactação.', error);
-      }
-    }
-    localStorage.setItem(STORAGE_KEY, value);
+  function writeStoredState(data, options = {}) {
+    if (storageReadOnly) throw storageApi.storageError('READ_ONLY', 'Armazenamento em modo somente leitura');
+    return storageApi.writeState(localStorage, STORAGE_KEY, data, window.pako, { backupKey: options.skipBackup ? null : BACKUP_KEY, allowPlain: true });
   }
   let measurementsBackupCache = '';
   function writeMeasurementsBackup(){
@@ -280,14 +273,12 @@
       if(left>0&&el.scrollLeft===0&&hScrollOverflow(el))el.scrollLeft=left;
     }
   }
-  new MutationObserver(restoreHorizontalScroll).observe(document.body,{childList:true,subtree:true});
-  const uid = () => crypto.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-  const isoDateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-  const stamp = () => new Date().toISOString();
-  const safeDate = (s) => { const d = s instanceof Date ? new Date(s.getTime()) : new Date(`${s}T12:00:00`); return Number.isNaN(d.getTime()) ? new Date() : d; };
-  const fmtDate = (s, opts = {weekday:'long', day:'numeric', month:'long'}) => new Intl.DateTimeFormat('pt-BR', opts).format(safeDate(s));
-  const escapeHTML = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let scrollRestoreFrame=0;
+  const scrollRestoreObserver=new MutationObserver(()=>{
+    if(scrollRestoreFrame)return;
+    scrollRestoreFrame=requestAnimationFrame(()=>{scrollRestoreFrame=0;restoreHorizontalScroll();});
+  });
+  scrollRestoreObserver.observe(document.querySelector('main')||document.body,{childList:true,subtree:true});
   const plannerHeadingInk = color => {
     const match=/^#([0-9a-f]{6})$/i.exec(color||'');
     if(!match)return '#25474c';
@@ -690,48 +681,71 @@
     }
     return data;
   }
+  function setStorageNotice(message){
+    storageNotice=message||'';
+    const box=document.getElementById('storage-alert'),text=document.getElementById('storage-alert-text');
+    if(!box||!text)return;
+    text.textContent=storageNotice;
+    box.classList.toggle('hidden',!storageNotice);
+  }
+  function preserveUnreadableState(stored){
+    if(!stored?.raw)return false;
+    return storageApi.copyRaw(localStorage,STORAGE_KEY,CORRUPT_KEY);
+  }
   function loadState() {
-    const parsed=readStoredState();
-    if(parsed && Array.isArray(parsed.routines) && parsed.history) {
-      const needsUpgrade=plannerNeedsUpgrade(parsed);
-      const normalized=ensurePlannerData(normalizeSeedItemIds(parsed));
-      try {writeStoredState(normalized);if(needsUpgrade)localStorage.setItem(PENDING_KEY,'local');} catch {}
+    const stored=readStoredState();
+    if(stored.status==='recovered'){
+      const normalized=ensurePlannerData(normalizeSeedItemIds(stored.data));
+      try{
+        preserveUnreadableState(stored);
+        writeStoredState(normalized,{skipBackup:true});
+        localStorage.setItem(PENDING_KEY,'local');
+        setStorageNotice('Os dados principais não puderam ser lidos. O Âncora abriu a última cópia de segurança e vai sincronizá-la novamente.');
+      }catch(error){
+        storageReadOnly=true;
+        setStorageNotice('Os dados principais não puderam ser lidos e a cópia de segurança não pôde ser regravada. Evite editar até recarregar a página.');
+      }
       return normalized;
     }
+    if(stored.status==='ok'&&storageApi.stateLooksValid(stored.data)){
+      const needsUpgrade=plannerNeedsUpgrade(stored.data);
+      const normalized=ensurePlannerData(normalizeSeedItemIds(stored.data));
+      try{writeStoredState(normalized);if(needsUpgrade)localStorage.setItem(PENDING_KEY,'local');}
+      catch(error){console.warn('Não foi possível regravar o estado normalizado.',error);}
+      return normalized;
+    }
+    if(stored.status==='error'||stored.status==='ok'){
+      if(stored.code==='COMPRESSOR_UNAVAILABLE'){
+        storageReadOnly=true;
+        setStorageNotice('Seus dados continuam salvos, mas o compactador não carregou. Recarregue a página antes de editar para não sobrescrever o histórico.');
+        return ensurePlannerData(makeSeed());
+      }
+      const preserved=preserveUnreadableState(stored);
+      if(!preserved){
+        storageReadOnly=true;
+        setStorageNotice('Os dados salvos não puderam ser lidos nem preservados. O app está em modo somente leitura para evitar perda maior. Recarregue a página ou libere espaço no navegador.');
+        return ensurePlannerData(makeSeed());
+      }
+      const fresh=ensurePlannerData(makeSeed());
+      try{
+        writeStoredState(fresh,{skipBackup:true});
+        localStorage.setItem(PENDING_KEY,'local');
+        setStorageNotice('Os dados anteriores não puderam ser lidos. Uma cópia foi preservada neste navegador e o app abriu com dados novos. Se você usa sincronização, os dados da nuvem serão mesclados.');
+      }catch(error){
+        storageReadOnly=true;
+        setStorageNotice('Os dados anteriores não puderam ser lidos e não foi possível gravar um estado novo. O app está em modo somente leitura.');
+      }
+      return fresh;
+    }
     const fresh = ensurePlannerData(makeSeed());
-    try { writeStoredState(fresh); localStorage.setItem(PENDING_KEY,'local'); } catch {}
+    try { writeStoredState(fresh); localStorage.setItem(PENDING_KEY,'local'); }
+    catch(error){
+      storageReadOnly=true;
+      setStorageNotice('Não foi possível gravar os dados iniciais. Verifique o espaço disponível no navegador.');
+    }
     return fresh;
   }
-  function monthWeekPeriod(date){
-    const current=safeDate(date),monday=new Date(current);monday.setDate(current.getDate()-((current.getDay()+6)%7));
-    const thursday=new Date(monday);thursday.setDate(monday.getDate()+3);
-    const year=thursday.getFullYear(),month=thursday.getMonth(),first=new Date(year,month,1),last=new Date(year,month+1,0),firstMonday=new Date(first);
-    firstMonday.setDate(first.getDate()-((first.getDay()+6)%7));
-    const firstWeekEnd=new Date(firstMonday);firstWeekEnd.setDate(firstWeekEnd.getDate()+6);
-    const overlapStart=first>firstMonday?first:firstMonday,overlapEnd=last<firstWeekEnd?last:firstWeekEnd;
-    const daysInFirstWeek=Math.round((overlapEnd-overlapStart)/86400000)+1;
-    if(daysInFirstWeek<4)firstMonday.setDate(firstMonday.getDate()+7);
-    return {week:Math.floor((monday-firstMonday)/604800000)+1,monthKey:`${year}-${String(month+1).padStart(2,'0')}`};
-  }
-  function monthWeekNumber(date){return monthWeekPeriod(date).week;}
-  function monthWeekMatches(week,date){
-    const value=Number(week),period=monthWeekPeriod(date);
-    if(value!==6)return value===period.week;
-    const [year,month]=period.monthKey.split('-').map(Number),last=new Date(year,month,0),start=new Date(last),key=value=>`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
-    start.setDate(last.getDate()-6);
-    return date>=key(start)&&date<=key(last);
-  }
-  function monthWeekRange(monthKey,week){
-    const [year,month]=monthKey.split('-').map(Number),first=new Date(year,month-1,1),last=new Date(year,month,0);
-    if(Number(week)===6){const start=new Date(last);start.setDate(last.getDate()-6);return [start,last];}
-    const firstMonday=new Date(first);firstMonday.setDate(first.getDate()-((first.getDay()+6)%7));const firstWeekEnd=new Date(firstMonday);firstWeekEnd.setDate(firstWeekEnd.getDate()+6);const overlapStart=first>firstMonday?first:firstMonday,overlapEnd=last<firstWeekEnd?last:firstWeekEnd,daysInFirstWeek=Math.round((overlapEnd-overlapStart)/86400000)+1;
-    if(daysInFirstWeek<4)firstMonday.setDate(firstMonday.getDate()+7);
-    const start=new Date(firstMonday);start.setDate(start.getDate()+(Number(week)-1)*7);const end=new Date(start);end.setDate(end.getDate()+6);return [start,end];
-  }
-  function monthWeekLabel(week,withPrefix=true){return Number(week)===6?'Última semana':`${withPrefix?'Semana ':''}${Number(week)}`;}
   function monthlyWeekHeader(monthKey,week){const [start,end]=monthWeekRange(monthKey,week),key=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;return `<th scope="col" class="monthly-week monthly-week-${week}"><button type="button" class="monthly-week-link" data-open-month-week="${key(start)}"><span class="monthly-week-pill">${monthWeekLabel(week).toLowerCase()}</span><small>${escapeHTML(fmtDate(key(start),{day:'numeric',month:'short'}))} a ${escapeHTML(fmtDate(key(end),{day:'numeric',month:'short'}))}</small></button></th>`;}
-  function monthWeekHasFourDays(monthKey,week){if(Number(week)===6)return true;const [start,end]=monthWeekRange(monthKey,week),[year,month]=monthKey.split('-').map(Number),first=new Date(year,month-1,1),last=new Date(year,month,0),overlapStart=start>first?start:first,overlapEnd=end<last?end:last;return overlapEnd>=overlapStart&&Math.round((overlapEnd-overlapStart)/86400000)+1>=4;}
-  function monthlyWeeksFor(monthKey){return MONTH_WEEK_OPTIONS.filter(week=>Number(week)!==6&&monthWeekHasFourDays(monthKey,week)).concat(6);}
   function dayIsScheduled(routine, date) {
     if (routine.deleted) return false;
     if (routine.startDate && date < routine.startDate) return false;
@@ -938,11 +952,35 @@
     if(changed)day.updatedAt=now;
     return changed;
   }
+  let scheduledLocalSaveTimer = null;
+  function flushScheduledLocalSave(){
+    if(!scheduledLocalSaveTimer)return;
+    clearTimeout(scheduledLocalSaveTimer);
+    scheduledLocalSaveTimer=null;
+    saveLocal();
+  }
+  function scheduleLocalSave(delay=450){
+    clearTimeout(scheduledLocalSaveTimer);
+    scheduledLocalSaveTimer=setTimeout(()=>{scheduledLocalSaveTimer=null;saveLocal();},delay);
+  }
   function saveLocal() {
+    if(scheduledLocalSaveTimer){clearTimeout(scheduledLocalSaveTimer);scheduledLocalSaveTimer=null;}
     postponedOriginsCache = { date: '', map: null };
     localRevision++;
+    if(storageReadOnly){
+      toast(storageNotice||'O armazenamento está em modo somente leitura. Recarregue a página antes de editar.');
+      return;
+    }
     try { writeStoredState(state); localStorage.setItem(PENDING_KEY,session?.user?.id||'local'); }
-    catch { toast('O armazenamento deste navegador está cheio. Exporte seu histórico para guardar uma cópia.'); }
+    catch(error){
+      if(error?.code==='COMPRESSOR_UNAVAILABLE'){
+        storageReadOnly=true;
+        setStorageNotice('O compactador não está disponível. O app entrou em modo somente leitura para não sobrescrever o histórico. Recarregue a página.');
+        toast('Não foi possível salvar: o compactador não carregou. Recarregue a página.');
+        return;
+      }
+      toast('O armazenamento deste navegador está cheio. Exporte seu histórico para guardar uma cópia.');
+    }
     setSyncStatus(session?.user?'syncing':'offline',session?.user?'Alterações aguardando sincronização...':'Dados neste aparelho');
     scheduleSync();
   }
@@ -1549,11 +1587,6 @@
     if($('#timeline-workspace').classList.contains('active-workspace'))renderTimeline();
     renderNotes();
     renderEntries();
-  }
-  function weekDates(selectedDate){
-    const start=safeDate(selectedDate);
-    start.setDate(start.getDate()-(start.getDay()+6)%7);
-    return Array.from({length:7},(_,index)=>{const day=new Date(start);day.setDate(start.getDate()+index);return `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;});
   }
   function renderSummary(){
     const openPeriods=new Set($$('#summary-content .summary-period[open]').map(period=>period.dataset.summaryPeriod));
@@ -3960,7 +3993,6 @@
     return true;
   }
   function occurrenceLeadDays(item){return item.type==='birthday'?Math.max(0,Math.min(365,Number(item.leadDays)||0)):0;}
-  function dateKeyOffset(date,days){const d=safeDate(date);d.setDate(d.getDate()+days);return isoDateKey(d);}
   function occurrenceBirthdayForDate(item,date=''){
     if(item.type!=='birthday'||!item.scheduledDate)return '';
     const ref=date||isoToday(),year=Number(ref.slice(0,4)),mmdd=item.scheduledDate.slice(5),lead=occurrenceLeadDays(item);
@@ -4652,7 +4684,6 @@
   const openProjects=new Set();
   const PROJECT_EXCLUDED_STATUSES=new Set(['Remodelada','Descartada']);
   const projectMonthKey=date=>String(date||isoToday()).slice(0,7).replace('-','');
-  const projectValue=value=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?null:Math.max(0,Math.min(100,Number(value)));
   function projectList(){return state.projects.filter(project=>!project.deleted);}
   function projectAreaName(project){return project?actionAreaName(project):'';}
   function projectArea(project){return state.actionAreas.find(area=>area.id===project?.areaId&&!area.deleted)||null;}
@@ -4664,46 +4695,12 @@
     const name=area?.name||projectAreaName(project);
     return name?projectColorForArea(name):(project.color||'#6657e8');
   }
-  function projectStatusClass(status){return String(status||'Em andamento').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'-');}
-  const PROGRESS_ORIGIN_META={
-    manual:{label:'Manual',short:'manual',tone:'manual',automatic:false,detail:'Progresso informado manualmente.'},
-    recorded:{label:'Valor do mês',short:'mês',tone:'manual',automatic:false,detail:'Valor registrado manualmente para este mês.'},
-    snapshot:{label:'Snapshot',short:'snapshot',tone:'closed',automatic:false,detail:'Valor salvo quando o mês foi fechado.'},
-    final:{label:'Status final',short:'final',tone:'auto',automatic:true,detail:'Status final: o progresso é replicado do mês de encerramento.'},
-    standby:{label:'Stand-by',short:'herdado',tone:'standby',automatic:true,detail:'Stand-by: o progresso é herdado do mês anterior.'},
-    habit:{label:'Hábito',short:'hábito',tone:'auto',automatic:true,detail:'Aderência do mês: marcações ÷ esperado até hoje (ou do mês fechado).'},
-    'habit-consistency':{label:'Consistência',short:'3m',tone:'auto',automatic:true,detail:'Média ponderada dos últimos 3 meses (pesos 3/2/1).'},
-    forecast:{label:'Previsão',short:'previsão',tone:'forecast',automatic:true,detail:'Mês futuro: previsão baseada no progresso global atual. Não é salvo no histórico.'},
-    'recurring-global':{label:'Global',short:'global',tone:'auto',automatic:true,detail:'Média ponderada das ocorrências medidas (pesos 3, 2 e 1 nas 12 mais recentes).'},
-    'recurring-month':{label:'Mês',short:'mês',tone:'auto',automatic:true,detail:'Mês ponderado: ocorrências até o mês, com pesos 3/2/1; ocorrências posteriores não entram.'},
-    average:{label:'Média',short:'média',tone:'auto',automatic:true,detail:'Média simples das atividades com medição.'},
-    empty:{label:'Sem medição',short:'—',tone:'empty',automatic:false,detail:'Não há valor registrado ou calculável para este mês.'}
-  };
-  function progressResult(value,origin,scope,options={}){
-    const meta=PROGRESS_ORIGIN_META[origin]||PROGRESS_ORIGIN_META.empty,normalized=value===null||value===undefined||value===''?null:projectValue(value);
-    return{value:normalized,origin,scope:scope||options.scope||'month',monthKey:options.monthKey||'',label:options.label||meta.label,detail:options.detail||meta.detail,automatic:meta.automatic,globalValue:options.globalValue??null};
-  }
   function progressOriginBadge(result,options={}){
     if(!result||(result.value===null&&!options.showEmpty))return '';
     const meta=PROGRESS_ORIGIN_META[result.origin]||PROGRESS_ORIGIN_META.empty,label=options.compact&&result.origin==='empty'?'—':(options.short?meta.short:meta.label);
     return `<span class="progress-origin is-${escapeHTML(meta.tone)}${options.className?` ${options.className}`:''}" title="${escapeHTML(result.detail||meta.detail)}">${escapeHTML(label)}</span>`;
   }
   function progressMonthLabel(value){const key=progressMonthKeyValue(value);return /^\d{4}-\d{2}$/.test(key)?fmtDate(`${key}-01`,{month:'long',year:'numeric'}):String(value||'');}
-  function progressAverage(values){return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;}
-  function recurringWeightedValues(task,monthKey=''){
-    const limit=monthKey?progressMonthKeyValue(monthKey):'';
-    return (task.occurrences||[]).filter(item=>item.result!=='skipped'&&item.result!=='scheduled'&&item.date).filter(item=>!limit||String(item.date).slice(0,7)<=limit).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map((item,index)=>({value:projectValue(item.progress),weight:index<3?3:index<6?2:index<12?1:0})).filter(item=>item.value!==null);
-  }
-  function recurringTaskProgress(task,monthKey=''){
-    const values=recurringWeightedValues(task,monthKey);
-    if(!values.length)return monthKey?null:projectValue(task.progress);
-    const totalWeight=values.reduce((sum,item)=>sum+item.weight,0);
-    return totalWeight?values.reduce((sum,item)=>sum+item.value*item.weight,0)/totalWeight:projectValue(task.progress);
-  }
-  function recurringMonthValues(task,monthKey){
-    const period=String(monthKey||'').replace('-','');
-    return (task.occurrences||[]).filter(item=>String(item.period||String(item.date||'').slice(0,7).replace('-',''))===period&&item.result!=='skipped'&&item.result!=='scheduled').map(item=>projectValue(item.progress)).filter(value=>value!==null);
-  }
   function isStoredRecurringAutoValue(owner,monthKey,stored){
     const key=progressMonthKeyValue(monthKey);
     if(!owner?.recurring||projectMonthClosed(key)||key>=isoToday().slice(0,7)||stored===null)return false;
@@ -4903,8 +4900,6 @@
     return ownerStatusForMonth(owner,monthKey)||lastRecordedStatusAtOrBefore(owner,monthKey)||(Array.isArray(owner?.tasks)?projectStatus(owner):(owner?.status||'Em andamento'));
   }
   function projectMonthStatusTag(project,period){const status=projectStatusForMonth(project,period);if(!status)return'';return `<span class="project-status project-status-${projectStatusClass(status)} project-history-status" title="${escapeHTML(projectPeriodLabel(period))}: ${escapeHTML(status)}">${escapeHTML(status)}</span>`;}
-  const PROJECT_FINAL_STATUSES=new Set(['Concluída','Remodelada','Descartada']);
-  function statusIsFinal(status){return PROJECT_FINAL_STATUSES.has(status);}
   function finalStatusForMonth(owner,monthKey){const status=String(owner?.status||'');if(!statusIsFinal(status))return'';const end=/^\d{4}-\d{2}/.test(ownerEndDate(owner))?ownerEndDate(owner).slice(0,7):'';if(!end)return'';const raw=String(monthKey||''),key=/^\d{6}$/.test(raw)?`${raw.slice(0,4)}-${raw.slice(4)}`:raw.slice(0,7);return /^\d{4}-\d{2}$/.test(key)&&key>end?status:'';}
   function finalStatusProgress(owner,status){
     if(status==='Concluída')return 100;
@@ -4916,8 +4911,6 @@
     }
     return null;
   }
-  function progressMonthKeyValue(value){const raw=String(value||'');return /^\d{6}$/.test(raw)?`${raw.slice(0,4)}-${raw.slice(4)}`:raw.slice(0,7);}
-  function shiftProgressMonth(monthKey,delta){const parts=String(monthKey||'').split('-').map(Number);if(parts.length!==2||!parts[0]||!parts[1])return '';const date=new Date(parts[0],parts[1]-1+delta,1);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;}
   function ownerStatusForMonth(owner,monthKey){return Array.isArray(owner?.tasks)?projectStatusForMonth(owner,monthKey):taskStatusForMonth(owner,monthKey);}
   function isStandByProgressMonth(owner,value){const monthKey=progressMonthKeyValue(value);if(!/^\d{4}-\d{2}$/.test(monthKey))return false;return projectStatusClass(ownerStatusForMonth(owner,monthKey))==='stand-by';}
   function standBySourceMonth(owner,value){let key=shiftProgressMonth(progressMonthKeyValue(value),-1),guard=0;while(key&&guard++<120){const standBy=projectStatusClass(ownerStatusForMonth(owner,key))==='stand-by',recorded=projectValue(owner?.history?.[projectMonthKey(key)]);if(standBy&&recorded===null){key=shiftProgressMonth(key,-1);continue;}return key;}return '';}
@@ -5974,22 +5967,43 @@
   }
   function toggleProjectTask(id,projectId){const{project,task}=findProjectTask(projectId,id);if(!task)return;task.completed=task.status!=='Concluída';task.status=task.completed?'Concluída':'Em andamento';task.progress=task.completed?100:0;if(task.completed&&!task.endDate)task.endDate=isoToday();task.updatedAt=stamp();project.updatedAt=stamp();saveLocal();renderProjects();}
   function moveProjectTask(projectId,taskId,direction){const project=projectList().find(item=>item.id===projectId);if(!project)return;const tasks=project.tasks.filter(task=>!task.deleted).sort((a,b)=>(a.order??0)-(b.order??0)),index=tasks.findIndex(task=>task.id===taskId),other=index+(direction==='up'?-1:1);if(index<0||other<0||other>=tasks.length)return;[tasks[index].order,tasks[other].order]=[tasks[other].order,tasks[index].order];project.updatedAt=stamp();saveLocal();renderProjects();}
-  function render() { applyMenuLayout(); applyMenuIcons(); renderDay(); renderManage(); renderHistory(); renderTasks(); renderTaskReview(); renderPlanner(); renderWeekly(); renderMonthly(); renderRegistries(); renderTaskWeekly(); renderTaskMonthly(); renderTaskAnnual(); renderTaskCalendar(); renderSummaryWorkspace(); renderAnchors(); renderActions(); renderStudies(); renderLeisure(); renderProjects(); renderOccurrences(); if($('#routine-focus-dialog').open)renderFocusRoutine(); if($('#task-focus-dialog').open)renderTaskFocus(); if($('#action-focus-dialog')?.open)renderActionFocus(); if($('#leisure-focus-dialog')?.open)renderLeisureFocus(); }
+  function renderOpenDialogs(){
+    if($('#routine-focus-dialog').open)renderFocusRoutine();
+    if($('#task-focus-dialog').open)renderTaskFocus();
+    if($('#action-focus-dialog')?.open)renderActionFocus();
+    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
+  }
+  function renderAll(){
+    applyMenuLayout();applyMenuIcons();
+    renderDay();renderManage();renderHistory();renderTasks();renderTaskReview();renderPlanner();renderWeekly();renderMonthly();renderRegistries();renderTaskWeekly();renderTaskMonthly();renderTaskAnnual();renderTaskCalendar();renderSummaryWorkspace();renderAnchors();renderActions();renderStudies();renderLeisure();renderProjects();renderOccurrences();
+    renderOpenDialogs();
+  }
+  function renderCurrentSection(){
+    applyMenuLayout();applyMenuIcons();
+    if(currentSection==='timeline')renderTimeline();
+    else if(currentSection==='planner'||currentSection==='planner-secondary')renderPlanner();
+    else if(currentSection==='weekly')renderWeekly();
+    else if(currentSection==='monthly')renderMonthly();
+    else if(currentSection==='summary')renderSummaryWorkspace();
+    else if(currentSection==='registries')renderRegistries();
+    else if(currentSection==='routines'){renderDay();renderManage();renderHistory();}
+    else if(currentSection==='anchors')renderAnchors();
+    else if(currentSection==='tasks'){renderTasks();renderTaskReview();renderTaskWeekly();renderTaskMonthly();renderTaskAnnual();renderTaskCalendar();}
+    else if(currentSection==='occurrences')renderOccurrences();
+    else if(currentSection==='actions')renderActions();
+    else if(currentSection==='projects')renderProjects();
+    else if(currentSection==='studies')renderStudies();
+    else if(currentSection==='leisure')renderLeisure();
+    else if(currentSection==='settings')renderSettings();
+    else renderAll();
+    renderOpenDialogs();
+  }
+  function render(options={}) { if(options.all)renderAll();else renderCurrentSection(); }
   function setSection(section){
     currentSection=section;
     $$('.workspace-view').forEach(view=>view.classList.toggle('active-workspace',view.id===`${section}-workspace`));
     $$('.sidebar-link').forEach(link=>{const active=link.dataset.section===section;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
-    if(section==='actions')renderActions();
-    if(section==='studies')renderStudies();
-    if(section==='leisure')renderLeisure();
-    if(section==='weekly')renderWeekly();
-    if(section==='monthly')renderMonthly();
-    if(section==='summary')renderSummaryWorkspace();
-    if(section==='registries')renderRegistries();
-    if(section==='settings')renderSettings();
-    if(section==='projects')renderProjects();
-    if(section==='occurrences')renderOccurrences();
-    if(section==='timeline')renderTimeline();
+    renderCurrentSection();
     restoreHorizontalScroll();
     document.body.classList.remove('sidebar-open');updateSidebarToggle();
   }
@@ -6715,31 +6729,35 @@
   $('#task-open-planner').onclick=()=>{setSection('routines');setView('day');window.scrollTo({top:0,behavior:'smooth'});};
   $('#planner-notes-input').addEventListener('input',event=>{
     state.dayNotes[selectedDate]={text:event.target.value,updatedAt:stamp()};
-    saveLocal();
+    scheduleLocalSave();
   });
   $('#planner-entries-input').addEventListener('input',event=>{
     state.globalEntries={text:event.target.value,updatedAt:stamp()};
-    saveLocal();
+    scheduleLocalSave();
   });
   $('#weekly-notes-input').addEventListener('input',event=>{
     state.weekNotes=state.weekNotes||{};
     state.weekNotes[weekDates(selectedWeekDate)[0]]={text:event.target.value,updatedAt:stamp()};
-    saveLocal();
+    scheduleLocalSave();
   });
   $('#monthly-notes-input').addEventListener('input',event=>{
     state.monthNotes=state.monthNotes||{};
     state.monthNotes[selectedMonthlyMonth]={text:event.target.value,updatedAt:stamp()};
-    saveLocal();
+    scheduleLocalSave();
   });
   $('#weekly-registry-input').addEventListener('input',event=>{
     state.weekRegistries=state.weekRegistries||{};
     state.weekRegistries[weekDates(selectedWeekDate)[0]]={text:event.target.value,updatedAt:stamp()};
-    saveLocal();
+    scheduleLocalSave();
   });
   $('#monthly-registry-input').addEventListener('input',event=>{
     state.monthRegistries=state.monthRegistries||{};
     state.monthRegistries[selectedMonthlyMonth]={text:event.target.value,updatedAt:stamp()};
-    saveLocal();
+    scheduleLocalSave();
+  });
+  ['planner-notes-input','planner-entries-input','weekly-notes-input','monthly-notes-input','weekly-registry-input','monthly-registry-input'].forEach(id=>{
+    const input=document.getElementById(id);
+    if(input)input.addEventListener('change',flushScheduledLocalSave);
   });
   $('#task-today').onclick=()=>setSelectedDate(isoToday());$('#task-date').onchange=e=>setSelectedDate(e.target.value);
   const shiftSummaryMonth=amount=>{const [year,month]=selectedSummaryMonth.split('-').map(Number);const date=new Date(year,month-1+amount,1);selectedSummaryMonth=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderSummary();};
@@ -7755,7 +7773,8 @@
   $('#sign-out').onclick=async()=>{try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;session=null;setSyncStatus('offline','Somente neste aparelho');updateAccountDialog();toast('Você saiu da conta.');}catch(error){toast(error.message||'Não foi possível sair da conta.');}};
   function refreshCalendarDay(){if(renderedCalendarDate!==isoToday()){renderedCalendarDate=isoToday();render();}}
   window.addEventListener('focus',()=>{refreshCalendarDay();updateTimelineNow();refreshFromCloud();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshCalendarDay();updateTimelineNow();refreshFromCloud();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushScheduledLocalSave();else{refreshCalendarDay();updateTimelineNow();refreshFromCloud();}});
+  window.addEventListener('pagehide',flushScheduledLocalSave);
   window.addEventListener('online',refreshFromCloud);
   setInterval(()=>{refreshCalendarDay();updateTimelineNow();refreshFromCloud();},60000);
   const collapsedCategoryRows=new Set();
@@ -7779,8 +7798,17 @@
     });
   }
   document.addEventListener('click',event=>{const button=event.target.closest('.category-row-toggle');if(!button)return;const row=button.closest('tr'),key=row?.dataset.categoryRowKey;if(!row||!key)return;const collapsed=!row.classList.contains('is-category-collapsed');row.classList.toggle('is-category-collapsed',collapsed);if(collapsed)collapsedCategoryRows.add(key);else collapsedCategoryRows.delete(key);button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',`${collapsed?'Mostrar':'Ocultar'} categoria ${row.querySelector(':scope > th')?.textContent.replace(/[\u25b8▾]/g,'').trim()||''}`);button.querySelector('span').textContent=collapsed?'▸':'▾';});
-  const categoryRowsObserver=new MutationObserver(()=>enhanceCollapsibleCategoryRows());categoryRowsObserver.observe(document.body,{childList:true,subtree:true});
-  const annualMonthsObserver=new MutationObserver(()=>enhanceAnnualMonthControls());annualMonthsObserver.observe(document.body,{childList:true,subtree:true});
+  let domEnhanceFrame=0;
+  const domEnhanceObserver=new MutationObserver(()=>{
+    if(domEnhanceFrame)return;
+    domEnhanceFrame=requestAnimationFrame(()=>{
+      domEnhanceFrame=0;
+      domEnhanceObserver.disconnect();
+      try{enhanceCollapsibleCategoryRows();enhanceAnnualMonthControls();}
+      finally{domEnhanceObserver.observe(document.querySelector('main')||document.body,{childList:true,subtree:true});}
+    });
+  });
+  domEnhanceObserver.observe(document.querySelector('main')||document.body,{childList:true,subtree:true});
   function setProgressOriginBadge(container,result,options={}){
     if(!container||!result)return null;
     let badge=container.querySelector('.progress-origin');
@@ -7853,8 +7881,35 @@
     localStorage.setItem(key,'1');
     if(changed)saveLocal();
   }
+  document.getElementById('storage-alert-close')?.addEventListener('click',()=>setStorageNotice(''));
+  if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
+    window.__ancoraTest={
+      getState:()=>state,
+      setState:next=>{state=next;lastClosedProjectMonthCache={stamp:'',value:''};},
+      resolveProgress,
+      taskProgress,
+      projectProgress,
+      taskProgressForMonth,
+      projectProgressForMonth,
+      taskHistoryValue,
+      projectHistoryValue,
+      habitMonthStats,
+      habitConsistencyStats,
+      recurringTaskProgress,
+      isoToday,
+      projectMonthClosed,
+      setMonthClosed:(period,closed)=>{
+        state.closedProjectMonths=state.closedProjectMonths||{};
+        state.everClosedProjectMonths=state.everClosedProjectMonths||{};
+        if(closed){state.closedProjectMonths[period]=true;state.everClosedProjectMonths[period]=true;}
+        else delete state.closedProjectMonths[period];
+        state.closedProjectMonthsUpdatedAt=stamp();
+        lastClosedProjectMonthCache={stamp:'',value:''};
+      },
+    };
+  }
   cleanupDuplicateScreenshotOccurrences();
   if(new URLSearchParams(location.search).get('importar-medidas')==='1'){selectedSummaryView='medidas';setSection('summary');}
   $('#app-version').textContent=APP_VERSION;
-  setupColorPalettes();render();initializeSync();
+  setupColorPalettes();render({all:true});initializeSync();
 })();

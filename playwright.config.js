@@ -4,6 +4,7 @@ const browserChannel = process.env.PLAYWRIGHT_CHANNEL;
 
 module.exports = defineConfig({
   testDir: './tests',
+  testIgnore: ['**/unit/**'],
   timeout: 30_000,
   expect: { timeout: 5_000 },
   fullyParallel: true,

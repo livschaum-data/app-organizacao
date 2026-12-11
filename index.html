@@ -7,14 +7,17 @@
   <title>Âncora — minha rotina</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261211-quantity-habits-v368">
+  <link rel="stylesheet" href="styles.css?v=20261211-modules-v369">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
   <script>if(!window.pako)document.write('<script src="https://unpkg.com/pako@2.1.0/dist/pako.min.js"><\/script>');</script>
+  <script src="js/ancora-core.js?v=20261211-modules-v369"></script>
+  <script src="js/ancora-storage.js?v=20261211-modules-v369"></script>
+  <script src="js/ancora-progress.js?v=20261211-modules-v369"></script>
   <script src="supabase-config.js"></script>
   <script src="project-seed-data.js?v=20261102-projects-v2"></script>
   <script src="esmaltes-data.js?v=20261122-esmaltes-v1"></script>
-  <script defer src="app.js?v=20261211-quantity-habits-v368"></script>
+  <script defer src="app.js?v=20261211-modules-v369"></script>
 </head>
 <body>
   <div class="app-layout">
@@ -52,6 +55,7 @@
     </header>
 
     <main>
+      <div id="storage-alert" class="storage-alert hidden" role="alert"><span id="storage-alert-text"></span><button type="button" id="storage-alert-close" aria-label="Fechar aviso">×</button></div>
       <section id="planner-workspace" class="workspace-view">
         <div class="planner-hero"><div class="eyebrow">VISÃO DIÁRIA</div><h1>Seu dia, em perspectiva.</h1><p id="planner-date-label" class="planner-date-label"></p><p>Os itens que você escolheu para esta visão.</p>
           <div class="date-navigator planner-day-navigator"><button type="button" id="planner-prev-day" class="round-button" aria-label="Dia anterior">←</button><span class="planner-date-with-weekday"><input id="planner-date" type="date" aria-label="Escolher dia da visão diária"><span id="planner-weekday" class="planner-weekday" aria-live="polite"></span></span><button type="button" id="planner-next-day" class="round-button" aria-label="Próximo dia">→</button><button type="button" id="planner-today" class="today-button">Hoje</button><span id="planner-day-status" class="day-status hidden"></span></div>

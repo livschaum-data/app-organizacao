@@ -376,6 +376,8 @@ No gráfico de uma **atividade recorrente**, barras mostram a **média simples d
 
 ## 10. Testes de regra
 
+Os cenários abaixo também estão automatizados: os de progresso em `tests/progress.spec.js`, as primitivas puras em `tests/unit/ancora-progress.test.js` e as regras de semana/mês em `tests/unit/ancora-core.test.js`. O checklist continua sendo a referência para novos casos.
+
 Checklist usado nos testes headless (Edge com perfil isolado):
 
 | Cenário | Entrada | Resultado esperado |
@@ -452,7 +454,9 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 
 | Regra | Local |
 | --- | --- |
-| Resolvedor e origens | `app.js` → `resolveProgress`, `PROGRESS_ORIGIN_META` |
+| Resolvedor e origens | `app.js` → `resolveProgress`; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
+| Semanas e datas | `js/ancora-core.js` → `monthWeekPeriod`, `monthWeekRange`, `weekDates`, `monthWeekMatches` |
+| Armazenamento local | `js/ancora-storage.js` → `readState`, `writeState`, `decodeRawState`, `copyRaw` |
 | Fechamento/reabertura | `closeProjectMonth`, `reopenProjectMonthHistory`, `projectMonthFrozen`, `everClosedProjectMonths` |
 | Próxima ocorrência | `projectTaskNextDate`, `projectOccurrenceItems` |
 | Aba Recorrentes | `recurringView` |

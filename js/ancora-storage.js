@@ -1,0 +1,140 @@
+/*
+ * Leitura e gravação segura do estado local do Âncora.
+ * Não decide o que fazer com dados corrompidos: devolve um resultado
+ * estruturado para a camada de aplicação preservar a cópia original.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.AncoraStorage = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const FORMAT_PREFIX = 'ancora-gz1:';
+
+  function storageError(code, message, cause) {
+    const error = new Error(message);
+    error.code = code;
+    if (cause) error.cause = cause;
+    return error;
+  }
+
+  function binaryFromBytes(bytes) {
+    const chunks = [];
+    const chunkSize = 0x8000;
+    for (let index = 0; index < bytes.length; index += chunkSize) {
+      chunks.push(String.fromCharCode.apply(null, bytes.subarray(index, index + chunkSize)));
+    }
+    return chunks.join('');
+  }
+
+  function bytesFromBinary(binary) {
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return bytes;
+  }
+
+  function assertCompressor(compressor) {
+    if (!compressor || typeof compressor.deflate !== 'function' || typeof compressor.inflate !== 'function') {
+      throw storageError('COMPRESSOR_UNAVAILABLE', 'Compactador indisponível');
+    }
+  }
+
+  function encodeState(data, compressor, options = {}) {
+    const json = JSON.stringify(data);
+    if (!compressor || typeof compressor.deflate !== 'function') {
+      if (options.allowPlain) return json;
+      throw storageError('COMPRESSOR_UNAVAILABLE', 'Compactador indisponível');
+    }
+    try {
+      const compressed = compressor.deflate(json, { level: 6 });
+      const binary = binaryFromBytes(compressed);
+      return JSON.stringify({ ancoraCompressed: btoa(binary), routines: [], history: {} });
+    } catch (error) {
+      if (options.allowPlain) return json;
+      throw error;
+    }
+  }
+
+  function decodeState(value, compressor) {
+    assertCompressor(compressor);
+    const bytes = bytesFromBinary(atob(value));
+    return JSON.parse(compressor.inflate(bytes, { to: 'string' }));
+  }
+
+  function decodeRawState(raw, compressor) {
+    try {
+      if (raw.startsWith(FORMAT_PREFIX)) {
+        return { status: 'ok', data: decodeState(raw.slice(FORMAT_PREFIX.length), compressor) };
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.ancoraCompressed === 'string') {
+        return { status: 'ok', data: decodeState(parsed.ancoraCompressed, compressor) };
+      }
+      return { status: 'ok', data: parsed };
+    } catch (error) {
+      return { status: 'error', error, code: error.code || 'DECODE_ERROR', raw };
+    }
+  }
+
+  function readState(storage, key, compressor) {
+    const raw = storage.getItem(key);
+    if (!raw) return { status: 'empty' };
+    const result = decodeRawState(raw, compressor);
+    result.raw = raw;
+    return result;
+  }
+
+  function stateLooksValid(data) {
+    return Boolean(data && typeof data === 'object' && Array.isArray(data.routines) && data.history && typeof data.history === 'object' && !Array.isArray(data.history));
+  }
+
+  function writeState(storage, key, data, compressor, options = {}) {
+    const encoded = encodeState(data, compressor, { allowPlain: options.allowPlain !== false });
+    const backupKey = options.backupKey;
+    let backupSaved = false;
+    if (backupKey) {
+      const previous = storage.getItem(key);
+      if (previous) {
+        try {
+          storage.setItem(backupKey, previous);
+          backupSaved = true;
+        } catch (error) {
+          // A cópia de segurança é uma proteção extra; se não couber, a gravação principal continua.
+        }
+      }
+    }
+    try {
+      storage.setItem(key, encoded);
+    } catch (error) {
+      if (backupSaved) {
+        try { storage.removeItem(backupKey); } catch (cleanupError) { /* ignore */ }
+      }
+      throw error;
+    }
+    return encoded;
+  }
+
+  function copyRaw(storage, fromKey, toKey) {
+    const raw = storage.getItem(fromKey);
+    if (!raw) return false;
+    try {
+      storage.setItem(toKey, raw);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  return {
+    FORMAT_PREFIX,
+    storageError,
+    encodeState,
+    decodeState,
+    decodeRawState,
+    readState,
+    stateLooksValid,
+    writeState,
+    copyRaw,
+  };
+});
