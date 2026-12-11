@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraState || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraState || !window.AncoraTasks || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v371';
+  const APP_VERSION = 'v372';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -349,6 +349,21 @@
   let state = loadState();
   restoreLocalMeasurementBackup();
   let selectedDate = isoToday();
+  const tasks=window.AncoraTasks.createTasks({
+    getState:()=>state,
+    getSelectedDate:()=>selectedDate,
+    getReviewPeriod:()=>$('#task-review-period')?.value||'90',
+    isoToday,safeDate,isoDateKey,weekDates,stamp,dayIsScheduled,monthWeekMatches,postponedDestinationInfo,
+    TASK_FREQUENCY_LABELS,MONTHLY_TASK_FREQUENCIES,TASK_FREQUENCY_MONTHS,
+  });
+  const {
+    taskIsScheduled,taskFrequencyLabel,taskFrequencyGroup,taskIsConsultation,blockStatusOf,
+    taskIsRegistered,markOpenTasksNotDone,blockStatusLabel,taskIsVisibleOnDay,ensureTaskDay,
+    reconcileTaskDay,taskOccurrenceStatus,taskOverdueCutoffKey,taskOverdueOccurrencesForDates,
+    overdueTaskOccurrences,overdueTaskOccurrencesInWeek,overdueTaskOccurrencesInMonth,
+    taskReviewOccurrences,postponedOriginsFor,taskPostponementHistory,taskPreviousOccurrences,
+    taskFollowingOccurrences,taskOccurrenceSummary,resetPostponedOriginsCache,
+  }=tasks;
   let selectedWeekDate = isoToday();
   let selectedWeeklyView = 'days';
   let selectedMonthlyMonth = isoToday().slice(0,7);
@@ -414,7 +429,6 @@
   let activeRoutineId = null;
   let activeRoutineDate = null;
   let activeTaskId = null;
-  let postponedOriginsCache = { date: '', map: null };
   let activeTaskDate = null;
   let activeOccurrenceId = null;
   let activeOccurrenceDate = '';
@@ -503,22 +517,6 @@
     if(routine.scheduleType&&routine.scheduleType!=='day')return false;
     return (routine.weekdays || []).includes(safeDate(date).getDay());
   }
-  function taskIsScheduled(task,date){
-    if(!task.startDate&&task.createdAt&&date<String(task.createdAt).slice(0,10))return false;
-    if(!dayIsScheduled(task,date))return false;
-    if(MONTHLY_TASK_FREQUENCIES.includes(task.frequency)){
-      if(!task.startDate||!monthWeekMatches(task.monthWeek||1,date))return false;
-      const current=safeDate(date),start=safeDate(task.startDate),months=(current.getFullYear()-start.getFullYear())*12+current.getMonth()-start.getMonth();
-      return months>=0&&months%TASK_FREQUENCY_MONTHS[task.frequency]===0;
-    }
-    if(task.frequency!=='biweekly')return true;
-    if(!task.startDate)return false;
-    const mondayUTC=value=>{const day=safeDate(value);day.setDate(day.getDate()-(day.getDay()+6)%7);return Date.UTC(day.getFullYear(),day.getMonth(),day.getDate());};
-    const weeks=Math.round((mondayUTC(date)-mondayUTC(task.startDate))/604800000);
-    return weeks>=0&&weeks%2===0;
-  }
-  function taskFrequencyLabel(frequency){return TASK_FREQUENCY_LABELS[frequency]||'Semanal';}
-  function taskFrequencyGroup(frequency){return MONTHLY_TASK_FREQUENCIES.includes(frequency)?'tasks-monthly':frequency==='biweekly'?'tasks-biweekly':'tasks-weekly';}
   function actionIsScheduled(action,date){
     if(action.deleted||action.backlog)return false;
     if(action.schedule==='date')return action.scheduledDate===date;
@@ -614,61 +612,6 @@
     if(action.schedule==='month'&&action.scheduledMonth)return `${action.week?monthWeekLabel(action.week):'Mês inteiro'} · ${fmtDate(`${action.scheduledMonth}-01`,{month:'short',year:'numeric'})}`;
     return '';
   }
-  function taskIsConsultation(task){
-    const catalog=state.tasks.find(entry=>entry.id===(task.taskId||task.id));
-    return catalog?catalog.consultation===true:task.consultation===true;
-  }
-  function blockStatusOf(task){
-    if(task.kind!=='block')return '';
-    return ['realized','partial','not-realized'].includes(task.blockStatus)?task.blockStatus:task.done?'realized':'';
-  }
-  function taskIsRegistered(task){if(taskIsConsultation(task))return true;return task.kind==='block'?Boolean(blockStatusOf(task)):Boolean(task.done||task.doneTouched);}
-  function markOpenTasksNotDone(day,changedAt){
-    for(const task of Object.values(day.tasks||{})){
-      if(task.consultation===true)continue;
-      if(task.kind==='block'&&!blockStatusOf(task)){
-        task.blockStatus='not-realized';task.done=true;task.doneTouched=true;task.doneChangedAt=changedAt;
-      }else if(task.kind!=='block'&&!task.done&&!task.doneTouched){
-        task.done=false;task.doneTouched=true;task.doneChangedAt=changedAt;
-      }
-      for(const item of task.items||[])if(!item.done&&!item.touched){item.done=false;item.touched=true;item.changedAt=changedAt;}
-    }
-  }
-  function blockStatusLabel(status){return {realized:'Realizado',partial:'Realizado parcialmente','not-realized':'Não realizado'}[status]||'Pendente';}
-  function taskIsVisibleOnDay(task,date){return date>=isoToday()||!taskIsConsultation(task);}
-  function ensureTaskDay(date){
-    const isNew=!state.taskHistory[date];
-    if(isNew)state.taskHistory[date]={tasks:{},excludedTasks:{},finalized:false,updatedAt:stamp()};
-    const day=state.taskHistory[date];
-    if(!day.tasks)day.tasks={};
-    if(!day.excludedTasks)day.excludedTasks={};
-    if(isNew||date>=isoToday())reconcileTaskDay(date,day,state.tasks,isNew);
-    return day;
-  }
-  function reconcileTaskDay(date,day,tasks,includePast=false){
-    if(day.finalized)return false;
-    if(!includePast&&date<isoToday())return false;
-    if(!day.excludedTasks)day.excludedTasks={};
-    const scheduled=new Map(tasks.filter(task=>taskIsScheduled(task,date)).map(task=>[task.id,task]));
-    const now=stamp();let changed=false;
-    for(const id of Object.keys(day.tasks||{}))if((!scheduled.has(id)&&!day.tasks[id]?.manualOccurrence)||day.excludedTasks[id]){delete day.tasks[id];changed=true;}
-    for(const [id,task] of scheduled){
-      if(day.excludedTasks[id])continue;
-      let snapshot=day.tasks[id];
-      if(!snapshot){snapshot={taskId:id,items:[],done:false,doneTouched:false,doneChangedAt:now,blockStatus:''};day.tasks[id]=snapshot;changed=true;}
-      for(const [key,value] of Object.entries({name:task.name,description:task.description||'',icon:task.icon,color:task.color,frequency:task.frequency,scheduledTime:task.scheduledTime||'',durationMinutes:task.durationMinutes||45,consultation:task.consultation===true,kind:task.kind==='block'?'block':'regular',areaId:task.areaId||''})){
-        if(snapshot[key]!==value){snapshot[key]=value;changed=true;}
-      }
-      const previous=new Map((snapshot.items||[]).map(item=>[item.id,item]));
-      const items=(task.items||[]).filter(item=>item.active!==false).map(item=>{
-        const old=previous.get(item.id);
-        return old?{...old,label:item.label,description:item.description||''}:{id:item.id,label:item.label,description:item.description||'',done:false,touched:false,changedAt:now};
-      });
-      if(JSON.stringify(snapshot.items)!==JSON.stringify(items)){snapshot.items=items;changed=true;}
-    }
-    if(changed)day.updatedAt=now;
-    return changed;
-  }
   function ensureDay(date) {
     const isNew=!state.history[date];
     if (isNew) state.history[date] = {routines:{}, finalized:false, updatedAt:stamp()};
@@ -713,7 +656,7 @@
   }
   function saveLocal() {
     if(scheduledLocalSaveTimer){clearTimeout(scheduledLocalSaveTimer);scheduledLocalSaveTimer=null;}
-    postponedOriginsCache = { date: '', map: null };
+    resetPostponedOriginsCache();
     localRevision++;
     if(storageReadOnly){
       toast(storageNotice||'O armazenamento está em modo somente leitura. Recarregue a página antes de editar.');
@@ -878,7 +821,7 @@
     return `<div class="record-type-table-scroll"><table class="record-type-table task-manage-table"><thead><tr>${headers}<th scope="col" aria-label="Ações"></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function renderTasks(){
-    postponedOriginsCache={date:'',map:null};
+    resetPostponedOriginsCache();
     $('#task-date').value=selectedDate;
     $('#task-weekday').textContent=fmtDate(selectedDate,{weekday:'long'});
     $('#task-date-label').textContent=fmtDate(selectedDate);
@@ -912,63 +855,9 @@
       return `<article class="history-card task-history-card${date<isoToday()&&dayStatus(date).taskPending?' is-incomplete':''}${expanded?' is-open':''}"><button type="button" class="task-history-day" data-task-history-date="${date}" aria-label="Abrir tarefas de ${escapeHTML(fmtDate(date))}"><span class="history-date"><strong>${escapeHTML(fmtDate(date,{day:'numeric'}))}</strong><small>${escapeHTML(fmtDate(date,{weekday:'long',month:'long'}))}</small></span><span class="history-stat"><strong>${registered}/${entries.length}</strong><small>tarefas registradas</small></span><span class="history-arrow" aria-hidden="true">→</span></button><button type="button" class="task-history-toggle" data-task-history-toggle="${date}" aria-expanded="${expanded}" aria-controls="task-history-items-${date}" aria-label="${expanded?'Ocultar':'Mostrar'} tarefas de ${escapeHTML(fmtDate(date))}">▾</button><div id="task-history-items-${date}" class="task-history-items${expanded?'':' hidden'}">${entries.map(task=>{const status=taskOccurrenceStatus(task),blockStatus=status!=='postponed'&&status!=='canceled'&&task.kind==='block'&&!taskIsConsultation(task)?blockStatusOf(task):'',postponedDestination=status==='postponed'?postponedDestinationInfo(task):null;const label=(blockStatus?blockStatusLabel(blockStatus):statusLabel[status]||'Pendente')+(postponedDestination?` → ${postponedDestination.label}`:'');const statusClass=blockStatus?`is-block-${blockStatus}`:`is-${status}`;return `<div class="task-history-item ${statusClass}"><span class="task-history-icon">${escapeHTML(task.icon||'✓')}</span><span>${escapeHTML(task.name||'Tarefa')}</span><small>${escapeHTML(label)}</small></div>`;}).join('')}</div></article>`;
     }).join(''):'<div class="empty-state"><span>✓</span><h3>Seu histórico vai aparecer aqui</h3><p>As tarefas programadas ficam registradas por dia.</p></div>';
   }
-  function taskOccurrenceStatus(task){
-    if(['postponed','canceled','not-realized','completed'].includes(task.reviewStatus))return task.reviewStatus;
-    if(task.kind==='block'){const result=blockStatusOf(task);if(result==='realized'||result==='partial')return'completed';if(result==='not-realized')return'not-realized';}
-    if(task.done)return'completed';if(task.doneTouched)return'not-realized';return'open';
-  }
-  function taskOverdueCutoffKey(date=selectedDate){const today=isoToday();return date<today?date:today;}
-  function taskOverdueOccurrencesForDates(dates){
-    const catalog=new Map(state.tasks.map(task=>[task.id,task])),occurrences=[];
-    for(const dateKey of dates){
-      const day=state.taskHistory[dateKey],snapshots=day?.tasks||{},excluded=day?.excludedTasks||{},ids=new Set(Object.keys(snapshots));
-      for(const task of state.tasks){
-        if(task.deleted||taskIsConsultation(task)||excluded[task.id])continue;
-        if(dateKey<String(task.startDate||task.createdAt||dateKey).slice(0,10))continue;
-        if(taskIsScheduled(task,dateKey))ids.add(task.id);
-      }
-      for(const id of ids){
-        if(excluded[id])continue;
-        const catalogTask=catalog.get(id);if(catalogTask?.deleted)continue;
-        const source=snapshots[id]||catalogTask;if(!source)continue;
-        const task={...source,taskId:source.taskId||id};
-        if(taskIsConsultation(task)||taskOccurrenceStatus(task)!=='open')continue;
-        occurrences.push({date:dateKey,id,task});
-      }
-    }
-    return occurrences.sort((a,b)=>a.date.localeCompare(b.date)||a.task.name.localeCompare(b.task.name,'pt-BR'));
-  }
-  function overdueTaskOccurrences(date=selectedDate){
-    const cutoffKey=taskOverdueCutoffKey(date),cutoff=safeDate(cutoffKey),weekday=safeDate(date).getDay();
-    const activity=[...Object.keys(state.taskHistory||{}),...Object.keys(state.history||{}),...state.tasks.flatMap(task=>[String(task.startDate||'').slice(0,10),String(task.createdAt||'').slice(0,10)])].filter(Boolean).sort();
-    const earliestKey=activity[0];if(!earliestKey)return[];
-    const earliest=safeDate(earliestKey),dates=[];
-    const cursor=new Date(cutoff);cursor.setDate(cursor.getDate()-(((cursor.getDay()-weekday)+7)%7||7));
-    for(let weeks=0;weeks<12&&cursor>=earliest;weeks++){dates.push(isoDateKey(cursor));cursor.setDate(cursor.getDate()-7);}
-    return taskOverdueOccurrencesForDates(dates);
-  }
-  function overdueTaskOccurrencesInWeek(date=selectedDate){
-    const cutoffKey=taskOverdueCutoffKey(date);
-    return taskOverdueOccurrencesForDates(weekDates(date).filter(key=>key<cutoffKey));
-  }
-  function overdueTaskOccurrencesInMonth(date=selectedDate){
-    const cutoffKey=taskOverdueCutoffKey(date),month=String(date).slice(0,7),[year,monthNumber]=month.split('-').map(Number),length=new Date(year,monthNumber,0).getDate(),dates=[];
-    for(let day=1;day<=length;day++){const key=`${month}-${String(day).padStart(2,'0')}`;if(key<cutoffKey)dates.push(key);}
-    return taskOverdueOccurrencesForDates(dates);
-  }
   function overdueActions(date=selectedDate){
     const cutoff=date<isoToday()?date:isoToday();
     return state.actions.filter(action=>!action.deleted&&!action.completed&&!action.study&&!action.leisure&&!action.backlog&&actionDueDate(action)&&actionDueDate(action)<cutoff).sort((a,b)=>actionDueDate(a).localeCompare(actionDueDate(b))||a.title.localeCompare(b.title,'pt-BR'));
-  }
-  function taskReviewOccurrences(){
-    const today=isoToday(),period=$('#task-review-period').value,end=safeDate(today);end.setDate(end.getDate()-1);let start=new Date(end);
-    if(period==='all'){const candidates=[...state.tasks.map(task=>task.startDate).filter(Boolean),...Object.keys(state.taskHistory)];start=safeDate(candidates.sort()[0]||today);const floor=new Date(end);floor.setFullYear(floor.getFullYear()-5);if(start<floor)start=floor;}else start.setDate(start.getDate()-(Number(period)||90)+1);
-    const catalog=new Map(state.tasks.filter(task=>!task.deleted).map(task=>[task.id,task])),occurrences=[];
-    for(const cursor=new Date(start);cursor<=end;cursor.setDate(cursor.getDate()+1)){
-      const date=`${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,'0')}-${String(cursor.getDate()).padStart(2,'0')}`,day=state.taskHistory[date],snapshots=day?.tasks||{},ids=new Set([...Object.keys(snapshots),...state.tasks.filter(task=>!task.deleted&&!task.consultation&&date>=String(task.startDate||task.createdAt||task.updatedAt||date).slice(0,10)&&taskIsScheduled(task,date)).map(task=>task.id)]);
-      for(const id of ids){const source=snapshots[id]||catalog.get(id);if(!source||taskIsConsultation(source))continue;const task={...source,taskId:source.taskId||id},status=taskOccurrenceStatus(task);occurrences.push({date,id,task,status});}
-    }
-    return occurrences.sort((a,b)=>b.date.localeCompare(a.date)||a.task.name.localeCompare(b.task.name,'pt-BR'));
   }
   function renderTaskReviewLegacy(){
     const filters=$('#task-review-filters');if(filters&&!$('#task-review-search'))filters.insertAdjacentHTML('afterbegin','<label>Buscar tarefa<input id="task-review-search" class="text-input" type="search" placeholder="Nome da tarefa"></label>');
@@ -986,19 +875,6 @@
     for(const item of visible){const key=item.id;if(!groups.has(key))groups.set(key,{task:item.task,items:[]});groups.get(key).items.push(item);}
     const occurrenceCard=({date,id,task,status})=>{const locked=Boolean(state.taskHistory[date]?.finalized),destination=postponedDestinationInfo(task);return `<article class="task-review-occurrence is-${status}" data-review-date="${date}" data-review-task="${escapeHTML(id)}"><div class="task-review-occurrence-date"><strong>${escapeHTML(fmtDate(date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</strong>${task.reviewStatus==='postponed'&&task.postponedTo?`<small>Adiada para ${escapeHTML(fmtDate(task.postponedTo,{day:'numeric',month:'short',year:'numeric'}))}${destination?` · ${escapeHTML(destination.label)}`:''}</small>`:''}${taskPostponementHistory(task,date).length?`<small class="task-review-postponements">${taskPostponementHistory(task,date).map(entry=>`${escapeHTML(fmtDate(entry.from,{day:'2-digit',month:'2-digit'}))} → ${escapeHTML(fmtDate(entry.to,{day:'2-digit',month:'2-digit'}))}`).join(' · ')}</small>`:''}</div><span class="task-review-status">${labels[status]}</span><div class="task-review-actions">${locked?'<span class="task-review-locked">Dia concluído</span>':status==='open'?'<button type="button" data-review-action="complete">Concluir</button><button type="button" data-review-action="not-realized">Não realizada</button><button type="button" data-review-action="postpone">Adiar</button><button type="button" data-review-action="cancel">Cancelar</button>':'<button type="button" data-review-action="reopen">Reabrir</button>'}</div></article>`;};
     $('#task-review-list').innerHTML=groups.size?[...groups.values()].sort((a,b)=>a.task.name.localeCompare(b.task.name,'pt-BR')).map(({task,items})=>{const open=items.filter(item=>item.status==='open').length,done=items.length-open;return `<details class="task-review-task-group" open><summary><span class="task-review-icon">${escapeHTML(task.icon||'✓')}</span><span class="task-review-task-title"><strong>${escapeHTML(task.name)}</strong><small>${TASK_FREQUENCY_LABELS[task.frequency]||taskFrequencyLabel(task.frequency)} · ${items.length} ${items.length===1?'ocorrência':'ocorrências'}</small></span><span class="task-review-task-counts"><b class="is-open">${open} abertas</b><b class="is-closed">${done} fechadas</b></span></summary><div class="task-review-occurrences">${items.sort((a,b)=>b.date.localeCompare(a.date)).map(occurrenceCard).join('')}</div></details>`}).join(''):'<div class="empty-state"><span>✓</span><h3>Nenhuma ocorrência encontrada</h3><p>Altere os filtros ou o período da revisão.</p></div>';
-  }
-  function postponedOriginsFor(date){
-    if(postponedOriginsCache.date===date&&postponedOriginsCache.map)return postponedOriginsCache.map;
-    const map=new Map();
-    for(const [originDate,day] of Object.entries(state.taskHistory||{}))for(const [id,task] of Object.entries(day.tasks||{}))if(task.postponedTo===date&&!map.has(id))map.set(id,originDate);
-    postponedOriginsCache={date,map};return map;
-  }
-  function taskPostponementHistory(task,date){
-    const list=Array.isArray(task.postponements)?task.postponements:[];
-    if(list.length)return list;
-    if(task.manualOccurrence&&task.originalDate&&task.originalDate!==date)return [{from:task.originalDate,to:date,at:task.doneChangedAt||task.reviewChangedAt||''}];
-    const origin=postponedOriginsFor(date).get(task.taskId||task.id);
-    return origin?[{from:origin,to:date,at:''}]:[];
   }
   function taskOccurrenceInfo(task){
     if(!task)return null;
@@ -1083,23 +959,6 @@
     if(action==='reopen'){task.done=false;task.doneTouched=false;task.reviewStatus='';task.blockStatus='';task.postponedTo='';}
     if(action==='postpone'){if(!postponeTaskOccurrence(date,id))return;}
     task.doneChangedAt=now;task.reviewChangedAt=now;day.updatedAt=now;saveLocal();renderTasks();renderTaskReview();renderPlanner();renderWeekly();renderTaskWeekly();renderTaskCalendar();renderSummary();toast('Ocorrência atualizada.');
-  }
-  function taskPreviousOccurrences(task,date){
-    const id=task.taskId||task.id,catalog=state.tasks.find(entry=>entry.id===id&&!entry.deleted)||task,dates=new Set();
-    for(const [entryDate,day] of Object.entries(state.taskHistory||{}))if(entryDate<date&&day.tasks?.[id])dates.add(entryDate);
-    return [...dates].sort((a,b)=>b.localeCompare(a)).slice(0,12).map(entryDate=>taskOccurrenceSummary(catalog,id,entryDate,'open'));
-  }
-  function taskFollowingOccurrences(task,date){
-    const id=task.taskId||task.id,catalog=state.tasks.find(entry=>entry.id===id&&!entry.deleted)||task,dates=new Set();
-    for(const [entryDate,day] of Object.entries(state.taskHistory||{}))if(entryDate>date&&day.tasks?.[id])dates.add(entryDate);
-    return [...dates].sort((a,b)=>a.localeCompare(b)).slice(0,12).map(entryDate=>taskOccurrenceSummary(catalog,id,entryDate,'open'));
-  }
-  function taskOccurrenceSummary(catalog,id,entryDate,fallbackStatus){
-    const snapshot=state.taskHistory[entryDate]?.tasks?.[id],source=snapshot||catalog,status=snapshot?taskOccurrenceStatus(snapshot):fallbackStatus;
-    const history=taskPostponementHistory(source,entryDate),last=history[history.length-1];
-    const blockStatus=status!=='postponed'&&status!=='canceled'&&source.kind==='block'&&!taskIsConsultation(source)?blockStatusOf(source):'';
-    const postponedStatus=source.reviewStatus==='postponed'&&source.postponedTo?postponedDestinationInfo(source):null;
-    return {date:entryDate,status,blockStatus,postponedStatus,postponedTo:source.reviewStatus==='postponed'&&source.postponedTo?source.postponedTo:'',postponedFrom:last&&last.to===entryDate?last.from:''};
   }
   function renderTaskFocus(){
     if(!activeTaskId)return;
@@ -1261,7 +1120,7 @@
     marker.querySelector('time').textContent=time;
   }
   function renderPlanner(){
-    postponedOriginsCache={date:'',map:null};
+    resetPostponedOriginsCache();
     $('#planner-date').value=selectedDate;
     $('#planner-date-label').textContent=fmtDate(selectedDate);
     $('#planner-weekday').textContent=fmtDate(selectedDate,{weekday:'long'});

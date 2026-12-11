@@ -5,7 +5,7 @@
   "description": "Testes de fumaça do Âncora",
   "scripts": {
     "test": "npm run test:unit && playwright test",
-    "test:unit": "node --test tests/unit/ancora-core.test.js tests/unit/ancora-storage.test.js tests/unit/ancora-progress.test.js tests/unit/ancora-progress-engine.test.js tests/unit/ancora-habits.test.js tests/unit/ancora-recurrence.test.js tests/unit/ancora-state.test.js tests/unit/ancora-studies.test.js",
+    "test:unit": "node --test tests/unit/ancora-core.test.js tests/unit/ancora-storage.test.js tests/unit/ancora-progress.test.js tests/unit/ancora-progress-engine.test.js tests/unit/ancora-habits.test.js tests/unit/ancora-recurrence.test.js tests/unit/ancora-state.test.js tests/unit/ancora-tasks.test.js tests/unit/ancora-studies.test.js",
     "test:e2e": "playwright test",
     "test:headed": "playwright test --headed"
   },
