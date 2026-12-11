@@ -204,6 +204,37 @@ test('tela de foco da tarefa mostra ocorrências anteriores e posteriores', asyn
   await expect(page.locator('#task-focus-future-history-list')).toContainText('Aberta');
 });
 
+test('ocorrências de bloco mostram o resultado registrado', async ({ page }) => {
+  await resetApp(page);
+  await updateState(page, `data => {
+    const now = new Date();
+    const iso = date => \`\${date.getFullYear()}-\${String(date.getMonth() + 1).padStart(2, '0')}-\${String(date.getDate()).padStart(2, '0')}\`;
+    const start = new Date(now); start.setDate(now.getDate() - 21);
+    const nowStamp = now.toISOString();
+    const base = { description: '', icon: '▣', color: '#c97b4a', weekdays: [now.getDay()], startDate: iso(start), endDate: '', consultation: false, kind: 'block', items: [], scheduledTime: '', durationMinutes: 45, doneChangedAt: nowStamp, blockStatus: '' };
+    data.tasks = (data.tasks || []).filter(task => task.id !== 'focus-block-history');
+    data.tasks.push({ ...base, id: 'focus-block-history', name: 'Bloco com histórico', frequency: 'weekly', createdAt: iso(start), updatedAt: nowStamp, deleted: false });
+    data.taskHistory = data.taskHistory || {};
+    const snapshot = blockStatus => ({ ...base, taskId: 'focus-block-history', name: 'Bloco com histórico', frequency: 'weekly', done: Boolean(blockStatus), doneTouched: Boolean(blockStatus), reviewStatus: '', blockStatus });
+    data.taskHistory[iso(now)] = { tasks: { 'focus-block-history': snapshot('') }, excludedTasks: {}, finalized: false, updatedAt: nowStamp };
+    [[7, 'realized'], [14, 'partial'], [21, 'not-realized']].forEach(([days, blockStatus]) => {
+      const date = new Date(now); date.setDate(now.getDate() - days);
+      data.taskHistory[iso(date)] = { tasks: { 'focus-block-history': snapshot(blockStatus) }, excludedTasks: {}, finalized: false, updatedAt: nowStamp };
+    });
+  }`);
+
+  await page.locator('[data-section="planner-secondary"]').click();
+  await page.locator('[data-open-task="focus-block-history"]:visible').first().click();
+  const history = page.locator('#task-focus-history-list');
+  await expect(history.locator('.focus-history-item')).toHaveCount(3);
+  await expect(history).toContainText('Realizado');
+  await expect(history).toContainText('Realizado parcialmente');
+  await expect(history).toContainText('Não realizado');
+  await expect(history.locator('.is-block-realized')).toHaveCount(1);
+  await expect(history.locator('.is-block-partial')).toHaveCount(1);
+  await expect(history.locator('.is-block-not-realized')).toHaveCount(1);
+});
+
 test('visão mensal por semanas renderiza os grupos configurados', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {
@@ -341,6 +372,72 @@ test('visão semanal indica tarefas adiadas', async ({ page }) => {
   }, origin);
   await expect(page.locator('#task-week-grid')).toContainText('→ 07/01');
   await expect(page.locator('#task-week-grid')).toContainText('← 06/01');
+});
+
+test('tarefas adiadas mostram o status no dia de destino', async ({ page }) => {
+  await resetApp(page);
+  const origin = '2020-01-06';
+  const target = '2020-01-07';
+  await updateState(page, `data => {
+    const now = new Date().toISOString();
+    const base = {
+      name: 'Bloco adiado', description: '', icon: '▣', color: '#c97b4a', frequency: 'weekly',
+      weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: '2020-01-01', endDate: '', consultation: false,
+      kind: 'block', items: [], scheduledTime: '', durationMinutes: 45, done: false,
+      doneTouched: true, doneChangedAt: now, blockStatus: '',
+    };
+    data.tasks = (data.tasks || []).filter(task => task.id !== 'postpone-block-status');
+    data.tasks.push({
+      id: 'postpone-block-status', name: 'Bloco adiado', description: '', icon: '▣', color: '#c97b4a',
+      frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: '2020-01-01', endDate: '',
+      consultation: false, kind: 'block', items: [], createdAt: '2020-01-01', updatedAt: now, deleted: false,
+    });
+    data.taskHistory = data.taskHistory || {};
+    data.taskHistory[${JSON.stringify(origin)}] = {
+      tasks: {
+        'postpone-block-status': {
+          ...base, taskId: 'postpone-block-status', reviewStatus: 'postponed', postponedTo: ${JSON.stringify(target)},
+          postponements: [{ from: ${JSON.stringify(origin)}, to: ${JSON.stringify(target)}, at: now }],
+        },
+      },
+      excludedTasks: {}, finalized: false, updatedAt: now,
+    };
+    data.taskHistory[${JSON.stringify(target)}] = {
+      tasks: {
+        'postpone-block-status': {
+          ...base, taskId: 'postpone-block-status', done: true, doneTouched: true, reviewStatus: '', postponedTo: '',
+          manualOccurrence: true, originalDate: ${JSON.stringify(origin)}, blockStatus: 'partial',
+          postponements: [{ from: ${JSON.stringify(origin)}, to: ${JSON.stringify(target)}, at: now }],
+        },
+      },
+      excludedTasks: {}, finalized: false, updatedAt: now,
+    };
+  }`);
+
+  await page.locator('[data-section="weekly"]').click();
+  await page.evaluate((date) => {
+    const input = document.querySelector('#weekly-date');
+    input.value = date;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, origin);
+
+  await expect(page.locator('#weekly-grid')).toContainText('→ 07/01');
+  await expect(page.locator('#weekly-grid')).toContainText('Realizado parcialmente');
+
+  await page.locator('#weekly-grid [data-task-week-date="2020-01-06"]').click();
+  await expect(page.locator('#task-focus-postpone-info')).toContainText('Adiada para');
+  await expect(page.locator('#task-focus-postpone-info')).toContainText('Realizado parcialmente');
+  await page.locator('#close-task-focus').click();
+
+  await page.evaluate(() => document.querySelector('[data-section="tasks"]').click());
+  await page.evaluate(() => document.querySelector('[data-task-view="week"]').click());
+  await page.evaluate((date) => {
+    const input = document.querySelector('#task-week-date');
+    input.value = date;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, origin);
+  await expect(page.locator('#task-week-grid')).toContainText('→ 07/01');
+  await expect(page.locator('#task-week-grid')).toContainText('Realizado parcialmente');
 });
 
 test('calendário de projetos risca ocorrências realizadas, parciais, não realizadas e ignoradas', async ({ page }) => {
