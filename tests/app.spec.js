@@ -673,6 +673,11 @@ test.describe('arraste por toque', () => {
     expect(dateState.actions.find(action => action.id === 'touch-drag-date').scheduledDate).toBe(dateTarget);
 
     await page.evaluate(() => document.querySelector('[data-action-view="week"]').click());
+    await page.evaluate((date) => {
+      const input = document.querySelector('#action-week-date');
+      input.value = date;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, iso(tuesday));
     await page.waitForTimeout(100);
     const weekDrag = await touchDrag(page, '[data-drag-action-week="touch-drag-week"]', `[data-action-week-date="${weekTarget}"]`);
     expect(weekDrag).toMatchObject({ previewsDuring: 0, previews: 0, draggable: 'true' });

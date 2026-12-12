@@ -459,6 +459,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Renderização de tarefas | `js/render/tasks.js` → `taskRow`, `taskGroup`, `taskManageTableHtml`, `taskPlanningCard` |
 | Telas de tarefas | `js/render/tasks-views.js` → `renderTaskWeekly`, `renderTaskMonthly`, `renderTaskAnnual`, `renderTaskCalendar` |
 | Revisão e foco de tarefas | `js/render/tasks-screens.js` → `renderTaskReview`, `renderTaskFocus` |
+| Dia, histórico e lista de tarefas | `js/render/tasks-manage.js` → `renderTasks` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
