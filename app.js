@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraTasksUI || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v407';
+  const APP_VERSION = 'v408';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -1006,72 +1006,6 @@
     }
     return '';
   }
-  function postponeTaskOccurrence(date,id){
-    const day=ensureTaskDay(date),task=day.tasks[id];if(!task)return false;
-    if(day.finalized){toast('Este dia já foi concluído e não pode mais ser alterado.');return false;}
-    const suggested=new Date(safeDate(date));suggested.setDate(suggested.getDate()+7);
-    const keyOf=value=>`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
-    while(keyOf(suggested)<isoToday())suggested.setDate(suggested.getDate()+7);
-    const target=prompt('Para qual data deseja adiar?',keyOf(suggested));
-    if(!target||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(target))return false;
-    const targetDay=ensureTaskDay(target);
-    if(targetDay.finalized){toast('A data escolhida já foi concluída e não pode receber tarefas.');return false;}
-    const now=stamp(),history=[...(task.postponements||[]),{from:date,to:target,at:now}];
-    task.done=false;task.doneTouched=true;task.reviewStatus='postponed';task.postponedTo=target;task.postponements=history;task.doneChangedAt=now;task.reviewChangedAt=now;day.updatedAt=now;
-    const existing=targetDay.tasks[id];
-    if(!existing)targetDay.tasks[id]={...structuredClone(task),done:false,doneTouched:false,reviewStatus:'',postponedTo:'',postponements:history,manualOccurrence:true,originalDate:date,items:(task.items||[]).map(item=>({...item,done:false,touched:false}))};
-    else existing.postponements=history;
-    targetDay.updatedAt=now;saveLocal();return true;
-  }
-  function undoPostponement(date,id){
-    const day=ensureTaskDay(date),task=day.tasks[id];if(!task)return false;
-    if(day.finalized){toast('Este dia já foi concluído e não pode mais ser alterado.');return false;}
-    if(task.postponedTo){
-      const target=task.postponedTo,targetDay=state.taskHistory[target],targetTask=targetDay?.tasks?.[id];
-      if(targetDay?.finalized){toast('A data de destino já foi concluída e não pode mais ser alterada.');return false;}
-      if(targetTask?.postponedTo){toast('Desfaça primeiro o adiamento mais recente desta ocorrência.');return false;}
-      const registered=targetTask&&taskIsRegistered(targetTask);
-      const message=registered?`A ocorrência de ${fmtDate(target)} já tem registro. Cancelar o adiamento vai removê-la e reabrir ${fmtDate(date)}. Continuar?`:`Cancelar o adiamento? ${fmtDate(date)} voltará a ficar pendente e a ocorrência de ${fmtDate(target)} será removida.`;
-      if(!confirm(message))return false;
-      if(targetDay&&targetTask){delete targetDay.tasks[id];targetDay.updatedAt=stamp();}
-      task.reviewStatus='';task.postponedTo='';task.doneTouched=false;task.done=false;task.doneChangedAt=stamp();
-      const history=(task.postponements||[]).slice();if(history.length&&history[history.length-1].to===target)history.pop();
-      if(history.length)task.postponements=history;else delete task.postponements;
-      day.updatedAt=stamp();saveLocal();return true;
-    }
-    const history=taskPostponementHistory(task,date).slice(),last=history[history.length-1];
-    if(!last||last.to!==date){toast('Esta ocorrência não foi adiada.');return false;}
-    const originDay=ensureTaskDay(last.from),originTask=originDay.tasks[id];
-    if(!originTask){toast('A ocorrência original não foi encontrada.');return false;}
-    if(originDay.finalized){toast('A data de origem já foi concluída e não pode mais ser alterada.');return false;}
-    if(originTask.postponedTo!==date){toast('A ocorrência original já foi alterada. Abra a data de origem para desfazer.');return false;}
-    if(!confirm(`Voltar esta ocorrência para ${fmtDate(last.from)}? A ocorrência em ${fmtDate(date)} será removida.`))return false;
-    delete day.tasks[id];day.updatedAt=stamp();
-    originTask.reviewStatus='';originTask.postponedTo='';originTask.doneTouched=false;originTask.done=false;originTask.doneChangedAt=stamp();
-    const originHistory=(originTask.postponements||[]).slice();if(originHistory.length&&originHistory[originHistory.length-1].to===date)originHistory.pop();
-    if(originHistory.length)originTask.postponements=originHistory;else delete originTask.postponements;
-    originDay.updatedAt=stamp();saveLocal();return true;
-  }
-  function reviewTaskOccurrence(date,id,action){
-    const day=ensureTaskDay(date),task=day.tasks[id];if(!task)return;
-    if(day.finalized){toast('Este dia já foi concluído e não pode mais ser alterado.');return;}
-    const now=stamp();
-    if(action==='complete'){task.done=true;task.doneTouched=true;task.reviewStatus='completed';if(task.kind==='block')task.blockStatus='realized';for(const item of task.items||[]){item.done=true;item.touched=true;item.changedAt=now;}}
-    if(action==='not-realized'){task.done=false;task.doneTouched=true;task.reviewStatus='not-realized';if(task.kind==='block')task.blockStatus='not-realized';}
-    if(action==='cancel'){task.done=false;task.doneTouched=true;task.reviewStatus='canceled';}
-    if(action==='reopen'){task.done=false;task.doneTouched=false;task.reviewStatus='';task.blockStatus='';task.postponedTo='';}
-    if(action==='postpone'){if(!postponeTaskOccurrence(date,id))return;}
-    task.doneChangedAt=now;task.reviewChangedAt=now;day.updatedAt=now;saveLocal();renderTasks();renderTaskReview();renderPlanner();renderWeekly();renderTaskWeekly();renderTaskCalendar();renderSummary();toast('Ocorrência atualizada.');
-  }
-  function openTaskFocus(id,date=selectedDate,fromWeek=false){
-    const task=ensureTaskDay(date).tasks[id];
-    if(!task||!taskIsVisibleOnDay(task,date))return;
-    activeTaskId=id;activeTaskDate=date;taskFocusOriginSection=currentSection;
-    renderTaskFocus();$('#task-focus-dialog').showModal();
-  }
-  function mutateTaskDay(fn){
-    const day=ensureTaskDay(activeTaskDate||selectedDate);if(day.finalized){toast('Este dia já foi concluído e não pode mais ser alterado.');renderTaskFocus();return;}fn(day);day.updatedAt=stamp();saveLocal();renderTasks();renderPlanner();renderWeekly();renderTaskWeekly();renderTaskCalendar();renderSummary();renderTaskFocus();
-  }
   function orderedAreas(){return state.areas.filter(area=>!area.deleted).sort((a,b)=>(a.order??0)-(b.order??0)||a.name.localeCompare(b.name,'pt-BR'));}
   function scheduledRoutines(day){return Object.values(day.routines||{}).sort((a,b)=>(a.scheduledTime||'99:99').localeCompare(b.scheduledTime||'99:99'));}
   function dayStatus(date){
@@ -1374,6 +1308,24 @@
     openFocusRoutine,openRoutineDialog,saveRoutine,deleteRoutine,removeRoutineFromDay,
     finishRoutineDay,addItemEditor,updateItemOrderButtons,buildWeekdayOptions,
   }=routinesUI;
+  const tasksUI=window.AncoraTasksUI.createTasksUI({
+    getState:()=>state,getSelectedDate:()=>selectedDate,getActiveTaskId:()=>activeTaskId,
+    setActiveTaskId:value=>{activeTaskId=value;},getActiveTaskDate:()=>activeTaskDate,
+    setActiveTaskDate:value=>{activeTaskDate=value;},
+    getTaskFocusOriginSection:()=>taskFocusOriginSection,
+    setTaskFocusOriginSection:value=>{taskFocusOriginSection=value;},
+    getCurrentSection:()=>currentSection,$,$$,isoToday,safeDate,stamp,uid,fmtDate,escapeHTML,
+    WEEKDAYS,MONTHLY_TASK_FREQUENCIES,ensureTaskDay,reconcileTaskDay,taskIsConsultation,
+    taskIsVisibleOnDay,taskIsRegistered,taskAreaOptions,buildWeekdayOptions,
+    taskPostponementHistory,renderTaskFocus,renderTasks,renderTaskReview,renderPlanner,
+    renderWeekly,renderMonthly,renderTaskWeekly,renderTaskCalendar,renderSummary,saveLocal,
+    toast,confirm,refreshColorPalettes,csvCell,render,
+  });
+  const {
+    postponeTaskOccurrence,undoPostponement,reviewTaskOccurrence,openTaskFocus,mutateTaskDay,
+    openTaskDialog,saveTask,deleteTask,removeTaskFromDay,finishTaskDay,addTaskItemEditor,
+    updateTaskItemOrderButtons,updateTaskFrequency,updateTaskKind,exportTaskCSV,exportCSV,
+  }=tasksUI;
   function taskStartLabel(task){const value=String(task?.startDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
   function taskEndLabel(task){const value=String(task?.endDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
   function isImportedRecurrenceNote(note){return /^historico carregado dos prints/i.test(String(note||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''));}
@@ -1450,82 +1402,6 @@
     if(view==='calendar')renderTaskCalendar();
     if(view==='review')renderTaskReview();
   }
-  function updateTaskItemOrderButtons(){
-    const rows=$$('.item-editor-row',$('#task-items-editor'));
-    rows.forEach((row,index)=>{row.querySelector('[data-task-move="up"]').disabled=index===0;row.querySelector('[data-task-move="down"]').disabled=index===rows.length-1;});
-  }
-  function addTaskItemEditor(item=''){
-    const row=document.createElement('div');row.className='item-editor-row';
-    row.dataset.itemId=typeof item==='string'?uid():item.id;
-    const label=typeof item==='string'?item:item.label,description=typeof item==='string'?'':item.description||'';
-    row.innerHTML=`<div class="item-editor-main"><div class="item-order-actions"><button type="button" data-task-move="up" aria-label="Mover passo para cima">↑</button><button type="button" data-task-move="down" aria-label="Mover passo para baixo">↓</button></div><input class="text-input item-name-input" maxlength="120" value="${escapeHTML(label)}" aria-label="Nome do passo" placeholder="Nome do passo"><button type="button" class="remove-item task-remove-item" aria-label="Remover passo">×</button></div><textarea class="text-input description-input item-description-input" maxlength="300" rows="2" aria-label="Descrição do passo" placeholder="Descrição do passo (opcional)">${escapeHTML(description)}</textarea>`;
-    $('#task-items-editor').append(row);updateTaskItemOrderButtons();
-  }
-  function updateTaskFrequency(){
-    const frequency=$('#task-frequency').value,monthly=MONTHLY_TASK_FREQUENCIES.includes(frequency),anchored=frequency==='biweekly'||monthly;
-    $('#task-start').required=anchored;
-    $('#task-month-week-field').classList.toggle('hidden',!monthly);
-    $('#task-biweekly-hint').classList.toggle('hidden',!anchored);
-    $('#task-biweekly-hint').textContent=monthly?'A repetição conta a partir do mês da data inicial e ocorre sempre na semana escolhida.':'A repetição quinzenal conta a partir da semana da data inicial, de segunda a domingo.';
-    if(anchored&&!$('#task-start').value)$('#task-start').value=selectedDate;
-  }
-  function updateTaskKind(){
-    const hints={regular:'Pode ser concluída com ou sem passos.',block:'Aparece em um cartão separado e pode ser concluído com ou sem passos.',consultation:'Aparece nos dias agendados e desaparece quando o dia passa, sem exigir conclusão.'};
-    $('#task-kind-hint').textContent=hints[$('#task-kind').value]||hints.regular;
-  }
-  function openTaskDialog(id=null){
-    const task=state.tasks.find(item=>item.id===id&&!item.deleted);
-    $('#task-form').reset();$('#task-id').value=task?.id||'';
-    $('#task-dialog-title').textContent=task?'Editar tarefa':'Nova tarefa';
-    $('#task-name').value=task?.name||'';$('#task-description').value=task?.description||'';$('#task-notes').value=task?.notes||'';$('#task-notes-field').classList.toggle('hidden',!task);
-    $('#task-icon').value=task?.icon||'✓';$('#task-color').value=task?.color||'#87aaa2';
-    $('#task-time').value=task?.scheduledTime||'';$('#task-duration').value=task?.durationMinutes||'';$('#task-frequency').value=task?.frequency||'weekly';$('#task-kind').value=task?.consultation===true?'consultation':task?.kind==='block'?'block':'regular';
-    $('#task-area').innerHTML=taskAreaOptions(task?.areaId||'');$('#task-area').value=task?.areaId||'';
-    $('#task-month-week').value=String(task?.monthWeek||1);
-    $('#task-start').value=task?.startDate||'';$('#task-end').value=task?.endDate||'';
-    buildWeekdayOptions(task?.weekdays||[safeDate(selectedDate).getDay()],'#task-weekday-options');
-    $('#task-items-editor').innerHTML='';(task?.items||[]).filter(item=>item.active!==false).forEach(addTaskItemEditor);
-    updateTaskFrequency();updateTaskKind();$('#task-delete').classList.toggle('hidden',!task);refreshColorPalettes();$('#task-dialog').showModal();
-  }
-  function saveTask(event){
-    event.preventDefault();
-    const id=$('#task-id').value||uid(),existing=state.tasks.find(task=>task.id===id),name=$('#task-name').value.trim();
-    const frequency=$('#task-frequency').value,weekdays=$$('#task-weekday-options input:checked').map(input=>Number(input.value));
-    const items=$$('.item-editor-row',$('#task-items-editor')).map(row=>({id:row.dataset.itemId,label:$('.item-name-input',row).value.trim(),description:$('.item-description-input',row).value.trim(),active:true})).filter(item=>item.label);
-    if(!name){toast('Dê um nome para a tarefa.');return;}
-    if(!weekdays.length){toast('Escolha ao menos um dia da semana.');return;}
-    if((frequency==='biweekly'||MONTHLY_TASK_FREQUENCIES.includes(frequency))&&!$('#task-start').value){toast('Escolha a data inicial desta recorrência.');return;}
-    if($('#task-end').value&&$('#task-start').value&&$('#task-end').value<$('#task-start').value){toast('A data final precisa ser igual ou posterior à inicial.');return;}
-    const oldItems=new Map((existing?.items||[]).map(item=>[item.id,item]));
-    const kind=$('#task-kind').value;
-    const next={id,name,description:$('#task-description').value.trim(),notes:existing?$('#task-notes').value.trim():'',icon:$('#task-icon').value.trim()||'✓',color:$('#task-color').value,areaId:$('#task-area').value,scheduledTime:$('#task-time').value,durationMinutes:Number($('#task-duration').value)||45,kind:kind==='block'?'block':'regular',consultation:kind==='consultation',frequency,monthWeek:MONTHLY_TASK_FREQUENCIES.includes(frequency)?Number($('#task-month-week').value)||1:null,weekdays,startDate:$('#task-start').value,endDate:$('#task-end').value,items:items.map(item=>({...oldItems.get(item.id),...item})),createdAt:existing?.createdAt||existing?.updatedAt||stamp(),updatedAt:stamp(),deleted:false};
-    if(existing)state.tasks=state.tasks.map(task=>task.id===id?next:task);else state.tasks.push(next);
-    for(const [date,day] of Object.entries(state.taskHistory))if(date>=isoToday())reconcileTaskDay(date,day,state.tasks);
-    saveLocal();$('#task-dialog').close();render();toast('Tarefa salva.');
-  }
-  function deleteTask(){
-    const task=state.tasks.find(item=>item.id===$('#task-id').value);if(!task)return;
-    if(!confirm(`Excluir “${task.name}”? Os registros anteriores permanecem no histórico.`))return;
-    task.deleted=true;task.updatedAt=stamp();
-    for(const [date,day] of Object.entries(state.taskHistory))if(date>=isoToday())reconcileTaskDay(date,day,state.tasks);
-    saveLocal();$('#task-dialog').close();render();toast('Tarefa excluída.');
-  }
-  function removeTaskFromDay(taskId,date=selectedDate){
-    const day=ensureTaskDay(date),task=day.tasks[taskId];if(!task)return;
-    if(day.finalized){toast('Este dia já foi concluído e não pode mais ser alterado.');return;}
-    if(!confirm(`Remover “${task.name}” de ${fmtDate(date)}? O registro e seus passos serão excluídos somente deste dia. A programação da tarefa continua igual.`))return;
-    day.excludedTasks={...day.excludedTasks,[taskId]:stamp()};
-    delete day.tasks[taskId];day.updatedAt=stamp();
-    if(activeTaskId===taskId&&(activeTaskDate||selectedDate)===date)$('#task-focus-dialog').close();
-    saveLocal();render();toast('Tarefa removida apenas deste dia.');
-  }
-  function finishTaskDay(){
-    const day=ensureTaskDay(selectedDate);if(day.finalized)return;
-    if(!confirm('Concluir as tarefas e blocos deste dia? Os itens ainda abertos serão registrados como não realizados.'))return;
-    const now=stamp();markOpenTasksNotDone(day,now);
-    day.finalized=true;day.updatedAt=now;
-    saveLocal();render();toast('Tarefas e blocos registrados no histórico.');
-  }
   function setSelectedDate(date) {
     if(!date)return; selectedDate=date;ensureDay(date);ensureTaskDay(date);saveLocal();renderDay();renderTasks();renderPlanner();renderWeekly();renderTaskWeekly();renderSummary();
   }
@@ -1544,31 +1420,6 @@
     renderTaskWeekly();
   }
   function csvCell(value) { return `"${String(value??'').replace(/"/g,'""')}"`; }
-  function exportCSV() {
-    const rows=[['Data','Rotina','Ícone','Passo','Status','Dia concluído','Descrição da rotina','Descrição do passo','Horário agendado','Duração (minutos)','Anotações do dia']];
-    for(const date of new Set([...Object.keys(state.history),...Object.keys(state.dayNotes||{})].sort())) {
-      const day=state.history[date]||{},note=state.dayNotes?.[date]?.text||'';
-      const previous=rows.length;
-      for(const routine of Object.values(day.routines||{}))for(const item of routine.items||[]) rows.push([date,routine.name,routine.icon,item.label,item.done?'Realizado':'Não realizado',day.finalized?'Sim':'Não',routine.description||'',item.description||'',routine.scheduledTime||'',routine.durationMinutes||45,note]);
-      if(previous===rows.length&&note)rows.push([date,'','','','','','','','','',note]);
-    }
-    if(rows.length===1){toast('Ainda não há registros para exportar.');return;}
-    const csv='\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
-    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`ancora-historico-${isoToday()}.csv`;a.click();URL.revokeObjectURL(url);toast('Histórico exportado em CSV.');
-  }
-  function exportTaskCSV(){
-    const rows=[['Data','Frequência','Tipo','Tarefa','Ícone','Tarefa concluída','Resultado do bloco','Adiada para','Histórico de adiamentos','Passo','Passo realizado','Descrição da tarefa','Descrição do passo','Horário sugerido','Duração (minutos)']];
-    for(const date of Object.keys(state.taskHistory).sort())for(const task of Object.values(state.taskHistory[date].tasks||{})){
-      const consultation=taskIsConsultation(task),postponedTo=task.reviewStatus==='postponed'?(task.postponedTo||''):'',postponeHistory=taskPostponementHistory(task,date).map(entry=>`${entry.from} → ${entry.to}`).join(' | ');
-      const base=[date,taskFrequencyLabel(task.frequency),consultation?'Consulta':task.kind==='block'?'Bloco':'Regular',task.name,task.icon,consultation&&!task.done?'Não se aplica':task.done?'Sim':'Não',task.kind==='block'?blockStatusLabel(blockStatusOf(task)):'',postponedTo,postponeHistory];
-      if(!task.items?.length)rows.push([...base,'','',task.description||'','',task.scheduledTime||'',task.durationMinutes||45]);
-      else for(const item of task.items)rows.push([...base,item.label,consultation&&!item.done?'Não se aplica':item.done?'Sim':'Não',task.description||'',item.description||'',task.scheduledTime||'',task.durationMinutes||45]);
-    }
-    if(rows.length===1){toast('Ainda não há tarefas no histórico.');return;}
-    const csv='\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
-    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');
-    link.href=url;link.download=`ancora-tarefas-${isoToday()}.csv`;link.click();URL.revokeObjectURL(url);toast('Histórico de tarefas exportado em CSV.');
-  }
   function toast(message) {
     const node=$('#toast'); node.textContent=message;node.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove('show'),3200);
   }
