@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v400';
+  const APP_VERSION = 'v401';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -553,7 +553,7 @@
     $,$$,isoToday,isoDateKey,safeDate,stamp,uid,fmtDate,escapeHTML,weekDates,
     MEDIDA_FIELDS,MEDIDA_FIELD_BY_KEY,MEDIDA_CIRCUMFERENCE_FIELDS,MEDIDA_BMI_FMT,
     MEDIDA_HEIGHT_CM,normalizeMeasurement,csvCell,toast,confirm,saveLocal,
-    writeMeasurementsBackup,pullSync,weekRegistryLabel,
+    writeMeasurementsBackup,pullSync:(...args)=>pullSync(...args),weekRegistryLabel,
   });
   const {
     medidasAtivas,medidaPeso,medidaTemCorpo,medidasComPeso,medidasComCorpo,medidaBmi,
@@ -591,6 +591,28 @@
     reconcileDay,markOpenTasksNotDone,reconcileTaskDay,normalizeEsmalte,
   });
   const {mergeState}=merge;
+  const sync=window.AncoraSync.createSync({
+    getState:()=>state,setState:value=>{state=value;},getSession:()=>session,
+    setSession:value=>{session=value;},getSupabaseClient:()=>supabaseClient,
+    setSupabaseClient:value=>{supabaseClient=value;},getSyncTimer:()=>syncTimer,
+    setSyncTimer:value=>{syncTimer=value;},getSyncKind:()=>syncKind,
+    setSyncKind:value=>{syncKind=value;},getSyncMessage:()=>syncMessage,
+    setSyncMessage:value=>{syncMessage=value;},getSaving:()=>saving,setSaving:value=>{saving=value;},
+    getSaveAgain:()=>saveAgain,setSaveAgain:value=>{saveAgain=value;},
+    getRecoveryMode:()=>recoveryMode,setRecoveryMode:value=>{recoveryMode=value;},
+    getPendingRecovery:()=>pendingRecovery,setPendingRecovery:value=>{pendingRecovery=value;},
+    getLastAutoSyncAt:()=>lastAutoSyncAt,setLastAutoSyncAt:value=>{lastAutoSyncAt=value;},
+    getLocalRevision:()=>localRevision,$,stamp,toast,render,mergeState,writeStoredState,
+    writeMeasurementsBackup,LAST_SYNC_KEY,PENDING_KEY,
+  });
+  const {
+    configured,configureSupabase,setSyncStatus,updateSyncSummary,readRemote,actionRecordId,
+    readActionBackup,actionBackupData,syncActionBackup,measurementBackupRecordId,
+    readMeasurementBackup,measurementBackupData,mergeMeasurementBackup,syncMeasurementBackup,
+    pushSync,pullSync,scheduleSync,refreshFromCloud,connectAccount,recoveryRequested,
+    enterRecoveryMode,setNewPassword,cancelRecovery,requestPasswordReset,updateAccountDialog,
+    initializeSync,
+  }=sync;
   const registries=window.AncoraRegistries.createRegistries({
     getState:()=>state,getSelectedRegistriesView:()=>selectedRegistriesView,
     getSelectedRecordTypeCategory:()=>selectedRecordTypeCategory,
@@ -2780,250 +2802,6 @@
   }
   function toast(message) {
     const node=$('#toast'); node.textContent=message;node.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove('show'),3200);
-  }
-
-  function configured() { const c=window.ANCORA_SUPABASE;return Boolean(window.supabase?.createClient&&c?.url&&c?.anonKey); }
-  function configureSupabase() {
-    if(!configured()){setSyncStatus('offline','Configure o Supabase para sincronizar entre dispositivos.');return false;}
-    if(!supabaseClient){const c=window.ANCORA_SUPABASE;supabaseClient=window.supabase.createClient(c.url,c.anonKey);}
-    return true;
-  }
-  function setSyncStatus(kind,message) {
-    syncKind=kind;syncMessage=message;
-    const el=$('#sync-indicator');el.className=`sync-indicator ${kind}`;$('#sync-label').textContent=message;
-    $('#account-status').textContent=message;
-    ['sync-now','sync-download','sync-upload'].forEach(id=>{$(`#${id}`).disabled=kind==='syncing';});
-    updateSyncSummary();
-  }
-  function updateSyncSummary() {
-    const labels={offline:'Desconectada',syncing:'Sincronizando',online:'Conectada',error:'Pendente'};
-    $('#sync-detail-status').textContent=configured()?labels[syncKind]||'Verificando':'Não configurada';
-    const last=localStorage.getItem(LAST_SYNC_KEY);
-    $('#sync-detail-last').textContent=last?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'}).format(new Date(last)):'Ainda não confirmada';
-    $('#sync-detail-account').textContent=session?.user?.email||'Nenhuma conta conectada';
-    $('#sync-detail-pending').textContent=localStorage.getItem(PENDING_KEY)?'Aguardando confirmação':'Nenhuma pendente';
-  }
-  async function readRemote() {
-    const c=window.ANCORA_SUPABASE;
-    const {data,error}=await supabaseClient.from(c.table).select('data,updated_at').eq('user_id',session.user.id).eq('id',c.recordId).maybeSingle();
-    if(error)throw error;return data;
-  }
-  // As ações têm uma cópia em outro registro: clientes antigos ainda abertos
-  // podem regravar o registro principal sem conhecer o campo "actions".
-  function actionRecordId(){return `${window.ANCORA_SUPABASE.recordId}-acoes`;}
-  async function readActionBackup(){
-    const c=window.ANCORA_SUPABASE;
-    const {data,error}=await supabaseClient.from(c.table).select('data,updated_at').eq('user_id',session.user.id).eq('id',actionRecordId()).maybeSingle();
-    if(error)throw error;return data;
-  }
-  function actionBackupData(){return {version:state.version,actions:state.actions,actionAreas:state.actionAreas,leisureTypes:state.leisureTypes,leisureEpisodes:state.leisureEpisodes};}
-  async function syncActionBackup(initialBackup){
-    let backup=initialBackup;
-    for(let attempt=0;attempt<7;attempt++){
-      state=mergeState(state,backup?.data||{},{actionBackup:true});
-      const data=actionBackupData();
-      if(backup&&JSON.stringify(data)===JSON.stringify(backup.data))return;
-      const updatedAt=new Date(Math.max(Date.now(),(Date.parse(backup?.updated_at||'')||0)+1)).toISOString();
-      const c=window.ANCORA_SUPABASE;
-      const query=supabaseClient.from(c.table);
-      const result=backup
-        ?await query.update({data,updated_at:updatedAt}).eq('user_id',session.user.id).eq('id',actionRecordId()).eq('updated_at',backup.updated_at).select('updated_at').maybeSingle()
-        :await query.insert({user_id:session.user.id,id:actionRecordId(),data,updated_at:updatedAt}).select('updated_at').maybeSingle();
-      if(result.error?.code==='23505'){backup=await readActionBackup();continue;}
-      if(result.error)throw result.error;
-      if(result.data)return;
-      backup=await readActionBackup();
-    }
-    throw new Error('As ações mudaram em outro aparelho. Tente sincronizar novamente.');
-  }
-  // As medidas também têm uma cópia separada: clientes antigos que ainda não
-  // conhecem o campo "measurements" podem regravar o registro principal e apagá-las.
-  function measurementBackupRecordId(){return `${window.ANCORA_SUPABASE.recordId}-medidas`;}
-  async function readMeasurementBackup(){
-    const c=window.ANCORA_SUPABASE;
-    const {data,error}=await supabaseClient.from(c.table).select('data,updated_at').eq('user_id',session.user.id).eq('id',measurementBackupRecordId()).maybeSingle();
-    if(error)throw error;return data;
-  }
-  function measurementBackupData(){return {version:state.version,measurements:state.measurements||[],measurementsImportedAt:state.measurementsImportedAt||''};}
-  function mergeMeasurementBackup(data){
-    const incoming=Array.isArray(data?.measurements)?data.measurements:[];
-    if(!incoming.length&&typeof data?.measurementsImportedAt!=='string')return false;
-    const map=new Map((state.measurements||[]).filter(item=>item&&typeof item.id==='string').map(item=>[item.id,item]));
-    let changed=false;
-    for(const item of incoming){
-      if(!item||typeof item.id!=='string')continue;
-      const existing=map.get(item.id);
-      if(!existing){map.set(item.id,structuredClone(item));changed=true;continue;}
-      if((item.updatedAt||'')>(existing.updatedAt||'')){map.set(item.id,structuredClone(item));changed=true;}
-    }
-    if(typeof data?.measurementsImportedAt==='string'&&data.measurementsImportedAt>(state.measurementsImportedAt||'')){state.measurementsImportedAt=data.measurementsImportedAt;changed=true;}
-    if(changed)state.measurements=[...map.values()];
-    return changed;
-  }
-  async function syncMeasurementBackup(initialBackup){
-    let backup=initialBackup;
-    for(let attempt=0;attempt<7;attempt++){
-      mergeMeasurementBackup(backup?.data||{});
-      const data=measurementBackupData();
-      if(backup&&JSON.stringify(data)===JSON.stringify(backup.data))return;
-      const updatedAt=new Date(Math.max(Date.now(),(Date.parse(backup?.updated_at||'')||0)+1)).toISOString();
-      const c=window.ANCORA_SUPABASE,query=supabaseClient.from(c.table);
-      const result=backup
-        ?await query.update({data,updated_at:updatedAt}).eq('user_id',session.user.id).eq('id',measurementBackupRecordId()).eq('updated_at',backup.updated_at).select('updated_at').maybeSingle()
-        :await query.insert({user_id:session.user.id,id:measurementBackupRecordId(),data,updated_at:updatedAt}).select('updated_at').maybeSingle();
-      if(result.error?.code==='23505'){backup=await readMeasurementBackup();continue;}
-      if(result.error)throw result.error;
-      if(result.data)return;
-      backup=await readMeasurementBackup();
-    }
-    throw new Error('As medidas mudaram em outro aparelho. Tente sincronizar novamente.');
-  }
-  async function pushSync(successMessage='Sincronizado com a nuvem') {
-    if(!configureSupabase()||!session?.user)return false;
-    if(saving){saveAgain=true;return false;} saving=true;setSyncStatus('syncing','Sincronizando…');
-    try {
-      do {
-        saveAgain=false;let committed=false;
-        for(let attempt=0;attempt<7&&!committed;attempt++) {
-          const revisionAtStart=localRevision;
-          const [remote,actionBackup,measurementBackup]=await Promise.all([readRemote(),readActionBackup(),readMeasurementBackup()]),remoteJson=JSON.stringify(remote?.data||{});
-          state=mergeState(mergeState(state,remote?.data||{}),actionBackup?.data||{},{actionBackup:true});
-          mergeMeasurementBackup(measurementBackup?.data||{});
-          await syncActionBackup(actionBackup);
-          await syncMeasurementBackup(measurementBackup);
-          writeStoredState(state);
-          writeMeasurementsBackup();
-          if(remote&&JSON.stringify(state)===remoteJson){
-            committed=true;
-            if(localRevision!==revisionAtStart)saveAgain=true;
-            break;
-          }
-          const updatedAt=new Date(Math.max(Date.now(),(Date.parse(remote?.updated_at||'')||0)+1)).toISOString();
-          let result;
-          if(remote) result=await supabaseClient.from(window.ANCORA_SUPABASE.table).update({data:state,updated_at:updatedAt}).eq('user_id',session.user.id).eq('id',window.ANCORA_SUPABASE.recordId).eq('updated_at',remote.updated_at).select('updated_at').maybeSingle();
-          else result=await supabaseClient.from(window.ANCORA_SUPABASE.table).insert({user_id:session.user.id,id:window.ANCORA_SUPABASE.recordId,data:state,updated_at:updatedAt}).select('updated_at').maybeSingle();
-          if(result.error?.code==='23505')continue;if(result.error)throw result.error;if(!result.data)continue;committed=true;
-          if(localRevision!==revisionAtStart)saveAgain=true;
-        }
-        if(!committed)throw new Error('Os dados mudaram em outro aparelho. Tente sincronizar novamente.');
-        try { render(); } catch(renderError) { console.error('Falha ao atualizar a tela após sincronizar:',renderError); }
-      } while(saveAgain);
-      try {localStorage.removeItem(PENDING_KEY);localStorage.setItem(LAST_SYNC_KEY,stamp());} catch {}
-      setSyncStatus('online',successMessage);return true;
-    } catch(error) { console.error('Falha na sincronização:',error);try{localStorage.setItem(PENDING_KEY,session.user.id);}catch{}setSyncStatus('error',`Pendente: ${error.message||'falha na conexão'}`);toast('A alteração ficou neste aparelho, mas ainda não foi confirmada na nuvem.');return false; }
-    finally {saving=false;}
-  }
-  async function pullSync() {
-    if(!configureSupabase()||!session?.user)return false;
-    setSyncStatus('syncing','Baixando dados da nuvem...');
-    try {
-      const [remote,actionBackup,measurementBackup]=await Promise.all([readRemote(),readActionBackup(),readMeasurementBackup()]);
-      if(!remote&&!actionBackup&&!measurementBackup){setSyncStatus('online','Ainda não há dados na nuvem para baixar.');return true;}
-      state=mergeState(mergeState(state,remote?.data||{}),actionBackup?.data||{},{actionBackup:true});
-      mergeMeasurementBackup(measurementBackup?.data||{});
-      writeStoredState(state);
-      writeMeasurementsBackup();
-      if(JSON.stringify(state)!==JSON.stringify(remote?.data||{})||JSON.stringify(actionBackupData())!==JSON.stringify(actionBackup?.data||{})||JSON.stringify(measurementBackupData())!==JSON.stringify(measurementBackup?.data||{})){
-        localStorage.setItem(PENDING_KEY,session.user.id);
-        scheduleSync();
-      }
-      localStorage.setItem(LAST_SYNC_KEY,stamp());try{render();}catch(renderError){console.error('Falha ao atualizar a tela após baixar dados:',renderError);}
-      setSyncStatus('online','Dados da nuvem baixados e mesclados.');return true;
-    } catch(error){console.error('Falha ao baixar dados:',error);setSyncStatus('error',`Não foi possível baixar: ${error.message||'verifique sua conexão'}`);return false;}
-  }
-  function scheduleSync() { if(!session?.user)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,900); }
-  function refreshFromCloud(){
-    if(!session?.user||saving||document.hidden||Date.now()-lastAutoSyncAt<2000)return;
-    lastAutoSyncAt=Date.now();
-    pushSync();
-  }
-  async function connectAccount(signUp=false) {
-    if(!configureSupabase()){updateAccountDialog();return;}
-    const email=$('#account-email').value.trim(),password=$('#account-password').value;
-    if(!email||!password){toast('Preencha seu e-mail e sua senha.');return;}
-    try {
-      const response=signUp?await supabaseClient.auth.signUp({email,password}):await supabaseClient.auth.signInWithPassword({email,password});
-      if(response.error)throw response.error;
-      session=response.data.session;
-      if(!session){$('#account-status').textContent='Conta criada. Confirme o e-mail e depois entre.';return;}
-      await pushSync();updateAccountDialog();toast('Conta conectada.');
-    } catch(error){$('#account-status').textContent=error.message||'Não foi possível conectar.';}
-  }
-  function recoveryRequested(){
-    try {
-      const hash=new URLSearchParams(location.hash.replace(/^#/,'')),query=new URLSearchParams(location.search);
-      return hash.get('type')==='recovery'||query.get('type')==='recovery';
-    } catch { return false; }
-  }
-  function enterRecoveryMode() {
-    pendingRecovery=false;recoveryMode=true;
-    $('#recovery-password').value='';$('#recovery-password-confirm').value='';
-    try { const url=new URL(location.href);url.hash='';url.searchParams.delete('type');history.replaceState(null,'',url.toString()); } catch {}
-    updateAccountDialog();
-    if(!$('#account-dialog').open)$('#account-dialog').showModal();
-    setTimeout(()=>$('#recovery-password').focus(),50);
-  }
-  async function setNewPassword() {
-    if(!configureSupabase()||!session?.user)return;
-    const password=$('#recovery-password').value,confirmation=$('#recovery-password-confirm').value;
-    if(password.length<6){$('#account-status').textContent='A nova senha precisa ter pelo menos 6 caracteres.';$('#recovery-password').focus();return;}
-    if(password!==confirmation){$('#account-status').textContent='As senhas não conferem.';$('#recovery-password-confirm').focus();return;}
-    const button=$('#save-password');button.disabled=true;
-    try {
-      const {error}=await supabaseClient.auth.updateUser({password});if(error)throw error;
-      recoveryMode=false;$('#recovery-password').value='';$('#recovery-password-confirm').value='';
-      updateAccountDialog();
-      await pushSync('Senha atualizada.');
-      toast('Senha atualizada. Você continua conectado.');
-    } catch(error){$('#account-status').textContent=error.message||'Não foi possível atualizar a senha.';}
-    finally {button.disabled=false;}
-  }
-  async function cancelRecovery() {
-    recoveryMode=false;
-    try { await supabaseClient?.auth.signOut(); } catch {}
-    session=null;setSyncStatus('offline','Somente neste aparelho');updateAccountDialog();
-    toast('Recuperação cancelada. Você saiu da conta.');
-  }
-  async function requestPasswordReset() {
-    if(!configureSupabase()){updateAccountDialog();return;}
-    const email=$('#account-email').value.trim();
-    if(!email){$('#account-status').textContent='Informe seu e-mail para receber o link de recuperação.';$('#account-email').focus();return;}
-    const button=$('#forgot-password');button.disabled=true;
-    try {
-      const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:`${location.origin}${location.pathname}`});
-      if(error)throw error;
-      $('#account-status').textContent='Enviamos um link de recuperação para o seu e-mail. Confira também a caixa de spam.';
-      toast('Link de recuperação enviado.');
-    } catch(error){$('#account-status').textContent=error.message||'Não foi possível enviar o link de recuperação.';}
-    finally {button.disabled=false;}
-  }
-  function updateAccountDialog() {
-    const ready=configured(),logged=Boolean(session?.user),recovering=recoveryMode&&logged;
-    $('#account-fields').classList.toggle('hidden',logged||!ready);
-    $('#recovery-fields').classList.toggle('hidden',!recovering);
-    $('#connected-actions').classList.toggle('hidden',!logged||recovering);
-    $('#account-status').textContent=!ready?'Configure o Supabase para sincronizar este aplicativo.':recovering?'Link de recuperação reconhecido. Escolha uma nova senha.':syncMessage;
-    updateSyncSummary();
-  }
-  async function initializeSync() {
-    pendingRecovery=recoveryRequested();
-    if(!configureSupabase()){setSyncStatus('offline','Somente neste aparelho');return;}
-    const inRecovery=()=>recoveryMode||pendingRecovery;
-    supabaseClient.auth.onAuthStateChange((event,newSession)=>{
-      session=newSession;
-      if(event==='PASSWORD_RECOVERY'||(inRecovery()&&session?.user)){enterRecoveryMode();return;}
-      if(recoveryMode||event==='INITIAL_SESSION')return;
-      if(session?.user)pushSync();else setSyncStatus('offline','Somente neste aparelho');
-      updateAccountDialog();
-    });
-    try {
-      const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;session=data.session;
-      if(session?.user&&inRecovery())enterRecoveryMode();
-      else if(session?.user){await pushSync();updateAccountDialog();}
-      else if(pendingRecovery){pendingRecovery=false;setSyncStatus('offline','Link de recuperação inválido ou expirado.');}
-      else setSyncStatus('offline','Somente neste aparelho');
-    } catch(error){console.error('Não foi possível iniciar sincronização:',error);setSyncStatus('error','Salvo neste aparelho · nuvem indisponível');}
-    updateAccountDialog();
   }
 
   $$('.sidebar-link').forEach(link=>link.addEventListener('click',()=>setSection(link.dataset.section)));
