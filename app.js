@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v390';
+  const APP_VERSION = 'v391';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -344,6 +344,16 @@
     actionScheduleDetail,actionParent,actionDisplayTitle,actionChildren,actionMonth,
     actionWeek,actionDueDate,actionStatus,
   }=actions;
+  const esmaltes=window.AncoraEsmaltes.createEsmaltes({
+    getState:()=>state,getSelectedEsmaltesMonth:()=>selectedEsmaltesMonth,
+    setSelectedEsmaltesMonth:value=>{selectedEsmaltesMonth=value;},
+    getLegacyData:()=>window.ANCORA_ESMALTES_DATA,$,isoToday,stamp,uid,fmtDate,escapeHTML,
+    confirm,toast,saveLocal,
+  });
+  const {
+    esmaltesRecords,esmalteEnd,esmalteActiveOn,esmaltesLatestMonth,esmalteTextColor,
+    esmalteChip,renderEsmaltes,openEsmalteDialog,saveEsmalte,deleteEsmalte,
+  }=esmaltes;
   const leisure=window.AncoraLeisure.createLeisure({
     getState:()=>state,isoToday,stamp,uid,fmtDate,actionIsScheduled,actionScheduleLabel,
     monthWeekLabel,LEISURE_KINDS,LEISURE_KIND_BY_ID,LEISURE_STATUSES,
@@ -1207,102 +1217,6 @@
     const weeks=new Map();
     for(const day of details){const monday=weekDates(day.date)[0];if(!weeks.has(monday))weeks.set(monday,[]);weeks.get(monday).push(day);}
     $('#summary-content').innerHTML=`<div class="summary-totals"><article><span>ROTINAS</span><strong>${monthCounts.routines}</strong><p>${monthCounts.routines===1?'dia incompleto':'dias incompletos'} no mês</p></article><article><span>TAREFAS</span><strong>${monthCounts.tasks}</strong><p>${monthCounts.tasks===1?'dia incompleto':'dias incompletos'} no mês</p></article></div><details class="summary-period" data-summary-period="month"${openPeriods.has('month')?' open':''}><summary><span>Mês de ${escapeHTML(fmtDate(`${selectedSummaryMonth}-01`,{month:'long',year:'numeric'}))}</span><strong>${pending.length} ${pending.length===1?'dia pendente':'dias pendentes'}</strong></summary><div class="summary-days">${pending.length?pending.map(dayRow).join(''):'<p>Nenhum dia incompleto até agora.</p>'}</div></details><h2 class="summary-week-heading">Por semana</h2>${[...weeks].map(([monday,days])=>{const total=counts(days),pendingDays=days.filter(day=>day.routinePending||day.taskPending);return `<details class="summary-period" data-summary-period="${monday}"${openPeriods.has(monday)?' open':''}><summary><span>${escapeHTML(fmtDate(days[0].date,{day:'numeric',month:'short'}))} a ${escapeHTML(fmtDate(days[days.length-1].date,{day:'numeric',month:'short'}))}</span><strong>${total.routines} rotinas · ${total.tasks} tarefas</strong></summary><div class="summary-days">${pendingDays.length?pendingDays.map(dayRow).join(''):'<p>Nenhum dia incompleto nesta semana.</p>'}</div></details>`;}).join('')}`;
-  }
-  function esmaltesRecords(){
-    const records=[];
-    const legacy=Array.isArray(window.ANCORA_ESMALTES_DATA)?window.ANCORA_ESMALTES_DATA:[];
-    for(const day of legacy){
-      const date=String(day.date||'');
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
-      (Array.isArray(day.entries)?day.entries:[]).forEach((entry,index)=>records.push({...entry,id:`esmalte-legado-${date}-${index}`,legacy:true,startDate:date,endDate:date}));
-    }
-    for(const entry of (state.esmalteEntries||[])){
-      if(entry.deleted)continue;
-      const hasStart=!!entry.startDate;
-      const start=entry.startDate||entry.date||'';
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(start))continue;
-      const end=entry.endDate||(hasStart?'':start);
-      records.push({...entry,legacy:false,startDate:start,endDate:end&&end>=start?end:''});
-    }
-    return records.sort((a,b)=>a.startDate.localeCompare(b.startDate));
-  }
-  function esmalteEnd(record){return record.endDate||isoToday();}
-  function esmalteActiveOn(record,date){return record.startDate<=date&&date<=esmalteEnd(record);}
-  function esmaltesLatestMonth(){const dates=esmaltesRecords().map(record=>esmalteEnd(record)).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)).sort();return dates.length?dates[dates.length-1].slice(0,7):isoToday().slice(0,7);}
-  function esmalteTextColor(color){const hex=String(color||'').replace('#','');if(!/^[0-9a-f]{6}$/i.test(hex))return '#1f2a2a';const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);return (r*299+g*587+b*114)/1000>150?'#1f2a2a':'#ffffff';}
-  function esmalteChip(entry){
-    const color=`#${String(entry.color||'D9D9D9').replace('#','')}`,style=`--esmalte-color:${escapeHTML(color)};--esmalte-text:${esmalteTextColor(color)}`;
-    const start=entry.startDate||entry.date,end=entry.endDate||'';
-    const period=!end?`desde ${fmtDate(start,{day:'2-digit',month:'short'})} (em uso)`:start===end?fmtDate(start,{day:'2-digit',month:'short'}):`${fmtDate(start,{day:'2-digit',month:'short'})} a ${fmtDate(end,{day:'2-digit',month:'short'})}`;
-    const title=`${entry.part} · ${entry.name} · ${period}${entry.legacy?' (legado)':' — clique para editar'}`;
-    const inner=`<span class="esmalte-chip-name">${escapeHTML(entry.name)}</span>`;
-    return entry.legacy
-      ?`<span class="esmalte-chip" style="${style}" title="${escapeHTML(title)}">${inner}</span>`
-      :`<button type="button" class="esmalte-chip is-editable" style="${style}" title="${escapeHTML(title)}" data-edit-esmalte="${escapeHTML(entry.id)}">${inner}</button>`;
-  }
-  function renderEsmaltes(){
-    if(!selectedEsmaltesMonth)selectedEsmaltesMonth=esmaltesLatestMonth();
-    const records=esmaltesRecords(),[year,month]=selectedEsmaltesMonth.split('-').map(Number),first=new Date(year,month-1,1),start=new Date(year,month-1,1-(first.getDay()+6)%7),last=new Date(year,month,0),weeks=Math.ceil(((first.getDay()+6)%7+last.getDate())/7),dateKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-    const monthStart=`${selectedEsmaltesMonth}-01`,monthEnd=`${selectedEsmaltesMonth}-${String(last.getDate()).padStart(2,'0')}`,monthRecords=records.filter(record=>record.startDate<=monthEnd&&esmalteEnd(record)>=monthStart),monthDayKeys=new Set();
-    const heads=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'].map(label=>`<div class="action-calendar-heading">${label}</div>`).join('');
-    const cells=[];
-    for(let week=0;week<weeks;week++){
-      for(let dayIndex=0;dayIndex<7;dayIndex++){
-        const date=new Date(start);date.setDate(start.getDate()+week*7+dayIndex);
-        const key=dateKey(date),inside=date.getMonth()===month-1,entries=inside?monthRecords.filter(record=>esmalteActiveOn(record,key)):[];
-        if(entries.length)monthDayKeys.add(key);
-        const groups=['Mãos','Pés'].map(part=>{const partEntries=entries.filter(entry=>entry.part===part);if(!partEntries.length)return'';return `<div class="esmalte-day-group"><span class="esmalte-part">${escapeHTML(part)}</span><div class="esmalte-chips">${partEntries.map(esmalteChip).join('')}</div></div>`;}).join('');
-        cells.push(`<div class="action-calendar-day esmaltes-calendar-day${inside?'':' is-outside'}${key===isoToday()?' is-today':''}"><div class="action-calendar-day-head"><span>${date.getDate()}</span>${entries.length?`<small>${entries.length}</small>`:''}</div><div class="action-calendar-items esmaltes-calendar-items">${groups}</div></div>`);
-      }
-    }
-    const navigator=`<div class="date-navigator occurrence-calendar-navigator esmaltes-calendar-navigator"><button type="button" class="round-button" data-esmalte-month-shift="-1" aria-label="Mês anterior">‹</button><input type="month" value="${escapeHTML(selectedEsmaltesMonth)}" data-esmalte-month aria-label="Escolher mês do registro de esmaltes"><button type="button" class="round-button" data-esmalte-month-shift="1" aria-label="Próximo mês">›</button><button type="button" class="today-button${selectedEsmaltesMonth===isoToday().slice(0,7)?' hidden':''}" data-esmalte-month-today>Atual</button><button type="button" class="text-button" data-esmalte-month-latest>Último registro</button></div>`;
-    const addButton=`<button type="button" class="primary-button esmaltes-add-button" data-add-esmalte>＋ Novo esmalte</button>`;
-    $('#esmaltes-content').innerHTML=`<div class="occurrence-calendar-heading esmaltes-calendar-heading"><div><h3 class="action-period-title">${escapeHTML(fmtDate(`${selectedEsmaltesMonth}-01`,{month:'long',year:'numeric'}))}</h3><span>${monthDayKeys.size} ${monthDayKeys.size===1?'dia com registro':'dias com registro'} · ${monthRecords.length} ${monthRecords.length===1?'esmalte':'esmaltes'}</span></div><div class="esmaltes-calendar-actions">${navigator}${addButton}</div></div>${monthRecords.length?'':'<p class="esmaltes-empty">Nenhum registro de esmalte neste mês.</p>'}<div class="action-calendar-scroll"><div class="action-calendar esmaltes-calendar">${heads}${cells.join('')}</div></div>`;
-  }
-  function openEsmalteDialog(id=''){
-    const form=$('#esmalte-form'),item=id?state.esmalteEntries.find(entry=>entry.id===id&&!entry.deleted):null;
-    form.reset();
-    $('#esmalte-id').value=item?.id||'';
-    $('#esmalte-start').value=item?.startDate||isoToday();
-    $('#esmalte-end').value=item?.endDate||'';
-    $('#esmalte-part').value=item?.part||'Mãos';
-    $('#esmalte-name').value=item?.name||'';
-    $('#esmalte-color').value=`#${item?.color||'A21E34'}`;
-    $('#esmalte-dialog-title').textContent=item?'Editar esmalte':'Novo esmalte';
-    $('#delete-esmalte').classList.toggle('hidden',!item);
-    $('#esmalte-dialog').showModal();
-  }
-  function saveEsmalte(event){
-    event.preventDefault();
-    const id=$('#esmalte-id').value,start=$('#esmalte-start').value,end=$('#esmalte-end').value,name=$('#esmalte-name').value.trim().slice(0,80),part=$('#esmalte-part').value==='Pés'?'Pés':'Mãos',color=String($('#esmalte-color').value||'').replace('#','').toUpperCase();
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||start>isoToday()){toast('Informe uma data de início válida, até hoje.');return;}
-    if(end&&(!/^\d{4}-\d{2}-\d{2}$/.test(end)||end>isoToday())){toast('Informe uma data de fim válida, até hoje.');return;}
-    if(end&&end<start){toast('A data de fim não pode ser anterior à de início.');return;}
-    if(!name){toast('Informe o nome do esmalte.');return;}
-    if(!/^[0-9A-F]{6}$/.test(color)){toast('Escolha uma cor válida.');return;}
-    const target=id?state.esmalteEntries.find(entry=>entry.id===id&&!entry.deleted):null;
-    if(target){
-      target.startDate=start;target.endDate=end;target.date=start;target.part=part;target.name=name;target.color=color;target.updatedAt=stamp();target.deleted=false;
-    }else{
-      state.esmalteEntries.push({id:uid(),startDate:start,endDate:end,date:start,part,name,color,createdAt:stamp(),updatedAt:stamp(),deleted:false});
-    }
-    const activeToday=start<=isoToday()&&(!end||end>=isoToday());
-    selectedEsmaltesMonth=(activeToday?isoToday():start).slice(0,7);
-    saveLocal();
-    $('#esmalte-dialog').close();
-    renderEsmaltes();
-    toast(id?'Esmalte atualizado.':'Esmalte registrado.');
-  }
-  function deleteEsmalte(id){
-    const item=state.esmalteEntries.find(entry=>entry.id===id&&!entry.deleted);
-    if(!item)return;
-    const start=item.startDate||item.date,end=item.endDate||'';
-    const period=end?`${fmtDate(start,{day:'2-digit',month:'short'})} a ${fmtDate(end,{day:'2-digit',month:'short'})}`:`desde ${fmtDate(start,{day:'2-digit',month:'short'})}`;
-    if(!confirm(`Excluir o esmalte "${item.name}" (${period})?`))return;
-    item.deleted=true;item.updatedAt=stamp();saveLocal();
-    if($('#esmalte-dialog').open)$('#esmalte-dialog').close();
-    renderEsmaltes();
-    toast('Esmalte excluído.');
   }
   function medidasAtivas(){
     return (state.measurements||[]).filter(item=>item&&!item.deleted&&item.date).slice().sort((a,b)=>a.date.localeCompare(b.date));
