@@ -469,6 +469,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Tela de ações | `js/render/actions-screen.js` → `renderActions` |
 | Ações de ações | `js/ancora-actions-actions.js` → `openActionFocus`, `toggleAction`, `moveActionToMonth`, `moveActionToWeekDate`, `scheduleActionItem` |
 | Diálogo de ações | `js/ancora-actions-editor.js` → `openActionDialog`, `saveAction`, `deleteAction` |
+| Domínio de lazer | `js/ancora-leisure.js` → `leisureItemStatus`, `leisureEpisodeProgress`, `leisureSeasonsOf`, `syncLeisureSeriesCompletion`, `leisureIsScheduled` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |

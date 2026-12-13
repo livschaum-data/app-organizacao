@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraLeisure || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v385';
+  const APP_VERSION = 'v386';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -344,6 +344,24 @@
     actionScheduleDetail,actionParent,actionDisplayTitle,actionChildren,actionMonth,
     actionWeek,actionDueDate,actionStatus,
   }=actions;
+  const leisure=window.AncoraLeisure.createLeisure({
+    getState:()=>state,isoToday,stamp,uid,fmtDate,actionIsScheduled,actionScheduleLabel,
+    monthWeekLabel,LEISURE_KINDS,LEISURE_KIND_BY_ID,LEISURE_STATUSES,
+    LEISURE_STATUS_LABELS,LEISURE_STATUS_FILTER_LABELS,
+  });
+  const {
+    leisureActions,orderedLeisureTypes,leisureTypeRecord,leisureTypeName,leisureTypeLabel,
+    leisureTypeUsesSeasons,leisureKindFromName,leisureTypeKind,leisureStatusFallback,
+    leisureDateOnly,leisureKindStatusLabels,leisureStatusLabel,leisureStatusOptions,
+    leisureStatusClass,leisureFinishedDate,leisureStartedDate,leisureDateLabel,
+    leisureEpisodesFor,leisureEpisodeProgress,leisureNextEpisode,leisureEpisodeLabel,
+    leisureEpisodeDateLabel,leisureSeriesStatus,leisureItemStatus,leisureSeasonsOf,
+    leisureSeriesOf,leisureIsSeason,leisureHasSeasons,leisureIsContainer,leisureInCalendar,
+    leisureIsScheduled,leisureSeasonLabel,leisureScheduleSummary,leisureDisplayTitle,
+    createLeisureSeason,ensureLeisureSeasons,syncLeisureSeriesCompletion,leisureReopenStatus,
+    leisureTypeUsageCount,leisureBacklogItems,leisureTypeGroups,leisureListMatches,
+    leisureListSortValue,
+  }=leisure;
   const actionsRender=window.AncoraActionsRender.createActionsRender({
     getState:()=>state,getSelectedActionWeekDate:()=>selectedActionWeekDate,
     getSelectedActionMonth:()=>selectedActionMonth,getActionListSort:()=>actionListSort,
@@ -2216,74 +2234,6 @@
     if(annualNavigation){const container=$(target),board=container?.querySelector('.action-month-board'),selected=board?.querySelector('.action-month-column.is-selected');if(board&&selected)board.scrollLeft=Math.max(0,selected.offsetLeft-board.offsetLeft-12);}
     setupTopScroll($(target)?.querySelector('.action-month-board'));
   }
-  function leisureActions(){return state.actions.filter(action=>!action.deleted&&action.leisure);}
-  function orderedLeisureTypes(){return (state.leisureTypes||[]).filter(type=>!type.deleted).sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||a.name.localeCompare(b.name,'pt-BR'));}
-  function leisureTypeRecord(id){return (state.leisureTypes||[]).find(type=>type.id===id)||null;}
-  function leisureTypeName(id){const type=leisureTypeRecord(id);return type?type.name:(id?String(id):'');}
-  function leisureTypeLabel(type){return leisureTypeName(type);}
-  function leisureTypeUsesSeasons(id){return Boolean(leisureTypeRecord(id)?.usesSeasons);}
-  function leisureKindFromName(name,id=''){
-    const text=`${name||''} ${id||''}`.toLocaleLowerCase('pt-BR');
-    if(/s[ée]rie|filme|assist|v[íi]deo|cinema|anime|novela|document[áa]rio/.test(text))return 'watch';
-    if(/livro|ler|leitura|quadrinho|mang[áa]|ebook/.test(text))return 'read';
-    if(/jogo|jogar|game/.test(text))return 'play';
-    if(/podcast|m[úu]sica|ouvir|[áa]udio|disco|[áa]lbum/.test(text))return 'listen';
-    if(/pintura|artesanato|costur|bordad|desenho|criar|craft/.test(text))return 'craft';
-    if(/viagem|passeio|experi[êe]ncia|trilha/.test(text))return 'experience';
-    return 'other';
-  }
-  function leisureTypeKind(typeId){
-    const type=leisureTypeRecord(typeId);
-    if(type?.kind&&LEISURE_KINDS.includes(type.kind))return type.kind;
-    if(LEISURE_KIND_BY_ID[typeId])return LEISURE_KIND_BY_ID[typeId];
-    return leisureKindFromName(type?.name||typeId,typeId);
-  }
-  function leisureStatusFallback(action){
-    if(action&&LEISURE_STATUSES.includes(action.status))return action.status;
-    return action?.completed?'done':'wishlist';
-  }
-  function leisureDateOnly(value){const match=/^(\d{4}-\d{2}-\d{2})/.exec(String(value||''));return match?match[1]:'';}
-  function leisureKindStatusLabels(kind){return LEISURE_STATUS_LABELS[kind]||LEISURE_STATUS_LABELS.other;}
-  function leisureStatusLabel(actionOrType,status){
-    const kind=typeof actionOrType==='string'?leisureTypeKind(actionOrType):leisureTypeKind(actionOrType?.leisureType);
-    return leisureKindStatusLabels(kind)[status]||LEISURE_STATUS_FILTER_LABELS[status]||status;
-  }
-  function leisureStatusOptions(kind){const labels=leisureKindStatusLabels(kind);return LEISURE_STATUSES.map(status=>[status,labels[status]]);}
-  function leisureStatusClass(status){return `is-${LEISURE_STATUSES.includes(status)?status:'wishlist'}`;}
-  function leisureFinishedDate(action){return leisureDateOnly(action?.finishedAt||action?.completedAt);}
-  function leisureStartedDate(action){return leisureDateOnly(action?.startedAt);}
-  function leisureDateLabel(action){
-    const finished=leisureFinishedDate(action);if(finished)return `concluído em ${fmtDate(finished,{day:'2-digit',month:'2-digit',year:'numeric'})}`;
-    const started=leisureStartedDate(action);if(started)return `desde ${fmtDate(started,{day:'2-digit',month:'2-digit',year:'numeric'})}`;
-    return '';
-  }
-  function leisureEpisodesFor(itemId){return (state.leisureEpisodes||[]).filter(entry=>!entry.deleted&&entry.itemId===itemId).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(Number(a.episode)||0)-(Number(b.episode)||0));}
-  function leisureEpisodeProgress(item){
-    const episodes=leisureEpisodesFor(item?.id),watched=new Set(episodes.map(entry=>Number(entry.episode)||0).filter(Boolean)).size,total=Number(item?.episodeCount)||0;
-    return {watched,total,percent:total?Math.min(100,Math.round(watched/total*100)):0,episodes};
-  }
-  function leisureNextEpisode(item){
-    const {episodes}=leisureEpisodeProgress(item),used=new Set(episodes.map(entry=>Number(entry.episode)||0).filter(Boolean));
-    let number=1;while(used.has(number))number++;
-    return number;
-  }
-  function leisureEpisodeLabel(entry){return `E${Number(entry?.episode)||1}`;}
-  function leisureEpisodeDateLabel(entry){return entry?.date?fmtDate(entry.date,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
-  function leisureSeriesStatus(series){
-    const seasons=leisureSeasonsOf(series);
-    if(!seasons.length)return LEISURE_STATUSES.includes(series?.status)?series.status:'wishlist';
-    if(seasons.every(season=>leisureItemStatus(season)==='done'))return 'done';
-    if(seasons.some(season=>leisureItemStatus(season)==='in-progress'))return 'in-progress';
-    if(seasons.some(season=>leisureItemStatus(season)==='paused'))return 'paused';
-    if(seasons.some(season=>leisureItemStatus(season)==='done'))return 'in-progress';
-    if(seasons.every(season=>leisureItemStatus(season)==='dropped'))return 'dropped';
-    return 'wishlist';
-  }
-  function leisureItemStatus(action){
-    if(!action)return 'wishlist';
-    if(leisureIsContainer(action))return leisureSeriesStatus(action);
-    return LEISURE_STATUSES.includes(action.status)?action.status:(action.completed?'done':'wishlist');
-  }
   function leisureStatusChip(action,options={}){
     const container=leisureIsContainer(action),status=leisureItemStatus(action),label=leisureStatusLabel(action,status);
     const className=`leisure-status-chip ${leisureStatusClass(status)}${container||options.static?' is-derived':''}${options.compact?' is-compact':''}`;
@@ -2300,31 +2250,6 @@
     const color=type.color||'#f4e1e9';
     return `<span class="leisure-type-chip" style="--type-color:${escapeHTML(color)};--type-ink:${escapeHTML(plannerHeadingInk(color))}">${type.icon?`${escapeHTML(type.icon)} `:''}${escapeHTML(type.name)}</span>`;
   }
-  function leisureSeasonsOf(series){return state.actions.filter(action=>!action.deleted&&action.leisure&&action.seasonOf===series?.id).sort((a,b)=>(Number(a.season)||0)-(Number(b.season)||0));}
-  function leisureSeriesOf(action){return action?.seasonOf?state.actions.find(entry=>entry.id===action.seasonOf&&!entry.deleted)||null:null;}
-  function leisureIsSeason(action){return Boolean(action?.seasonOf);}
-  function leisureHasSeasons(action){return Boolean(action)&&!action.seasonOf&&leisureSeasonsOf(action).length>0;}
-  function leisureIsContainer(action){return leisureHasSeasons(action);}
-  function leisureInCalendar(action){return Boolean(action)&&!action.backlog&&!leisureIsContainer(action);}
-  function leisureIsScheduled(action,date){return leisureInCalendar(action)&&actionIsScheduled(action,date);}
-  function leisureSeasonLabel(action){return leisureIsSeason(action)&&action.season?`Temporada ${action.season}`:'';}
-  function leisureScheduleSummary(action){
-    if(action.backlog)return 'Backlog';
-    if(action.schedule==='date')return actionScheduleLabel(action)||'Sem data';
-    if(action.scheduledMonth)return `${action.week?monthWeekLabel(action.week):'Mês inteiro'} · ${fmtDate(`${action.scheduledMonth}-01`,{month:'short',year:'numeric'})}`;
-    return 'Sem período';
-  }
-  function leisureDisplayTitle(action){const season=leisureSeasonLabel(action);return season?`${action.title} · ${season}`:action.title;}
-  function createLeisureSeason(series,number,now=stamp()){
-    const date=isoToday();
-    return {id:uid(),parentId:'',study:false,leisure:true,leisureType:series.leisureType||'',backlog:true,seasonOf:series.id,season:number,title:series.title,description:'',notes:'',icon:series.icon||'',color:series.color||'#d58ca6',areaId:'',scheduledTime:'',durationMinutes:null,schedule:'month',scheduledMonth:'',scheduledDate:'',week:null,dueDate:'',createdAt:date,status:'wishlist',startedAt:'',finishedAt:'',episodeCount:null,autoCompleted:false,completed:false,completedAt:'',completionChangedAt:'',updatedAt:now,deleted:false};
-  }
-  function ensureLeisureSeasons(series,count,now=stamp()){
-    const target=Math.max(0,Math.min(30,Number(count)||0)),used=new Set(leisureSeasonsOf(series).map(item=>Number(item.season)||0)),created=[];
-    for(let number=1;number<=target;number++){if(used.has(number))continue;const season=createLeisureSeason(series,number,now);state.actions.push(season);created.push(season);}
-    if(created.length){series.backlog=true;series.updatedAt=now;}
-    return created;
-  }
   function addNextLeisureSeason(seriesId){
     const series=state.actions.find(entry=>entry.id===seriesId&&!entry.deleted&&entry.leisure);
     if(!series)return null;
@@ -2335,18 +2260,6 @@
     saveLocal();renderLeisure();toast(`Temporada ${number} adicionada ao backlog.`);
     return season;
   }
-  function syncLeisureSeriesCompletion(seriesId){
-    const series=state.actions.find(entry=>entry.id===seriesId&&!entry.deleted);if(!series)return;
-    const seasons=leisureSeasonsOf(series);if(!seasons.length)return;
-    const status=leisureSeriesStatus(series),complete=status==='done',now=stamp();
-    const finishedDates=seasons.map(leisureFinishedDate).filter(Boolean).sort(),startedDates=seasons.map(leisureStartedDate).filter(Boolean).sort();
-    series.status=status;
-    series.completed=complete;
-    series.finishedAt=complete?(finishedDates[finishedDates.length-1]||leisureDateOnly(series.finishedAt)||isoToday()):'';
-    series.completedAt=series.finishedAt;
-    series.startedAt=startedDates[0]||leisureDateOnly(series.startedAt)||'';
-    series.completionChangedAt=now;series.updatedAt=now;
-  }
   function leisureItemMeta(action){
     const parts=[leisureTypeChip(action)],season=leisureSeasonLabel(action);
     if(season)parts.push(`<small>${escapeHTML(season)}</small>`);
@@ -2354,10 +2267,6 @@
     if(action.seasonOf&&(progress.total||progress.watched))parts.push(`<small>${progress.watched}${progress.total?`/${progress.total}`:''} ${progress.total===1?'episódio':'episódios'}</small>`);
     const date=leisureDateLabel(action);if(date)parts.push(`<small>${escapeHTML(date)}</small>`);
     return parts.filter(Boolean).join('');
-  }
-  function leisureReopenStatus(action){
-    if(leisureEpisodeProgress(action).watched)return 'in-progress';
-    return leisureStartedDate(action)?'in-progress':'wishlist';
   }
   function setLeisureStatus(id,status,options={}){
     const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
@@ -2434,16 +2343,6 @@
     const body=items.map(item=>backlog?leisureItemCard(item,{backlog:true}):leisureHasSeasons(item)?leisureSeriesGroup(item):leisureCard(item)).join('');
     return `<article class="study-subject-card leisure-type-group"><div class="study-subject-head"><span class="leisure-type-mark" style="background:${escapeHTML(color)};color:${escapeHTML(plannerHeadingInk(color))}">${escapeHTML(icon)}</span><div><strong>${escapeHTML(name)}</strong><small>${count} ${count===1?'item':'itens'}${backlog?' no backlog':''}</small></div></div><div class="study-topic-list">${body}</div></article>`;
   }
-  function leisureTypeGroups(items){
-    const groups=new Map();
-    for(const item of items){const key=item.leisureType||'';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);}
-    const typeOrder=new Map(orderedLeisureTypes().map((type,index)=>[type.id,index]));
-    return [...groups.entries()].sort(([a],[b])=>{
-      if(!a)return 1;if(!b)return -1;
-      return (typeOrder.get(a)??999)-(typeOrder.get(b)??999)||a.localeCompare(b);
-    });
-  }
-  function leisureBacklogItems(items=leisureActions()){return items.filter(item=>item.backlog&&!leisureIsContainer(item));}
   function renderLeisureFilters(){
     const search=$('#leisure-filter-search'),status=$('#leisure-filter-status'),type=$('#leisure-filter-type');
     if(search)search.value=leisureListFilter.search;
@@ -2461,19 +2360,6 @@
     if(!info||!item||item.status!=='done'){banner.classList.add('hidden');banner.innerHTML='';return;}
     banner.classList.remove('hidden');
     banner.innerHTML=`<span>“${escapeHTML(leisureDisplayTitle(item))}” foi concluída automaticamente.</span><button type="button" class="text-button" data-undo-leisure-complete>Desfazer</button>`;
-  }
-  function leisureListMatches(item,filters){
-    const search=String(filters.search||'').trim().toLocaleLowerCase('pt-BR');
-    if(filters.status&&leisureItemStatus(item)!==filters.status)return false;
-    if(filters.type&&(item.leisureType||'')!==filters.type)return false;
-    if(!search)return true;
-    return [item.title,item.description,item.notes,leisureTypeName(item.leisureType),leisureSeasonLabel(item)].some(value=>String(value||'').toLocaleLowerCase('pt-BR').includes(search));
-  }
-  function leisureListSortValue(item,key){
-    const progress=leisureEpisodeProgress(item),container=leisureIsContainer(item),seasons=container?leisureSeasonsOf(item):[];
-    const episodes=container?(seasons.length?seasons.filter(season=>leisureItemStatus(season)==='done').length/seasons.length:0):(progress.total?progress.watched/progress.total:progress.watched);
-    const started=container?(seasons.map(leisureStartedDate).filter(Boolean).sort()[0]||''):leisureStartedDate(item),finished=container?(seasons.map(leisureFinishedDate).filter(Boolean).sort().pop()||''):leisureFinishedDate(item);
-    return ({title:item.title,type:leisureTypeName(item.leisureType),status:leisureStatusLabel(item,leisureItemStatus(item)),schedule:leisureScheduleSummary(item),started:started||'9999-12-31',finished:finished||'9999-12-31',episodes}[key]??'');
   }
   function leisureListRow(item,options={}){
     const season=options.season===true,container=leisureIsContainer(item),seasons=container?leisureSeasonsOf(item):[],progress=leisureEpisodeProgress(item);
@@ -2847,7 +2733,6 @@
     areas.forEach((area,order)=>{if(area.order!==order){area.order=order;area.updatedAt=now;}});
     saveLocal();render();toast('Ordem das áreas atualizada.');
   }
-  function leisureTypeUsageCount(id){return state.actions.filter(action=>!action.deleted&&action.leisure&&action.leisureType===id).length;}
   function renderLeisureTypeSettings(){
     const list=$('#leisure-type-list');if(!list)return;
     const types=orderedLeisureTypes();
