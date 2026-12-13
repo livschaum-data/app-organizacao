@@ -486,6 +486,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Mescla local/remota | `js/ancora-merge.js` → `mergeState` |
 | Sincronização | `js/ancora-sync.js` → `pushSync`, `pullSync`, `mergeMeasurementBackup`, `initializeSync`, `updateAccountDialog` |
 | Eventos de sincronização | `js/ancora-sync-events.js` → `bindSyncEvents` |
+| Interface de hábitos | `js/ancora-habits-ui.js` → `renderHabitsView`, `renderHabitDetail`, `toggleHabitDate`, `commitHabitQuantity`, `openNewHabitDialog` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
