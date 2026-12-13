@@ -464,6 +464,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Componentes de acontecimentos | `js/render/occurrences.js` → `occurrenceCard`, `renderOccurrenceFocus`, `renderOccurrenceReview`, `renderOccurrenceList` |
 | Tela de acontecimentos | `js/render/occurrences-screen.js` → `renderOccurrences` |
 | Ações de acontecimentos | `js/ancora-occurrences-actions.js` → `occurrenceInstanceToggle`, `moveOccurrenceToDate`, `openOccurrenceDialog`, `saveOccurrence` |
+| Domínio de ações | `js/ancora-actions.js` → `actionIsScheduled`, `actionDueDate`, `actionStatus`, `actionChildren`, `dedupeActionAreas` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
