@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraTasksUI || !window.AncoraUIUtils || !window.AncoraScroll || !window.AncoraMaintenance || !window.AncoraCatalogRender || !window.AncoraActionAreas || !window.AncoraStudiesActions || !window.AncoraRenderOrchestrator || !window.AncoraCoreEvents || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraTasksUI || !window.AncoraUIUtils || !window.AncoraScroll || !window.AncoraMaintenance || !window.AncoraCatalogRender || !window.AncoraActionAreas || !window.AncoraStudiesActions || !window.AncoraRenderOrchestrator || !window.AncoraCoreEvents || !window.AncoraTasksEvents || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v413';
+  const APP_VERSION = 'v414';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -1282,24 +1282,28 @@
     renderRecordLinked,updateRecordTypeKindUI,saveRecordType,deleteRecordType,openTaskFocus,
     openFocusRoutine,toast,openTaskDialog,openRoutineDialog,
   });
-  $('#task-week-prev').onclick=()=>shiftTaskWeek(-1);$('#task-week-next').onclick=()=>shiftTaskWeek(1);
-  $('#task-week-today').onclick=()=>{selectedTaskWeekDate=isoToday();renderTaskWeekly();};
-  $('#task-week-date').onchange=e=>{if(e.target.value){selectedTaskWeekDate=e.target.value;renderTaskWeekly();}};
-  const syncTaskFilters=(source,renderSource=true)=>{const calendar=source==='calendar',frequency=$(calendar?'#task-calendar-filter-frequency':'#task-filter-frequency').value,kind=$(calendar?'#task-calendar-filter-kind':'#task-filter-kind').value;$(calendar?'#task-filter-frequency':'#task-calendar-filter-frequency').value=frequency;$(calendar?'#task-filter-kind':'#task-calendar-filter-kind').value=kind;if(renderSource)renderTasks();renderTaskCalendar();};
-  $('#task-manage-filters').addEventListener('change',()=>syncTaskFilters('manage'));
-  $('#task-calendar-filters').addEventListener('change',()=>syncTaskFilters('calendar'));
-  $('#task-review-filters').addEventListener('change',renderTaskReview);$('#task-review-filters').addEventListener('input',event=>{if(event.target.id==='task-review-search')renderTaskReview();});
-  $('#task-review-clear').onclick=()=>{const search=$('#task-review-search');if(search)search.value='';clearMultiSelect($('#task-review-frequency'));setMultiSelectValues('#task-review-status',['open']);$('#task-review-period').value='90';renderTaskReview();};
-  $('#task-review-list').addEventListener('click',event=>{const action=event.target.closest('[data-review-action]'),card=event.target.closest('[data-review-date][data-review-task]');if(action&&card)reviewTaskOccurrence(card.dataset.reviewDate,card.dataset.reviewTask,action.dataset.reviewAction);});
-  const clearTaskFilters=()=>{$('#task-filter-frequency').value='';$('#task-filter-kind').value='';$('#task-filter-area').value='';$('#task-calendar-filter-frequency').value='';$('#task-calendar-filter-kind').value='';renderTasks();renderTaskCalendar();};
-  $('#task-clear-filters').onclick=$('#task-calendar-clear-filters').onclick=clearTaskFilters;
-  $('#task-manage-areas').onclick=()=>{$('#task-dialog').close();selectedSettingsView='categories';setSection('settings');$('#settings-workspace .area-settings-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};
-  const renderTaskMonthViews=()=>{renderTaskMonthly();renderTaskCalendar();};
-  const shiftTaskMonth=amount=>{const [year,month]=selectedTaskMonth.split('-').map(Number),date=new Date(year,month-1+amount,1);selectedTaskMonth=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderTaskMonthViews();};
-  $('#task-month-prev').onclick=$('#task-calendar-prev').onclick=()=>shiftTaskMonth(-1);$('#task-month-next').onclick=$('#task-calendar-next').onclick=()=>shiftTaskMonth(1);
-  $('#task-month-today').onclick=$('#task-calendar-today').onclick=()=>{selectedTaskMonth=isoToday().slice(0,7);renderTaskMonthViews();};
-  $('#task-month-date').onchange=$('#task-calendar-date').onchange=event=>{if(event.target.value){selectedTaskMonth=event.target.value;renderTaskMonthViews();}};
-  $('#task-annual-prev').onclick=()=>{selectedTaskYear--;renderTaskAnnual();};$('#task-annual-next').onclick=()=>{selectedTaskYear++;renderTaskAnnual();};$('#task-annual-today').onclick=()=>{selectedTaskYear=Number(isoToday().slice(0,4));renderTaskAnnual();};$('#task-annual-year').onchange=event=>{const year=Number(event.target.value);if(year>=2000&&year<=2100){selectedTaskYear=year;renderTaskAnnual();}};
+  window.AncoraTasksEvents.bindTasksEvents({
+    getSelectedDate:()=>selectedDate,getSelectedTaskWeekDateValue:()=>selectedTaskWeekDate,
+    setSelectedTaskWeekDateValue:value=>{selectedTaskWeekDate=value;},
+    getSelectedTaskMonthValue:()=>selectedTaskMonth,setSelectedTaskMonthValue:value=>{selectedTaskMonth=value;},
+    getSelectedTaskYearValue:()=>selectedTaskYear,setSelectedTaskYearValue:value=>{selectedTaskYear=value;},
+    getSelectedTaskManageViewValue:()=>selectedTaskManageView,
+    setSelectedTaskManageViewValue:value=>{selectedTaskManageView=value;},
+    getTaskManageSortValue:()=>taskManageSort,setTaskManageSortValue:value=>{taskManageSort=value;},
+    getActiveTaskIdValue:()=>activeTaskId,setActiveTaskIdValue:value=>{activeTaskId=value;},
+    getActiveTaskDateValue:()=>activeTaskDate,setActiveTaskDateValue:value=>{activeTaskDate=value;},
+    getTaskFocusOriginSectionValue:()=>taskFocusOriginSection,
+    setTaskFocusOriginSectionValue:value=>{taskFocusOriginSection=value;},
+    getCurrentSection:()=>currentSection,
+    setSelectedSettingsViewValue:value=>{selectedSettingsView=value;},
+    $,$$,document,window,isoToday,safeDate,stamp,fmtDate,clearMultiSelect,setMultiSelectValues,
+    renderTasks,renderTaskReview,renderTaskCalendar,renderTaskWeekly,renderTaskMonthly,
+    renderTaskAnnual,renderTaskFocus,renderRegistries,renderPlanner,renderWeekly,renderSummary,
+    reviewTaskOccurrence,openTaskFocus,mutateTaskDay,taskIsConsultation,removeTaskFromDay,
+    postponeTaskOccurrence,undoPostponement,openTaskDialog,saveTask,deleteTask,
+    updateTaskFrequency,updateTaskKind,addTaskItemEditor,updateTaskItemOrderButtons,exportTaskCSV,
+    setSection,setTaskView,setSelectedDate,toast,openManageTasks,openTaskHistoryDates,
+  });
   const shiftActionWeek=amount=>{const date=safeDate(selectedActionWeekDate);date.setDate(date.getDate()+amount*7);selectedActionWeekDate=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;renderActions();};
   $('#action-week-prev').onclick=()=>shiftActionWeek(-1);$('#action-week-next').onclick=()=>shiftActionWeek(1);
   $('#action-week-today').onclick=()=>{selectedActionWeekDate=isoToday();renderActions();};
@@ -1700,37 +1704,6 @@
   $('#task-annual-grid').addEventListener('click',event=>{if(!event.target.closest('[data-toggle-task-annual-monthly]'))return;taskAnnualMonthlyHidden=!taskAnnualMonthlyHidden;renderTaskAnnual();});
   $('#task-calendar-grid').addEventListener('click',event=>{const task=event.target.closest('[data-task-calendar-task-date][data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskCalendarTaskDate,true);return;}const day=event.target.closest('[data-task-calendar-date]');if(day){setSelectedDate(day.dataset.taskCalendarDate);setTaskView('day');window.scrollTo({top:0,behavior:'smooth'});}});
   $('#weekly-grid').addEventListener('click',event=>{const day=event.target.closest('[data-weekly-open-date]'),routine=event.target.closest('[data-weekly-routine]'),task=event.target.closest('[data-task-week-date][data-open-task]'),action=event.target.closest('[data-open-action]'),study=event.target.closest('[data-open-study]'),leisure=event.target.closest('[data-open-leisure]'),occurrence=event.target.closest('[data-open-occurrence]');if(day){setSelectedDate(day.dataset.weeklyOpenDate);setSection('planner');window.scrollTo({top:0,behavior:'smooth'});}else if(routine)openFocusRoutine(routine.dataset.weeklyRoutine,routine.dataset.weeklyRoutineDate);else if(task)openTaskFocus(task.dataset.openTask,task.dataset.taskWeekDate,true);else if(action)openActionFocus(action.dataset.openAction);else if(study)openActionDialog(study.dataset.openStudy,'',true);else if(leisure)openLeisureFocus(leisure.dataset.openLeisure);else if(occurrence)openOccurrenceFocusFromElement(occurrence);});
-  $('#task-focus-complete').onchange=event=>mutateTaskDay(day=>{const task=day.tasks[activeTaskId];if(task&&task.kind!=='block'&&!taskIsConsultation(task)){task.done=event.target.checked;task.doneTouched=true;task.doneChangedAt=stamp();}});
-  $('#task-focus-remove-day').onclick=()=>{if(activeTaskId)removeTaskFromDay(activeTaskId,activeTaskDate||selectedDate);};
-  $('#task-focus-postpone').onclick=()=>{
-    const date=activeTaskDate||selectedDate,id=activeTaskId;if(!id)return;
-    if(!postponeTaskOccurrence(date,id))return;
-    $('#task-focus-dialog').close();
-    renderTasks();renderTaskReview();renderPlanner();renderWeekly();renderTaskWeekly();renderTaskCalendar();renderSummary();toast('Ocorrência adiada.');
-  };
-  $('#task-focus-undo-postpone').onclick=()=>{
-    const date=activeTaskDate||selectedDate,id=activeTaskId;if(!id)return;
-    if(!undoPostponement(date,id))return;
-    $('#task-focus-dialog').close();
-    renderTasks();renderTaskReview();renderPlanner();renderWeekly();renderTaskWeekly();renderTaskCalendar();renderSummary();toast('Adiamento desfeito.');
-  };
-  $('#task-focus-block-result').addEventListener('change',event=>{
-    const input=event.target.closest('input[name="block-result"]');if(!input)return;
-    mutateTaskDay(day=>{const task=day.tasks[activeTaskId];if(task?.kind!=='block'||taskIsConsultation(task))return;task.blockStatus=input.value;task.done=true;task.doneTouched=true;task.doneChangedAt=stamp();});
-  });
-  $('#task-focus-block-clear').onclick=()=>mutateTaskDay(day=>{const task=day.tasks[activeTaskId];if(task?.kind!=='block'||taskIsConsultation(task))return;task.blockStatus='';task.done=false;task.doneTouched=true;task.doneChangedAt=stamp();});
-  $('#task-focus-steps').addEventListener('change',event=>{
-    const input=event.target.closest('[data-task-item]');if(!input)return;
-    mutateTaskDay(day=>{
-      const task=day.tasks[activeTaskId],item=task?.items.find(entry=>entry.id===input.dataset.taskItem);if(!item||taskIsConsultation(task))return;
-      item.done=input.checked;item.touched=true;item.changedAt=stamp();
-      if(task.kind!=='block'&&(task.items.every(entry=>entry.done)||!input.checked)){task.done=task.items.every(entry=>entry.done);task.doneTouched=true;task.doneChangedAt=stamp();}
-    });
-  });
-  $('#close-task-focus').onclick=()=>$('#task-focus-dialog').close();
-  $('#task-focus-day').onclick=()=>{const origin=taskFocusOriginSection||'planner';$('#task-focus-dialog').close();setSection(origin);window.scrollTo({top:0,behavior:'smooth'});};
-  $('#task-focus-done').onclick=()=>{const taskId=activeTaskId;$('#task-focus-dialog').close();openTaskDialog(taskId);};
-  $('#task-focus-dialog').addEventListener('close',()=>{activeTaskId=null;activeTaskDate=null;taskFocusOriginSection=currentSection;if(currentSection==='registries')renderRegistries();});
   $('#close-occurrence-focus').onclick=()=>$('#occurrence-focus-dialog').close();
   $('#occurrence-focus-edit').onclick=()=>{const id=activeOccurrenceId;$('#occurrence-focus-dialog').close();openOccurrenceDialog(id);};
   $('#close-action-focus').onclick=()=>$('#action-focus-dialog').close();
@@ -1760,40 +1733,6 @@
   $('#occurrence-focus-dialog').addEventListener('close',()=>{activeOccurrenceId=null;activeOccurrenceDate='';activeOccurrenceKey='';});
   $('#action-dialog').addEventListener('close',()=>{if(currentSection==='monthly')renderMonthly();if(currentSection==='weekly')renderWeekly();});
   $('#occurrence-dialog').addEventListener('close',()=>{if(currentSection==='monthly')renderMonthly();if(currentSection==='weekly')renderWeekly();});
-  $('#add-task').onclick=()=>openTaskDialog();
-  $('#task-form').addEventListener('submit',saveTask);$('#task-delete').onclick=deleteTask;
-  $('#task-frequency').onchange=updateTaskFrequency;$('#task-kind').onchange=updateTaskKind;$('#task-add-step').onclick=()=>addTaskItemEditor();
-  $('#task-items-editor').addEventListener('click',event=>{
-    const row=event.target.closest('.item-editor-row');if(!row)return;
-    if(event.target.closest('.task-remove-item'))row.remove();
-    else{
-      const move=event.target.closest('[data-task-move]');if(!move)return;
-      if(move.dataset.taskMove==='up'&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
-      if(move.dataset.taskMove==='down'&&row.nextElementSibling)row.parentNode.insertBefore(row,row.nextElementSibling);
-    }
-    updateTaskItemOrderButtons();
-  });
-  $('#task-manage-list').addEventListener('click',event=>{
-    const toggle=event.target.closest('[data-task-manage-toggle]');
-    if(toggle){
-      const id=toggle.dataset.taskManageToggle,card=toggle.closest('.manage-card'),expanded=!openManageTasks.has(id);
-      if(expanded)openManageTasks.add(id);else openManageTasks.delete(id);
-      card.classList.toggle('is-open',expanded);
-      card.querySelector('.manage-step-list').classList.toggle('hidden',!expanded);
-      toggle.setAttribute('aria-expanded',String(expanded));
-      toggle.setAttribute('aria-label',`${expanded?'Ocultar':'Mostrar'} passos de ${card.querySelector('.manage-info strong').textContent}`);
-      return;
-    }
-    const button=event.target.closest('[data-edit-task]');if(button)openTaskDialog(button.dataset.editTask);
-  });
-  $$('.task-manage-view-button').forEach(button=>button.onclick=()=>{selectedTaskManageView=button.dataset.taskManageView==='table'?'table':'cards';renderTasks();});
-  $('#task-manage-table').addEventListener('click',event=>{
-    const sort=event.target.closest('[data-sort-task-manage]');
-    if(sort){const key=sort.dataset.sortTaskManage;taskManageSort=taskManageSort.key===key?{key,dir:taskManageSort.dir==='asc'?'desc':'asc'}:{key,dir:'asc'};renderTasks();return;}
-    const button=event.target.closest('[data-edit-task]');if(button)openTaskDialog(button.dataset.editTask);
-  });
-  $('#task-history-list').addEventListener('click',event=>{const toggle=event.target.closest('[data-task-history-toggle]');if(toggle){const date=toggle.dataset.taskHistoryToggle,expanded=!openTaskHistoryDates.has(date);if(expanded)openTaskHistoryDates.add(date);else openTaskHistoryDates.delete(date);const card=toggle.closest('.task-history-card');card.classList.toggle('is-open',expanded);card.querySelector('.task-history-items').classList.toggle('hidden',!expanded);toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-label',`${expanded?'Ocultar':'Mostrar'} tarefas de ${fmtDate(date)}`);return;}const button=event.target.closest('[data-task-history-date]');if(button){setSelectedDate(button.dataset.taskHistoryDate);setSection('tasks');setTaskView('day');}});
-  $('#task-history-export').onclick=exportTaskCSV;
   window.AncoraConfigEvents.bindConfigEvents({
     setSelectedSettingsView:value=>{selectedSettingsView=value;},
     getSelectedAnchorArea:()=>selectedAnchorArea,
