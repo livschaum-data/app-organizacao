@@ -497,6 +497,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Manutenção | `js/ancora-maintenance.js` → `cleanupDuplicateScreenshotOccurrences` |
 | Catálogo | `js/render/catalog.js` → `renderCatalogSchedule` |
 | Orquestração | `js/render/orchestrator.js` → `render`, `renderAll`, `renderCurrentSection`, `setSection`, `setView`, `setTaskView`, `setSelectedDate` |
+| Eventos centrais | `js/events/core.js` → `bindCoreEvents` |
 | Áreas de ações | `js/ancora-action-areas.js` → `renderActionAreas`, `saveActionArea`, `deleteActionArea`, `moveActionArea` |
 | Movimentação de estudos | `js/ancora-studies-actions.js` → `moveStudyToMonth`, `moveStudyToWeekDate`, `moveStudyToMonthlyWeek` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
