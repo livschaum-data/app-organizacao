@@ -492,6 +492,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Planner e visões | `js/render/planner.js` → `renderPlanner`, `renderTimeline`, `renderWeekly`, `renderMonthly`, `renderMonthlyGroups` |
 | Rotinas | `js/ancora-routines-ui.js` → `renderDay`, `renderManage`, `renderHistory`, `renderFocusRoutine`, `openRoutineDialog`, `saveRoutine` |
 | Tarefas | `js/ancora-tasks-ui.js` → `openTaskDialog`, `saveTask`, `deleteTask`, `openTaskFocus`, `mutateTaskDay`, `postponeTaskOccurrence` |
+| Utilitários de interface | `js/ancora-ui-utils.js` → `refreshColorPalettes`, `multiSelectValues`, `setMultiSelectValues`, `enhanceAnnualMonthControls` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
