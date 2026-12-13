@@ -479,6 +479,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Resumo | `js/render/summary.js` → `renderSummary`, `renderSummaryWorkspace` |
 | Eventos de resumo/medidas/esmaltes | `js/ancora-records-events.js` → `bindRecordsEvents` |
 | Processos | `js/ancora-registries.js` → `renderRegistries`, `renderRecordTypes`, `renderRecordDirectory`, `renderRecordLinked`, `saveRecordType`, `renderRecordacoes` |
+| Eventos de processos | `js/ancora-registries-events.js` → `bindRegistriesEvents` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
