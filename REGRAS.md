@@ -481,6 +481,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Processos | `js/ancora-registries.js` → `renderRegistries`, `renderRecordTypes`, `renderRecordDirectory`, `renderRecordLinked`, `saveRecordType`, `renderRecordacoes` |
 | Eventos de processos | `js/ancora-registries-events.js` → `bindRegistriesEvents` |
 | Configuração | `js/ancora-settings.js` → `renderSettings`, `renderViewSettings`, `renderMenuIconSettings`, `persistDailyViewGroups`, `saveArea` |
+| Âncoras | `js/ancora-anchors.js` → `renderAnchors`, `renderAnchorViews`, `moveAnchorMonthWeek`, `openAnchorDialog`, `saveAnchor`, `deleteAnchor` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
