@@ -473,6 +473,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Componentes de lazer | `js/render/leisure.js` → `leisureItemCard`, `leisureSeriesGroup`, `renderLeisureList`, `renderLeisureCalendar`, `renderLeisureBacklog`, `renderLeisureTypeSettings` |
 | Tela de lazer | `js/render/leisure-screen.js` → `renderLeisure`, `renderLeisureFocus` |
 | Ações de lazer | `js/ancora-leisure-actions.js` → `setLeisureStatus`, `syncLeisureSeasonFromEpisodes`, `addNextLeisureSeason`, `saveLeisureEpisode`, `moveLeisureToMonth`, `saveLeisureType` |
+| Eventos de lazer | `js/ancora-leisure-events.js` → `bindLeisureEvents` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
