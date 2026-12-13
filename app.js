@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraTasksUI || !window.AncoraUIUtils || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraTasksUI || !window.AncoraUIUtils || !window.AncoraScroll || !window.AncoraMaintenance || !window.AncoraCatalogRender || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v409';
+  const APP_VERSION = 'v410';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -215,81 +215,16 @@
   function setupColorPalettes(){return setupColorPalettesImpl();}
   function multiSelectValues(target){return multiSelectValuesImpl(target);}
   function setMultiSelectValues(target,values){return setMultiSelectValuesImpl(target,values);}
-  const TOP_SCROLL_SELECTOR = '.weekly-scroll, .action-month-board';
-  const topScrollRegistry = new WeakMap();
-  function releaseTopScroll(scroller){
-    if(!scroller)return;
-    const state=topScrollRegistry.get(scroller);
-    if(state){state.observer?.disconnect();state.mutation?.disconnect();state.bar.remove();topScrollRegistry.delete(scroller);}
-    scroller.classList.remove('has-top-scroll');
-  }
-  function releaseTopScrolls(root){if(root)$$(TOP_SCROLL_SELECTOR,root).forEach(releaseTopScroll);}
-  function setupTopScroll(scroller){
-    if(!scroller)return;
-    let state=topScrollRegistry.get(scroller);
-    if(!state){
-      const bar=document.createElement('div');
-      bar.className='top-scroll';
-      bar.setAttribute('aria-hidden','true');
-      const inner=document.createElement('div');
-      inner.className='top-scroll-inner';
-      bar.appendChild(inner);
-      scroller.parentNode.insertBefore(bar,scroller);
-      scroller.classList.add('has-top-scroll');
-      state={bar,inner,observer:null,mutation:null,barAt:0};
-      topScrollRegistry.set(scroller,state);
-      bar.addEventListener('scroll',()=>{state.barAt=Date.now();if(scroller.scrollLeft!==bar.scrollLeft)scroller.scrollLeft=bar.scrollLeft;},{passive:true});
-      scroller.addEventListener('scroll',()=>{if(bar.scrollLeft!==scroller.scrollLeft)bar.scrollLeft=scroller.scrollLeft;},{passive:true});
-      bar.addEventListener('wheel',event=>{if(Math.abs(event.deltaY)<=Math.abs(event.deltaX))return;scroller.scrollLeft+=event.deltaY;event.preventDefault();},{passive:false});
-    }
-    const update=()=>{
-      if(!scroller.isConnected){releaseTopScroll(scroller);return;}
-      state.inner.style.width=`${scroller.scrollWidth}px`;
-      const overflowing=scroller.scrollWidth-scroller.clientWidth>1;
-      state.bar.classList.toggle('is-empty',!overflowing);
-      if(state.bar.scrollLeft!==scroller.scrollLeft){
-        if(Date.now()-state.barAt<400)scroller.scrollLeft=state.bar.scrollLeft;
-        else state.bar.scrollLeft=scroller.scrollLeft;
-      }
-    };
-    state.observer?.disconnect();state.mutation?.disconnect();
-    if(typeof ResizeObserver==='function'){
-      state.observer=new ResizeObserver(update);
-      state.observer.observe(scroller);
-      if(scroller.firstElementChild)state.observer.observe(scroller.firstElementChild);
-    }
-    state.mutation=new MutationObserver(update);
-    state.mutation.observe(scroller,{childList:true,subtree:true,characterData:true});
-    update();
-    requestAnimationFrame(update);
-  }
-  // Preserva a rolagem horizontal das tabelas quando o conteúdo é redesenhado.
-  const HSCROLL_SELECTOR='.weekly-scroll,.action-month-board,.action-calendar-scroll,.action-list-scroll,.action-list-list-scroll,.occurrence-list-scroll,.habit-screen-scroll,.recurring-board,.recurring-history-wrap,.project-history-matrix-wrap,.record-type-table-wrap';
-  const hScrollMemory=new Map();
-  function hScrollKey(el){
-    if(el.id)return `#${el.id}`;
-    const parent=el.parentElement,base=el.classList[0]||el.tagName.toLowerCase();
-    const matches=parent?[...parent.children].filter(child=>(child.classList[0]||child.tagName.toLowerCase())===base):[el];
-    return `${parent?.id||'root'}|${base}|${matches.indexOf(el)}`;
-  }
-  function hScrollOverflow(el){return el.scrollWidth-el.clientWidth>1;}
-  document.addEventListener('scroll',event=>{
-    const el=event.target;
-    if(!(el instanceof Element)||!el.matches(HSCROLL_SELECTOR)||!hScrollOverflow(el))return;
-    hScrollMemory.set(hScrollKey(el),el.scrollLeft);
-  },{passive:true,capture:true});
-  function restoreHorizontalScroll(){
-    for(const el of $$(HSCROLL_SELECTOR)){
-      const left=hScrollMemory.get(hScrollKey(el));
-      if(left>0&&el.scrollLeft===0&&hScrollOverflow(el))el.scrollLeft=left;
-    }
-  }
-  let scrollRestoreFrame=0;
-  const scrollRestoreObserver=new MutationObserver(()=>{
-    if(scrollRestoreFrame)return;
-    scrollRestoreFrame=requestAnimationFrame(()=>{scrollRestoreFrame=0;restoreHorizontalScroll();});
+  const scrollUtils=window.AncoraScroll.createScrollUtils({
+    $,$$,document,Element,ResizeObserver,MutationObserver,requestAnimationFrame,
   });
-  scrollRestoreObserver.observe(document.querySelector('main')||document.body,{childList:true,subtree:true});
+  const {
+    setupTopScroll:setupTopScrollImpl,releaseTopScrolls:releaseTopScrollsImpl,
+    restoreHorizontalScroll:restoreHorizontalScrollImpl,releaseTopScroll,
+  }=scrollUtils;
+  function setupTopScroll(scroller){return setupTopScrollImpl(scroller);}
+  function releaseTopScrolls(root){return releaseTopScrollsImpl(root);}
+  function restoreHorizontalScroll(){return restoreHorizontalScrollImpl();}
   const plannerHeadingInk = color => {
     const match=/^#([0-9a-f]{6})$/i.exec(color||'');
     if(!match)return '#25474c';
@@ -775,6 +710,20 @@
   });
   let leisureView = 'annual';
   let selectedLeisureMonth = isoToday().slice(0,7), selectedLeisureWeekDate = isoToday();
+  const catalogRender=window.AncoraCatalogRender.createCatalogRender({
+    getStudyView:()=>studyView,getLeisureView:()=>leisureView,
+    getSelectedStudyMonth:()=>selectedStudyMonth,
+    getSelectedStudyWeekDate:()=>selectedStudyWeekDate,
+    getSelectedLeisureMonth:()=>selectedLeisureMonth,
+    getSelectedLeisureWeekDate:()=>selectedLeisureWeekDate,studyCard,leisureCard,
+    actionIsScheduled,actionMonth,actionWeek,monthWeekMatches,monthWeekLabel,monthlyWeeksFor,
+    monthlyWeekHeader,weeklyHeaders,releaseTopScrolls,setupTopScroll,$,escapeHTML,fmtDate,
+    weekDates,
+  });
+  const {renderCatalogSchedule:renderCatalogScheduleImpl}=catalogRender;
+  function renderCatalogSchedule(items,target,label,editAttr,options={}){
+    return renderCatalogScheduleImpl(items,target,label,editAttr,options);
+  }
   let selectedOccurrenceMonth = isoToday().slice(0,7);
   let selectedOccurrenceWeekDate = isoToday();
   let occurrenceView = 'annual';
@@ -1020,43 +969,6 @@
     const dates=weekDates(dateKey),start=safeDate(dates[0]),end=safeDate(dates[6]),pad=value=>String(value).padStart(2,'0');
     return start.getMonth()===end.getMonth()?`${pad(start.getDate())} a ${pad(end.getDate())}-${pad(end.getMonth()+1)}-${end.getFullYear()}`:`${pad(start.getDate())}-${pad(start.getMonth()+1)} a ${pad(end.getDate())}-${pad(end.getMonth()+1)}-${end.getFullYear()}`;
   }
-  function renderCatalogSchedule(items,target,label,editAttr,options={}){
-    releaseTopScrolls($(target));
-    const dates=weekDates(label==='Lazer'?selectedLeisureWeekDate:selectedStudyWeekDate),month=label==='Lazer'?selectedLeisureMonth:selectedStudyMonth;
-    const studyMode=label==='Estudos',card=item=>studyMode?studyCard(item,{drag:true}):leisureCard(item,{drag:true});
-    const annualNavigation=options.annualNavigation===true,unscheduledColumn=options.unscheduledColumn===true;
-    if((label==='Lazer'?leisureView:studyView)==='week'){
-      const months=new Set(dates.map(date=>date.slice(0,7)));
-      const datedItems=unscheduledColumn?items.filter(item=>item.schedule==='date'&&dates.includes(item.scheduledDate)):items;
-      const unscheduledItems=unscheduledColumn?items.filter(item=>item.schedule==='month'&&months.has(item.scheduledMonth)&&(!Number(item.week)||dates.some(date=>monthWeekMatches(item.week,date)))):[];
-      const cells=dates.map(date=>`<td data-catalog-date="${date}"${studyMode?` data-study-week-date="${date}"`:` data-catalog-week-date="${date}"`}><div class="weekly-action-dropzone">${datedItems.filter(item=>actionIsScheduled(item,date)).map(card).join('')}</div></td>`).join('');
-      if(unscheduledColumn){
-        const unscheduledCards=unscheduledItems.map(card).join('');
-        $(target).innerHTML=`<h3 class="action-period-title">${escapeHTML(fmtDate(dates[0],{day:'numeric',month:'short'}))} a ${escapeHTML(fmtDate(dates[6],{day:'numeric',month:'short',year:'numeric'}))}</h3><div class="weekly-scroll"><table class="weekly-table action-week-table action-weekly-table"><thead><tr><th scope="col" class="weekly-corner">${label}</th>${weeklyHeaders(dates,'actions')}<th scope="col" class="monthly-week monthly-week-undated"><span class="monthly-week-pill">não agendadas</span><small>mês ou semana</small></th></tr></thead><tbody><tr style="--area-color:${label==='Lazer'?'#f4e1e9':'#e8e7f3'}"><th scope="row"><span class="weekly-area-icon">${label==='Lazer'?'♡':'✎'}</span><span>Com data</span></th>${cells}<td class="monthly-undated-cell">${unscheduledCards||'<span class="planner-empty">Nenhum item.</span>'}</td></tr></tbody></table></div>`;
-        return;
-      }
-      const undatedCards=items.filter(item=>item.schedule==='month'&&!item.week).map(card).join('');
-      $(target).innerHTML=`<h3 class="action-period-title">${escapeHTML(fmtDate(dates[0],{day:'numeric',month:'short'}))} a ${escapeHTML(fmtDate(dates[6],{day:'numeric',month:'short',year:'numeric'}))}</h3><div class="action-monthly-layout"><div class="weekly-scroll"><table class="weekly-table action-week-table"><thead><tr><th scope="col" class="weekly-corner">${label}</th>${weeklyHeaders(dates,'actions')}</tr></thead><tbody><tr style="--area-color:${label==='Lazer'?'#f4e1e9':'#e8e7f3'}"><th scope="row"><span class="weekly-area-icon">${label==='Lazer'?'♡':'✎'}</span><span>Planejado</span></th>${cells}</tr></tbody></table></div><aside class="action-monthly-undated"><h4>Sem data específica</h4><p>Itens agendados por mês ou semana.</p><div>${undatedCards||'<span class="planner-empty">Nenhum item.</span>'}</div></aside></div>`;
-      return;
-    }
-    if((label==='Lazer'?leisureView:studyView)==='monthly'){
-      const weeks=monthlyWeeksFor(month),headers=weeks.map(week=>monthlyWeekHeader(month,week)).join('');
-      const monthItems=items.filter(item=>actionMonth(item)===month),datedItems=monthItems.filter(item=>item.schedule==='date'||Number(item.week)>0),undatedItems=monthItems.filter(item=>item.schedule==='month'&&!item.week);
-      const cells=weeks.map(week=>`<td${studyMode?` data-study-month-week="${week}"`:` data-catalog-month-week="${week}"`}>${datedItems.filter(item=>actionWeek(item)===week).map(card).join('')}</td>`).join('');
-      const undatedCards=undatedItems.map(card).join('');
-      const body=monthItems.length?`<tr style="--area-color:${label==='Lazer'?'#f4e1e9':'#e8e7f3'}"><th scope="row"><span class="weekly-area-icon">${label==='Lazer'?'♡':'✎'}</span><span>Planejado</span></th>${cells}<td class="monthly-undated-cell">${undatedCards||'<span class="planner-empty">Nenhum item</span>'}</td></tr>`:`<tr><td colspan="${weeks.length+2}" class="monthly-empty">${label==='Estudos'?'Nenhuma matéria neste mês.':'Nenhum item neste mês.'}</td></tr>`;
-      $(target).innerHTML=`<h3 class="action-period-title">${escapeHTML(fmtDate(`${month}-01`,{month:'long',year:'numeric'}))}</h3><div class="weekly-scroll"><table class="weekly-table monthly-table action-monthly-table"><thead><tr><th scope="col" class="weekly-corner">${label}</th>${headers}<th scope="col" class="monthly-week monthly-week-undated"><span class="monthly-week-pill">sem data</span><small>mês inteiro</small></th></tr></thead><tbody>${body}</tbody></table></div>`;
-      return;
-    }
-    const year=month.slice(0,4),months=Array.from({length:12},(_,index)=>`${year}-${String(index+1).padStart(2,'0')}`),columns=months.map((key,index)=>{
-      const entries=items.filter(item=>actionMonth(item)===key),selected=annualNavigation&&key===month;
-      const monthLabel=`<span class="annual-month-label${annualNavigation?` annual-month-${index+1}`:''}">${escapeHTML(fmtDate(`${key}-01`,{month:'short'}))}</span>`,monthTarget=studyMode?` data-study-month="${key}"`:'',monthAction=studyMode?`data-open-study-month="${key}"`:`data-open-leisure-month="${key}"`;
-      return `<section class="action-month-column${selected?' is-selected':''}" data-catalog-month="${key}"${annualNavigation?monthTarget:''}><header>${annualNavigation?`<button type="button" class="annual-month-link" ${monthAction}>${monthLabel}</button>`:monthLabel}<b>${entries.length}</b></header><div class="action-card-list">${entries.map(card).join('')||'<p class="planner-empty">—</p>'}</div></section>`;
-    }).join('');
-    $(target).innerHTML=`<h3 class="action-period-title">${year}</h3><div class="action-month-board" role="region" aria-label="${label} por mês" tabindex="0">${columns}</div>`;
-    if(annualNavigation){const container=$(target),board=container?.querySelector('.action-month-board'),selected=board?.querySelector('.action-month-column.is-selected');if(board&&selected)board.scrollLeft=Math.max(0,selected.offsetLeft-board.offsetLeft-12);}
-    setupTopScroll($(target)?.querySelector('.action-month-board'));
-  }
   function renderActionAreas(){
     const actionAreas=orderedActionAreas();
     $('#action-area-list').innerHTML=actionAreas.length?actionAreas.map((area,index)=>{
@@ -1163,6 +1075,11 @@
     lastClosedProjectMonth,projectMonthEverClosed,projectMonthFrozen,projectMonthFrozenDetail,
     projectCloseValue,taskCloseValue,
   }=progressEngine;
+  const maintenance=window.AncoraMaintenance.createMaintenance({
+    getState:()=>state,canRecalculateTaskHistory,projectValue,recurringTaskProgress,stamp,
+    saveLocal,localStorage,
+  });
+  const {cleanupDuplicateScreenshotOccurrences}=maintenance;
   const projects=window.AncoraProjects.createProjects({
     getState:()=>state,getProjectViewState:()=>projectView,
     setProjectViewState:value=>{projectView=value;},
@@ -2128,47 +2045,6 @@
     const occurrenceId=card.dataset.appOccurrenceId||'';
     openProjectOccurrence(card.dataset.appProjectId,card.dataset.appProjectOccurrence,occurrenceId,occurrenceId?{}:{date:card.dataset.appOccurrenceDate,expectedDate:card.dataset.appOccurrenceDate});
   });
-  function cleanupDuplicateScreenshotOccurrences(){
-    const key='project-recurrence-screenshot-dedupe-v1';
-    if(localStorage.getItem(key))return;
-    let changed=false;
-    for(const project of state.projects||[]){
-      let projectChanged=false;
-      for(const task of project.tasks||[]){
-        const groups=new Map();
-        for(const occurrence of task.occurrences||[]){
-          const id=String(occurrence.id||'');
-          if(!id.startsWith('screenshot-'))continue;
-          if(!groups.has(id))groups.set(id,[]);
-          groups.get(id).push(occurrence);
-        }
-        const remove=new Set();
-        for(const [id,items] of groups){
-          if(items.length<2)continue;
-          const originalDate=id.slice(-10);
-          const edited=items.filter(item=>item.date!==originalDate).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
-          const keep=edited[0]||items[0];
-          for(const item of items)if(item!==keep)remove.add(item);
-        }
-        if(!remove.size)continue;
-        const periods=new Set();
-        for(const item of remove)periods.add(String(item.period||String(item.date||'').slice(0,7).replace('-','')||''));
-        task.occurrences=task.occurrences.filter(item=>!remove.has(item));
-        for(const period of periods){
-          if(!/^\d{6}$/.test(period))continue;
-          if(canRecalculateTaskHistory(period)){delete task.history[period];continue;}
-          const values=task.occurrences.filter(item=>String(item.period||String(item.date||'').slice(0,7).replace('-',''))===period&&item.result!=='skipped'&&item.result!=='scheduled').map(item=>projectValue(item.progress)).filter(value=>value!==null);
-          if(values.length)task.history[period]=values.reduce((sum,value)=>sum+value,0)/values.length;else delete task.history[period];
-        }
-        task.progress=recurringTaskProgress(task);
-        task.updatedAt=stamp();
-        projectChanged=true;
-      }
-      if(projectChanged){project.updatedAt=stamp();changed=true;}
-    }
-    localStorage.setItem(key,'1');
-    if(changed)saveLocal();
-  }
   document.getElementById('storage-alert-close')?.addEventListener('click',()=>setStorageNotice(''));
   if(location.hostname==='127.0.0.1'||location.hostname==='localhost'){
     window.__ancoraTest={
