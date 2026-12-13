@@ -490,6 +490,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Projetos e hábitos | `js/ancora-projects.js` → `renderProjects`, `projectGanttView`, `projectHistoryChart`, `saveProject`, `saveProjectTask`, `closeProjectMonth` |
 | Eventos de projetos/hábitos | `js/ancora-projects-events.js` → `bindProjectsEvents` |
 | Planner e visões | `js/render/planner.js` → `renderPlanner`, `renderTimeline`, `renderWeekly`, `renderMonthly`, `renderMonthlyGroups` |
+| Rotinas | `js/ancora-routines-ui.js` → `renderDay`, `renderManage`, `renderHistory`, `renderFocusRoutine`, `openRoutineDialog`, `saveRoutine` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
