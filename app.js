@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v396';
+  const APP_VERSION = 'v397';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -417,6 +417,24 @@
     renderLeisureUndo,renderLeisureList,renderLeisureCalendar,renderLeisureBacklog,
   });
   const {renderLeisure,renderLeisureFocus}=leisureScreen;
+  const settings=window.AncoraSettings.createSettings({
+    getState:()=>state,getSelectedSettingsView:()=>selectedSettingsView,$,$$,isoToday,stamp,uid,
+    escapeHTML,orderedAreas,renderActionAreas,renderLeisureTypeSettings,
+    renderAnchors:(...args)=>renderAnchors(...args),renderPlanner,renderWeekly,renderTimeline,
+    renderMonthly,renderTaskWeekly:(...args)=>renderTaskWeekly(...args),
+    renderActions:(...args)=>renderActions(...args),render,
+    dailyViewOfGroup,groupInWeeklyDays,groupInWeeklyGroups,groupInMonthlyWeeks,groupInMonthly,
+    groupInTimeline,DAILY_VIEW_GROUPS,VIEW_GROUP_SECTIONS,MENU_ICON_DEFAULTS,saveLocal,toast,
+    confirm,refreshColorPalettes,
+  });
+  const {
+    sidebarMenuLinks,sidebarLinkFor,sidebarSectionLabel,sidebarDefaultIcon,menuIconFor,
+    applyMenuIcons,applyMenuLayout,menuRowFor,menuRowInput,updateMenuIconPreview,
+    refreshMenuResetState,refreshMenuOrderButtons,moveMenuRow,renderMenuIconSettings,
+    resetMenuIcon,resetMenuIcons,saveMenuSettings,renderAnchorTypeSettings,viewMatrixToggle,
+    viewMatrixEmpty,renderViewSettings,renderSettings,persistDailyViewGroups,
+    saveDailyViewGroups,openAreaDialog,saveArea,deleteArea,moveArea,
+  }=settings;
   const leisureActionsApi=window.AncoraLeisureActions.createLeisureActions({
     getState:()=>state,getSelectedLeisureMonth:()=>selectedLeisureMonth,
     setSelectedLeisureMonth:value=>{selectedLeisureMonth=value;},
@@ -1517,145 +1535,6 @@
       return `<article class="area-card"><span class="area-swatch" style="background:${escapeHTML(area.color||'#dcebe7')}"></span><strong>${escapeHTML(area.name)}</strong><small class="area-view-tag">${actionCount} ${actionCount===1?'ação':'ações'} · ${taskCount} ${taskCount===1?'tarefa':'tarefas'} · ${projectCount} ${projectCount===1?'projeto':'projetos'}</small><div class="area-card-actions"><button type="button" data-move-action-area="up" data-area-id="${escapeHTML(area.id)}" aria-label="Mover ${escapeHTML(area.name)} para cima" ${index===0?'disabled':''}>↑</button><button type="button" data-move-action-area="down" data-area-id="${escapeHTML(area.id)}" aria-label="Mover ${escapeHTML(area.name)} para baixo" ${index===actionAreas.length-1?'disabled':''}>↓</button><button type="button" class="small-edit" data-edit-action-area="${escapeHTML(area.id)}">Editar</button></div></article>`;
     }).join(''):'<p class="planner-empty">Crie áreas para organizar ações, tarefas e projetos.</p>';
   }
-  const MENU_ICON_MAX_LENGTH=12;
-  function sidebarMenuLinks(){return $$('.sidebar-link[data-section]');}
-  function sidebarLinkFor(section){return sidebarMenuLinks().find(link=>link.dataset.section===section)||null;}
-  function sidebarSectionLabel(link){
-    const copy=link.cloneNode(true);
-    copy.querySelector('span')?.remove();
-    return copy.textContent.trim()||link.dataset.section;
-  }
-  function sidebarDefaultIcon(link){
-    if(!link.dataset.defaultIcon){
-      const icon=MENU_ICON_DEFAULTS.get(link.dataset.section)||link.querySelector('span')?.textContent.trim();
-      link.dataset.defaultIcon=icon||'•';
-    }
-    return link.dataset.defaultIcon;
-  }
-  function menuIconFor(section){
-    const icon=state.menuIcons?.[section];
-    return typeof icon==='string'&&icon.trim()?icon:'';
-  }
-  function applyMenuIcons(){
-    for(const link of sidebarMenuLinks()){
-      const icon=link.querySelector('span');
-      if(icon)icon.textContent=menuIconFor(link.dataset.section)||sidebarDefaultIcon(link);
-    }
-  }
-  function applyMenuLayout(){
-    const links=sidebarMenuLinks();if(!links.length)return;
-    const nav=links[0].parentElement,order=Array.isArray(state.menuLayout?.order)?state.menuLayout.order:[],hidden=new Set(Array.isArray(state.menuLayout?.hidden)?state.menuLayout.hidden:[]),original=new Map(links.map((link,index)=>[link.dataset.section,index]));
-    const rank=section=>{const index=order.indexOf(section);return index>=0?index:order.length+(original.get(section)??0);};
-    const sorted=[...links].sort((a,b)=>rank(a.dataset.section)-rank(b.dataset.section));
-    const settings=sorted.find(link=>link.dataset.section==='settings');
-    if(settings){sorted.splice(sorted.indexOf(settings),1);sorted.push(settings);}
-    for(const link of sorted)nav.appendChild(link);
-    for(const link of links)link.classList.toggle('is-menu-hidden',link.dataset.section!=='settings'&&hidden.has(link.dataset.section));
-  }
-  function menuRowFor(section){return $(`#menu-icon-list .menu-icon-row[data-menu-icon-row="${section}"]`);}
-  function menuRowInput(row){return row?.querySelector('[data-menu-icon-input]')||null;}
-  function updateMenuIconPreview(row){
-    if(!row)return;
-    const input=menuRowInput(row),section=row.dataset.menuIconRow,link=sidebarLinkFor(section),defaultIcon=link?sidebarDefaultIcon(link):'•',icon=Array.from(input?.value||'').slice(0,MENU_ICON_MAX_LENGTH).join('').trim()||defaultIcon;
-    row.querySelector('[data-menu-icon-preview]').textContent=icon;
-    row.querySelector('[data-menu-icon-status]').textContent=icon!==defaultIcon?'Ícone personalizado':'Ícone padrão';
-    const reset=row.querySelector('[data-reset-menu-icon]');if(reset)reset.disabled=icon===defaultIcon;
-    refreshMenuResetState();
-  }
-  function refreshMenuResetState(){
-    const rows=$$('#menu-icon-list .menu-icon-row'),changed=rows.some(row=>{const input=menuRowInput(row),link=sidebarLinkFor(row.dataset.menuIconRow);return input&&link&&Array.from(input.value||'').slice(0,MENU_ICON_MAX_LENGTH).join('').trim()!==sidebarDefaultIcon(link);});
-    const reset=$('#reset-menu-icons');if(reset)reset.disabled=!changed;
-  }
-  function refreshMenuOrderButtons(){
-    const rows=$$('#menu-icon-list .menu-icon-row').filter(row=>row.dataset.menuIconRow!=='settings');
-    rows.forEach((row,index)=>{const up=row.querySelector('[data-move-menu="up"]'),down=row.querySelector('[data-move-menu="down"]');if(up)up.disabled=index===0;if(down)down.disabled=index===rows.length-1;});
-  }
-  function moveMenuRow(section,direction){
-    const row=menuRowFor(section);if(!row)return;
-    const rows=$$('#menu-icon-list .menu-icon-row').filter(item=>item.dataset.menuIconRow!=='settings'),index=rows.indexOf(row),target=index+(direction==='up'?-1:1);
-    if(index<0||target<0||target>=rows.length)return;
-    const list=$('#menu-icon-list');
-    if(direction==='up')list.insertBefore(row,rows[target]);else list.insertBefore(row,rows[target].nextSibling);
-    refreshMenuOrderButtons();
-  }
-  function renderMenuIconSettings(){
-    const list=$('#menu-icon-list');if(!list)return;
-    const links=sidebarMenuLinks(),hidden=new Set(Array.isArray(state.menuLayout?.hidden)?state.menuLayout.hidden:[]);
-    list.innerHTML=links.length?links.map(link=>{
-      const section=link.dataset.section,label=sidebarSectionLabel(link),custom=menuIconFor(section),defaultIcon=sidebarDefaultIcon(link),icon=custom||defaultIcon,fixed=section==='settings';
-      const visibility=fixed?'<span class="menu-icon-fixed">Sempre visível</span>':`<label class="menu-icon-visible"><input type="checkbox" data-menu-visible="${escapeHTML(section)}" ${hidden.has(section)?'':'checked'}><span>Mostrar</span></label>`;
-      const order=fixed?'':`<div class="menu-icon-order"><button type="button" class="menu-order-button" data-move-menu="up" data-menu-section="${escapeHTML(section)}" aria-label="Mover ${escapeHTML(label)} para cima">↑</button><button type="button" class="menu-order-button" data-move-menu="down" data-menu-section="${escapeHTML(section)}" aria-label="Mover ${escapeHTML(label)} para baixo">↓</button></div>`;
-      return `<div class="menu-icon-row${fixed?' is-fixed':''}" data-menu-icon-row="${escapeHTML(section)}"><span class="menu-icon-preview" data-menu-icon-preview aria-hidden="true">${escapeHTML(icon)}</span><div class="menu-icon-copy"><strong>${escapeHTML(label)}</strong><small data-menu-icon-status>${custom?'Ícone personalizado':'Ícone padrão'}</small></div><label class="menu-icon-field"><span>Ícone</span><input class="text-input" type="text" maxlength="${MENU_ICON_MAX_LENGTH}" autocomplete="off" spellcheck="false" value="${escapeHTML(icon)}" placeholder="${escapeHTML(defaultIcon)}" data-menu-icon-input="${escapeHTML(section)}" aria-label="Ícone da seção ${escapeHTML(label)}"></label>${visibility}${order}<button type="button" class="small-edit" data-reset-menu-icon="${escapeHTML(section)}" ${custom?'':'disabled'}>Restaurar</button></div>`;
-    }).join(''):'<p class="planner-empty">Nenhuma seção encontrada no menu.</p>';
-    refreshMenuOrderButtons();refreshMenuResetState();
-  }
-  function resetMenuIcon(section){
-    const row=menuRowFor(section),input=menuRowInput(row),link=sidebarLinkFor(section);
-    if(!row||!input||!link)return;
-    input.value=sidebarDefaultIcon(link);updateMenuIconPreview(row);
-  }
-  function resetMenuIcons(){
-    const rows=$$('#menu-icon-list .menu-icon-row');if(!rows.length)return;
-    if(!confirm('Restaurar todos os ícones padrão do menu?'))return;
-    for(const row of rows){const input=menuRowInput(row),link=sidebarLinkFor(row.dataset.menuIconRow);if(input&&link)input.value=sidebarDefaultIcon(link);updateMenuIconPreview(row);}
-    toast('Ícones restaurados. Clique em Salvar alterações para aplicar.');
-  }
-  function saveMenuSettings(event){
-    event.preventDefault();
-    const rows=$$('#menu-icon-list .menu-icon-row'),order=[],hidden=[],icons={},now=stamp();
-    for(const row of rows){
-      const section=row.dataset.menuIconRow,link=sidebarLinkFor(section),input=menuRowInput(row),icon=Array.from(input?.value||'').slice(0,MENU_ICON_MAX_LENGTH).join('').trim();
-      if(!section)continue;
-      if(link&&icon&&icon!==sidebarDefaultIcon(link))icons[section]=icon;
-      if(section==='settings')continue;
-      order.push(section);
-      const visible=row.querySelector('[data-menu-visible]');
-      if(visible&&!visible.checked)hidden.push(section);
-    }
-    state.menuIcons=icons;state.menuIconsUpdatedAt=now;
-    state.menuLayout={order,hidden,updatedAt:now};
-    saveLocal();applyMenuLayout();applyMenuIcons();renderSettings();
-    toast('Configurações do menu salvas.');
-  }
-  function renderAnchorTypeSettings(){
-    const list=$('#area-list');if(!list)return;
-    const areas=orderedAreas();
-    list.innerHTML=areas.length?areas.map((area,index)=>`<article class="area-card"><span class="area-swatch" style="background:${escapeHTML(area.color)}"></span><strong>${escapeHTML(area.name)}</strong><div class="area-card-actions"><button type="button" data-move-area="up" data-area-id="${escapeHTML(area.id)}" aria-label="Mover ${escapeHTML(area.name)} para cima" ${index===0?'disabled':''}>↑</button><button type="button" data-move-area="down" data-area-id="${escapeHTML(area.id)}" aria-label="Mover ${escapeHTML(area.name)} para baixo" ${index===areas.length-1?'disabled':''}>↓</button><button type="button" class="small-edit" data-edit-area="${escapeHTML(area.id)}">Editar</button></div></article>`).join(''):'<p class="planner-empty">Crie tipos para organizar as âncoras.</p>';
-  }
-  function viewMatrixToggle(type,attrs,checked,label){
-    return `<label class="matrix-toggle"><input type="${type}" ${attrs} ${checked?'checked':''}><span class="settings-check" aria-hidden="true"></span><span class="sr-only">${escapeHTML(label)}</span></label>`;
-  }
-  function viewMatrixEmpty(){return '<span class="matrix-na" title="Este elemento não aparece nesta visão" aria-label="Não se aplica">—</span>';}
-  function renderViewSettings(){
-    const meta=new Map(DAILY_VIEW_GROUPS.map(([key,label,,weekly,timeline,monthly])=>[key,{label,weekly,timeline,monthly}])),areas=orderedAreas();
-    const groupRow=key=>{
-      const data=meta.get(key);if(!data)return'';
-      const primary=dailyViewOfGroup(key)==='primary',id=escapeHTML(key);
-      const weeklyDays=data.weekly?viewMatrixToggle('checkbox',`data-view-group-weekly-days="${id}"`,groupInWeeklyDays(key),'Semanal · Dias'):viewMatrixEmpty();
-      const weeklyGroups=data.weekly?viewMatrixToggle('checkbox',`data-view-group-weekly-groups="${id}"`,groupInWeeklyGroups(key),'Semanal · Semana'):viewMatrixEmpty();
-      const monthlyWeeks=data.monthly?viewMatrixToggle('checkbox',`data-view-group-monthly-weeks="${id}"`,groupInMonthlyWeeks(key),'Mensal · Semanas'):viewMatrixEmpty();
-      const monthlyGroups=data.monthly?viewMatrixToggle('checkbox',`data-view-group-monthly="${id}"`,groupInMonthly(key),'Mensal · Mês'):viewMatrixEmpty();
-      return `<div class="daily-view-group-row views-matrix" data-view-group-row="${id}"><strong>${escapeHTML(data.label)}</strong>${data.timeline?viewMatrixToggle('checkbox',`data-view-group-timeline="${id}"`,groupInTimeline(key),'Cronograma'):viewMatrixEmpty()}${viewMatrixToggle('radio',`name="view-day-${id}" value="primary" data-view-group-day="${id}"`,primary,'Principal')}${viewMatrixToggle('radio',`name="view-day-${id}" value="secondary" data-view-group-day="${id}"`,!primary,'Secundária')}${weeklyDays}${weeklyGroups}${monthlyWeeks}${monthlyGroups}</div>`;
-    };
-    const anchorRow=area=>{
-      const id=escapeHTML(area.id),primary=area.dailyView!=='secondary';
-      return `<div class="daily-view-group-row views-matrix" data-view-anchor-row="${id}"><strong>${escapeHTML(area.name)}</strong>${viewMatrixToggle('checkbox',`data-view-anchor-timeline="${id}"`,area.timelineView!==false,'Cronograma')}${viewMatrixToggle('radio',`name="view-anchor-day-${id}" value="primary" data-view-anchor-day="${id}"`,primary,'Principal')}${viewMatrixToggle('radio',`name="view-anchor-day-${id}" value="secondary" data-view-anchor-day="${id}"`,!primary,'Secundária')}${viewMatrixToggle('checkbox',`data-view-anchor-weekly="${id}"`,area.weeklyView!==false,'Semanal · Dias')}${viewMatrixEmpty()}${viewMatrixToggle('checkbox',`data-view-anchor-monthly="${id}"`,area.monthlyView!==false,'Mensal · Semanas')}${viewMatrixEmpty()}</div>`;
-    };
-    $('#daily-view-groups').innerHTML=VIEW_GROUP_SECTIONS.map(section=>`<div class="settings-matrix-group">${escapeHTML(section.label)}</div>${section.anchors?(areas.map(anchorRow).join('')||'<p class="planner-empty">Nenhum tipo de âncora cadastrado.</p>'):section.keys.map(groupRow).join('')}`).join('');
-  }
-  function renderSettings(){
-    applyMenuLayout();
-    $$('.settings-tab').forEach(button=>{const active=button.dataset.settingsView===selectedSettingsView;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
-    const viewsView=selectedSettingsView==='views',categoriesView=selectedSettingsView==='categories',menuView=selectedSettingsView==='menu';
-    $('#settings-views-panel').classList.toggle('hidden',!viewsView);
-    $('#settings-categories-panel').classList.toggle('hidden',!categoriesView);
-    $('#settings-menu-panel').classList.toggle('hidden',!menuView);
-    $('#settings-subtitle').textContent=menuView?'Personalize ícones, ordem e visibilidade das seções do menu.':categoriesView?'Organize as áreas e tipos usados em ações, âncoras e lazer.':'Escolha quais elementos aparecem em cada visualização.';
-    if(viewsView)renderViewSettings();
-    if(categoriesView){renderActionAreas();renderAnchorTypeSettings();renderLeisureTypeSettings();}
-    if(menuView)renderMenuIconSettings();
-    applyMenuIcons();
-  }
   function moveActionArea(id,direction){
     const areas=orderedActionAreas(),index=areas.findIndex(area=>area.id===id),target=direction==='up'?index-1:index+1;
     if(index<0||target<0||target>=areas.length)return;
@@ -1758,31 +1637,6 @@
     const weeks=Array.isArray(anchor.monthWeeks)?anchor.monthWeeks.slice():[];const from=Number(fromWeek),to=Number(toWeek);if(!weeks.includes(from)||!Number.isInteger(to)||to<1||to>6)return;
     anchor.monthWeeks=weeks.filter(week=>Number(week)!==from);if(!anchor.monthWeeks.includes(to))anchor.monthWeeks.push(to);anchor.monthWeeks.sort((a,b)=>a-b);anchor.updatedAt=stamp();saveLocal();renderAnchors();toast(`Âncora movida para ${monthWeekLabel(to).toLowerCase()}.`);
   }
-  function persistDailyViewGroups(){
-    const now=stamp();let changed=false;
-    for(const [key,,defaultView,weeklySupported,timelineSupported,monthlySupported] of DAILY_VIEW_GROUPS){
-      const previous=state.dailyViews[key]||{};
-      const primary=Boolean($(`[data-view-group-day="${key}"][value="primary"]`)?.checked),secondary=Boolean($(`[data-view-group-day="${key}"][value="secondary"]`)?.checked);
-      const weeklyDays=weeklySupported?Boolean($(`[data-view-group-weekly-days="${key}"]`)?.checked):false,weeklyGroups=weeklySupported?Boolean($(`[data-view-group-weekly-groups="${key}"]`)?.checked):false;
-      const monthlyWeeks=monthlySupported?Boolean($(`[data-view-group-monthly-weeks="${key}"]`)?.checked):false,monthlyGroups=monthlySupported?Boolean($(`[data-view-group-monthly="${key}"]`)?.checked):false;
-      const next={view:primary?'primary':secondary?'secondary':(previous.view==='primary'?'primary':'secondary'),weekly:weeklyDays&&weeklyGroups,weeklyDays,weeklyGroups,timeline:timelineSupported?Boolean($(`[data-view-group-timeline="${key}"]`)?.checked):false,monthly:monthlyGroups,monthlyWeeks};
-      const updated=previous.view!==next.view||previous.weeklyDays!==next.weeklyDays||previous.weeklyGroups!==next.weeklyGroups||previous.weekly!==next.weekly||previous.timeline!==next.timeline||previous.monthly!==next.monthly||previous.monthlyWeeks!==next.monthlyWeeks;
-      state.dailyViews[key]={...next,updatedAt:updated?now:(previous.updatedAt||'')};
-      if(updated)changed=true;
-    }
-    for(const area of orderedAreas()){
-      const primary=Boolean($(`[data-view-anchor-day="${area.id}"][value="primary"]`)?.checked),secondary=Boolean($(`[data-view-anchor-day="${area.id}"][value="secondary"]`)?.checked);
-      const next={dailyView:primary?'primary':secondary?'secondary':area.dailyView,weeklyView:Boolean($(`[data-view-anchor-weekly="${area.id}"]`)?.checked),timelineView:Boolean($(`[data-view-anchor-timeline="${area.id}"]`)?.checked),monthlyView:Boolean($(`[data-view-anchor-monthly="${area.id}"]`)?.checked)};
-      const updated=area.dailyView!==next.dailyView||area.weeklyView!==next.weeklyView||area.timelineView!==next.timelineView||area.monthlyView!==next.monthlyView;
-      area.dailyView=next.dailyView;area.weeklyView=next.weeklyView;area.timelineView=next.timelineView;area.monthlyView=next.monthlyView;
-      if(updated){area.updatedAt=now;changed=true;}
-    }
-    if(changed)state.dailyViewsUpdatedAt=now;
-    saveLocal();
-    renderPlanner();renderTimeline();renderWeekly();renderMonthly();renderAnchors();renderTaskWeekly();renderActions();renderSettings();
-    toast('Configurações salvas.');
-  }
-  function saveDailyViewGroups(event){event.preventDefault();persistDailyViewGroups();}
   let projectView='progress',selectedProjectHistoryId='',projectMonthEditMode=false,selectedProjectCalendarMonth=isoToday().slice(0,7),selectedProjectMonth=isoToday().slice(0,7),activeProjectId='',expandedProjectTasks=new Set(),selectedHabitWeekDate=isoToday(),selectedHabitMonth=isoToday().slice(0,7),activeHabitId='',activeHabitProjectId='',projectMonthNoteTimer=null,showGanttTasks=true,ganttGroup='month',projectGanttScrollLeft=0,activeProjectTaskId='',activeProjectTaskProjectId='',selectedProjectActivityMonth=isoToday().slice(0,7);
   const projectHistoryEditTargets=new Set(),projectHistorySnapshots=new Map();
   const collapsedRecurringTasks=new Set();
@@ -2884,34 +2738,6 @@
     const anchor=state.anchors.find(item=>item.id===$('#anchor-id').value);if(!anchor)return;
     if(!confirm(`Excluir a âncora “${anchor.title}”?`))return;
     anchor.deleted=true;anchor.updatedAt=stamp();saveLocal();$('#anchor-dialog').close();render();toast('Âncora excluída.');
-  }
-  function openAreaDialog(id=null){
-    const area=state.areas.find(item=>item.id===id&&!item.deleted);
-    $('#area-form').reset();$('#area-id').value=area?.id||'';
-    $('#area-dialog-title').textContent=area?'Editar tipo de âncora':'Novo tipo de âncora';
-    $('#area-name').value=area?.name||'';$('#area-color').value=area?.color||'#e8e5dd';
-    $('#delete-area').classList.toggle('hidden',!area);refreshColorPalettes();$('#area-dialog').showModal();
-  }
-  function saveArea(event){
-    event.preventDefault();const id=$('#area-id').value||uid(),name=$('#area-name').value.trim();
-    if(!name){toast('Dê um nome ao tipo de âncora.');return;}
-    const existing=state.areas.find(area=>area.id===id);
-    const next={id,name,color:$('#area-color').value,dailyView:existing?.dailyView||'primary',weeklyView:existing?.weeklyView??true,timelineView:existing?.timelineView??true,monthlyView:existing?.monthlyView??true,order:existing?.order??state.areas.length,updatedAt:stamp(),deleted:false};
-    if(existing)state.areas=state.areas.map(area=>area.id===id?next:area);else state.areas.push(next);
-    saveLocal();$('#area-dialog').close();render();toast('Tipo de âncora salvo.');
-  }
-  function deleteArea(){
-    const area=state.areas.find(item=>item.id===$('#area-id').value);if(!area)return;
-    if(state.anchors.some(anchor=>!anchor.deleted&&anchor.areaId===area.id)){toast('Mova ou exclua as âncoras deste tipo antes de excluí-lo.');return;}
-    if(!confirm(`Excluir o tipo de âncora “${area.name}”?`))return;
-    area.deleted=true;area.updatedAt=stamp();saveLocal();$('#area-dialog').close();render();toast('Tipo de âncora excluído.');
-  }
-  function moveArea(id,direction){
-    const areas=orderedAreas(),index=areas.findIndex(area=>area.id===id),other=index+(direction==='up'?-1:1);
-    if(index<0||other<0||other>=areas.length)return;
-    [areas[index],areas[other]]=[areas[other],areas[index]];
-    const now=stamp();areas.forEach((area,order)=>{if(area.order!==order){area.order=order;area.updatedAt=now;}});
-    saveLocal();renderAnchors();renderPlanner();renderWeekly();
   }
   function deleteRoutine() {
     const id=$('#routine-id').value;if(!id)return;
