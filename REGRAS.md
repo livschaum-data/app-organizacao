@@ -477,6 +477,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Esmaltes | `js/ancora-esmaltes.js` → `esmaltesRecords`, `renderEsmaltes`, `openEsmalteDialog`, `saveEsmalte`, `deleteEsmalte` |
 | Medidas | `js/ancora-medidas.js` → `medidasAtivas`, `medidasPesoPontos`, `medidasChartMarkup`, `renderMedidas`, `saveMeasurement`, `importarLegadoMedidas` |
 | Resumo | `js/render/summary.js` → `renderSummary`, `renderSummaryWorkspace` |
+| Eventos de resumo/medidas/esmaltes | `js/ancora-records-events.js` → `bindRecordsEvents` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |

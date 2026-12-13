@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v393';
+  const APP_VERSION = 'v394';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -3820,39 +3820,23 @@
     if(input)input.addEventListener('change',flushScheduledLocalSave);
   });
   $('#task-today').onclick=()=>setSelectedDate(isoToday());$('#task-date').onchange=e=>setSelectedDate(e.target.value);
-  const shiftSummaryMonth=amount=>{const [year,month]=selectedSummaryMonth.split('-').map(Number);const date=new Date(year,month-1+amount,1);selectedSummaryMonth=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderSummary();};
-  $('#summary-prev-month').onclick=()=>shiftSummaryMonth(-1);$('#summary-next-month').onclick=()=>shiftSummaryMonth(1);
-  $('#summary-today').onclick=()=>{selectedSummaryMonth=isoToday().slice(0,7);renderSummary();};
-  $('#summary-date').onchange=event=>{if(event.target.value){selectedSummaryMonth=event.target.value;renderSummary();}};
-  $$('.summary-tab').forEach(button=>button.onclick=()=>{const view=button.dataset.summaryView;selectedSummaryView=view==='recordacoes'?'recordacoes':view==='esmaltes'?'esmaltes':view==='medidas'?'medidas':'summary';renderSummaryWorkspace();});
-  $('#summary-esmaltes').addEventListener('click',event=>{if(event.target.closest('[data-add-esmalte]')){openEsmalteDialog();return;}const editChip=event.target.closest('[data-edit-esmalte]');if(editChip){openEsmalteDialog(editChip.dataset.editEsmalte);return;}const shift=event.target.closest('[data-esmalte-month-shift]');if(shift){const [year,month]=selectedEsmaltesMonth.split('-').map(Number),date=new Date(year,month-1+Number(shift.dataset.esmalteMonthShift),1);selectedEsmaltesMonth=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderEsmaltes();return;}if(event.target.closest('[data-esmalte-month-today]')){selectedEsmaltesMonth=isoToday().slice(0,7);renderEsmaltes();return;}if(event.target.closest('[data-esmalte-month-latest]')){selectedEsmaltesMonth=esmaltesLatestMonth();renderEsmaltes();}});
-  $('#summary-esmaltes').addEventListener('change',event=>{if(event.target.matches('[data-esmalte-month]')){selectedEsmaltesMonth=event.target.value||esmaltesLatestMonth();renderEsmaltes();}});
-  $('#summary-medidas').addEventListener('click',event=>{
-    const viewTab=event.target.closest('[data-medidas-view]');
-    if(viewTab){selectedMedidasView=viewTab.dataset.medidasView;renderMedidas();return;}
-    if(event.target.closest('[data-medida-open]')){openMeasurementDialog();return;}
-    if(event.target.closest('[data-medida-export]')){exportMeasurementsCSV();return;}
-    if(event.target.closest('[data-medida-import-auto]')){importarLegadoAutomatico();return;}
-    if(event.target.closest('[data-medida-import]')){importarLegadoMedidas();return;}
-    const period=event.target.closest('[data-medida-period]');
-    if(period){selectedMedidasPeriod=period.dataset.medidaPeriod;renderMedidas();return;}
-    const mode=event.target.closest('[data-medida-mode]');
-    if(mode){selectedMedidasMode=mode.dataset.medidaMode;renderMedidas();return;}
-    const edit=event.target.closest('[data-edit-measurement]');
-    if(edit){openMeasurementDialog(edit.dataset.editMeasurement);return;}
-    const remove=event.target.closest('[data-delete-measurement]');
-    if(remove){deleteMeasurement(remove.dataset.deleteMeasurement);}
+  window.AncoraRecordsEvents.bindRecordsEvents({
+    getSelectedSummaryMonth:()=>selectedSummaryMonth,
+    setSelectedSummaryMonth:value=>{selectedSummaryMonth=value;},
+    setSelectedSummaryView:value=>{selectedSummaryView=value;},
+    getSelectedEsmaltesMonth:()=>selectedEsmaltesMonth,
+    setSelectedEsmaltesMonth:value=>{selectedEsmaltesMonth=value;},
+    setSelectedMedidasView:value=>{selectedMedidasView=value;},
+    setSelectedMedidasPeriod:value=>{selectedMedidasPeriod=value;},
+    setSelectedMedidasMode:value=>{selectedMedidasMode=value;},
+    setSelectedMedidaKey:value=>{selectedMedidaKey=value;},
+    getMedidasSearch:()=>medidasSearch,setMedidasSearch:value=>{medidasSearch=value;},
+    $,$$,isoToday,renderSummary,renderSummaryWorkspace,renderEsmaltes,esmaltesLatestMonth,
+    openEsmalteDialog,renderMedidas,openMeasurementDialog,exportMeasurementsCSV,
+    importarLegadoAutomatico,importarLegadoMedidas,deleteMeasurement,filtrarMedidasHistorico,
+    showMedidasTip,hideMedidasTip,saveMeasurement,deleteEsmalte,saveEsmalte,setSelectedDate,
+    setSection,setTaskView,setView,
   });
-  $('#summary-medidas').addEventListener('change',event=>{if(event.target.matches('#medidas-medida-select')){selectedMedidaKey=event.target.value||'cintura';renderMedidas();}else if(event.target.matches('#medidas-import-file')){importarLegadoMedidas(event.target.files?.[0]);}});
-  $('#summary-medidas').addEventListener('input',event=>{
-    if(event.target.matches('#medidas-search')){medidasSearch=event.target.value;filtrarMedidasHistorico();}
-  });
-  $('#summary-medidas').addEventListener('pointerover',showMedidasTip);
-  $('#summary-medidas').addEventListener('pointerout',hideMedidasTip);
-  $('#summary-medidas').addEventListener('focusin',showMedidasTip);
-  $('#summary-medidas').addEventListener('focusout',hideMedidasTip);
-  $('#summary-open-task-review').onclick=()=>{setSection('tasks');setTaskView('review');window.scrollTo({top:0,behavior:'smooth'});};
-  $('#summary-content').addEventListener('click',event=>{const button=event.target.closest('[data-summary-date][data-summary-section]');if(!button)return;setSelectedDate(button.dataset.summaryDate);setSection(button.dataset.summarySection==='tasks'?'tasks':'routines');if(button.dataset.summarySection==='tasks')setTaskView('day');else setView('day');});
   $('#weekly-prev').onclick=()=>shiftWeek(-1);$('#weekly-next').onclick=()=>shiftWeek(1);
   $('#weekly-today').onclick=()=>{selectedWeekDate=isoToday();renderWeekly();};
   $('#weekly-date').onchange=e=>{if(e.target.value){selectedWeekDate=e.target.value;renderWeekly();}};
@@ -3886,12 +3870,6 @@
   $('#record-type-kind').onchange=()=>updateRecordTypeKindUI();
   $('#record-type-form').addEventListener('submit',saveRecordType);
   $('#close-record-type').onclick=$('#cancel-record-type').onclick=()=>$('#record-type-dialog').close();
-  $('#measurement-form').addEventListener('submit',saveMeasurement);
-  $('#close-measurement').onclick=$('#cancel-measurement').onclick=()=>$('#measurement-dialog').close();
-  $('#delete-measurement').onclick=()=>deleteMeasurement($('#measurement-id').value);
-  $('#esmalte-form').addEventListener('submit',saveEsmalte);
-  $('#close-esmalte').onclick=$('#cancel-esmalte').onclick=()=>$('#esmalte-dialog').close();
-  $('#delete-esmalte').onclick=()=>deleteEsmalte($('#esmalte-id').value);
   $('#delete-record-type').onclick=deleteRecordType;
   for(const selector of ['#record-type-list','#record-type-table'])$(selector).addEventListener('click',event=>{
     const sort=event.target.closest('[data-sort-record]');if(sort){const key=sort.dataset.sortRecord;recordTypeSort=recordTypeSort.key===key?{key,dir:recordTypeSort.dir==='asc'?'desc':'asc'}:{key,dir:['done','last'].includes(key)?'desc':'asc'};renderRecordTypes();return;}
