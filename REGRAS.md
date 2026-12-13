@@ -475,6 +475,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Ações de lazer | `js/ancora-leisure-actions.js` → `setLeisureStatus`, `syncLeisureSeasonFromEpisodes`, `addNextLeisureSeason`, `saveLeisureEpisode`, `moveLeisureToMonth`, `saveLeisureType` |
 | Eventos de lazer | `js/ancora-leisure-events.js` → `bindLeisureEvents` |
 | Esmaltes | `js/ancora-esmaltes.js` → `esmaltesRecords`, `renderEsmaltes`, `openEsmalteDialog`, `saveEsmalte`, `deleteEsmalte` |
+| Medidas | `js/ancora-medidas.js` → `medidasAtivas`, `medidasPesoPontos`, `medidasChartMarkup`, `renderMedidas`, `saveMeasurement`, `importarLegadoMedidas` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
