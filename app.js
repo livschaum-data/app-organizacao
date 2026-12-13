@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v382';
+  const APP_VERSION = 'v383';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -358,6 +358,14 @@
     actionParentHint,actionCard,renderActionWeekly,renderActionMonthly,renderActionList,
     renderActionBacklog,actionFocusStamp,actionFocusStatusClass,renderActionFocus,
   }=actionsRender;
+  const actionsScreen=window.AncoraActionsScreen.createActionsScreen({
+    getState:()=>state,getSelectedActionMonth:()=>selectedActionMonth,
+    getActionView:()=>actionView,getHideCompletedActions:()=>hideCompletedActions,
+    $,$$,fmtDate,escapeHTML,isoToday,releaseTopScrolls,setupTopScroll,
+    actionCard,renderActionMonthly,renderActionWeekly,renderActionBacklog,renderActionList,
+    actionParentHint,actionAreaName,monthWeekNumber,renderActionAreas,
+  });
+  const {renderActions}=actionsScreen;
   const stateTools=window.AncoraState.createState({
     CURRENT_VERSION,SEED_TIMESTAMP,SEED,AREA_SEED,LEISURE_TYPE_SEED,ANCHOR_SEED,
     DAILY_VIEW_GROUPS,MONTHLY_TASK_FREQUENCIES,OCCURRENCE_TYPES,
@@ -2656,57 +2664,6 @@
     toast('Conclusão automática desfeita.');
   }
 
-  function renderActions(){
-    releaseTopScrolls($('#actions-content'));
-    const originalActions=state.actions;
-    state.actions=originalActions.filter(action=>!action.study&&!action.leisure);
-    $('#action-month').value=selectedActionMonth;
-    $('#action-current-month').classList.toggle('hidden',selectedActionMonth===isoToday().slice(0,7));
-    const isBacklogView=actionView==='backlog';
-    $('.action-month-navigator').classList.toggle('hidden',actionView==='list'||actionView==='week'||isBacklogView);
-    $('.action-week-navigator').classList.toggle('hidden',actionView!=='week');
-    $('#action-list-filters').classList.toggle('hidden',actionView!=='list');
-    const completedToggle=$('#action-toggle-completed'),supportsCompletedToggle=actionView!=='list';
-    completedToggle.classList.toggle('hidden',!supportsCompletedToggle);
-    completedToggle.setAttribute('aria-pressed',String(hideCompletedActions));
-    $('#action-toggle-completed-label').textContent=hideCompletedActions?'Mostrar concluídas':'Ocultar concluídas';
-    $$('.action-tab').forEach(button=>{const active=button.dataset.actionView===actionView;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
-    const actions=state.actions.filter(action=>!action.deleted).sort((a,b)=>(a.scheduledDate||`${a.scheduledMonth||'9999-12'}-01`).localeCompare(b.scheduledDate||`${b.scheduledMonth||'9999-12'}-01`)||a.title.localeCompare(b.title,'pt-BR'));
-    const viewActions=supportsCompletedToggle&&hideCompletedActions?actions.filter(action=>!action.completed):actions;
-    const calendarViewActions=viewActions.filter(action=>!action.backlog);
-    const monthOf=action=>action.schedule==='date'?action.scheduledDate?.slice(0,7):action.scheduledMonth;
-    const [year,month]=selectedActionMonth.split('-').map(Number);
-    if(actionView==='annual'){
-      const columns=Array.from({length:12},(_,i)=>{
-        const key=`${year}-${String(i+1).padStart(2,'0')}`,entries=calendarViewActions.filter(action=>monthOf(action)===key);
-        const name=fmtDate(`${key}-01`,{month:'short'});
-        return `<section class="action-month-column${key===selectedActionMonth?' is-selected':''}" data-action-month="${key}"><header><button type="button" class="annual-month-link" data-open-action-month="${key}"><span class="annual-month-label annual-month-${i+1}">${escapeHTML(name)}</span></button><b>${entries.length}</b></header><div class="action-card-list">${entries.map(actionCard).join('')}<button type="button" class="action-add-inline" data-add-action-month="${key}">＋ Adicionar ação</button></div></section>`;
-      });
-      $('#actions-content').innerHTML=`<h3 class="action-period-title">${year}</h3><div class="action-month-board" role="region" aria-label="Ações por mês" tabindex="0">${columns.join('')}</div>`;
-      const board=$('.action-month-board'),selected=$('.action-month-column.is-selected',board);
-      if(selected)board.scrollLeft=Math.max(0,selected.offsetLeft-board.offsetLeft-12);
-      setupTopScroll(board);
-    }else if(actionView==='monthly'){
-      renderActionMonthly(calendarViewActions);
-    }else if(actionView==='week'){
-      renderActionWeekly(calendarViewActions);
-    }else if(actionView==='date'){
-      const first=new Date(year,month-1,1),start=new Date(year,month-1,1-(first.getDay()+6)%7),last=new Date(year,month,0),weeks=Math.ceil(((first.getDay()+6)%7+last.getDate())/7);
-      const dateKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-      const heads=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'].map(label=>`<div class="action-calendar-heading">${label}</div>`).join('');
-      const cells=Array.from({length:weeks*7},(_,index)=>{
-        const day=new Date(start);day.setDate(start.getDate()+index);const key=dateKey(day),entries=calendarViewActions.filter(action=>action.schedule==='date'&&action.scheduledDate===key);
-        return `<div class="action-calendar-day${day.getMonth()!==month-1?' is-outside':''}${key===isoToday()?' is-today':''}" data-action-calendar-date="${key}"><div class="action-calendar-day-head"><span>${day.getDate()}</span><button type="button" data-add-action-date="${key}" aria-label="Adicionar ação em ${escapeHTML(fmtDate(key))}">＋</button></div><div class="action-calendar-items">${entries.map(action=>`<div class="action-calendar-item${action.completed?' is-complete':''}${action.parentId?' is-subaction':''}" style="--action-color:${escapeHTML(action.color||'#bbdcd8')}" draggable="true" data-drag-action-calendar="${escapeHTML(action.id)}"><button type="button" data-toggle-action="${escapeHTML(action.id)}" aria-label="${action.completed?'Reabrir':'Concluir'} ${escapeHTML(action.title)}" aria-pressed="${action.completed?'true':'false'}">${action.completed?'✓':'○'}</button><button type="button" data-open-action="${escapeHTML(action.id)}">${action.icon?`<span>${escapeHTML(action.icon)}</span>`:''}${escapeHTML(action.title)}${actionParentHint(action)}<small>${escapeHTML([actionAreaName(action),`Semana ${monthWeekNumber(key)}`].filter(Boolean).join(' · '))}</small></button></div>`).join('')}</div></div>`;
-      }).join('');
-      $('#actions-content').innerHTML=`<h3 class="action-period-title">${escapeHTML(fmtDate(`${selectedActionMonth}-01`,{month:'long',year:'numeric'}))}</h3><div class="action-calendar-scroll"><div class="action-calendar">${heads}${cells}</div></div>`;
-    }else if(actionView==='backlog'){
-      $('#actions-content').innerHTML=renderActionBacklog(viewActions);
-    }else{
-      renderActionList(actions);
-    }
-    state.actions=originalActions;
-    renderActionAreas();
-  }
   function renderActionAreas(){
     const actionAreas=orderedActionAreas();
     $('#action-area-list').innerHTML=actionAreas.length?actionAreas.map((area,index)=>{
