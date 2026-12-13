@@ -20,7 +20,7 @@
       leisureTypeUsesSeasons, leisureItemStatus, leisureStartedDate, leisureFinishedDate,
       leisureStatusOptions, leisureTypeKind, leisureEpisodeProgress, leisureStatusLabel,
       leisureScheduleSummary, leisureIsContainer, leisureDateOnly, ensureLeisureSeasons,
-      syncLeisureSeriesCompletion, syncLeisureSeasonFromEpisodes,
+      syncLeisureSeriesCompletion, syncLeisureSeasonFromEpisodes, LEISURE_STATUSES,
     } = deps;
 
   function updateLeisureFields(){

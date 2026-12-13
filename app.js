@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v388';
+  const APP_VERSION = 'v389';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -407,6 +407,31 @@
     renderLeisureUndo,renderLeisureList,renderLeisureCalendar,renderLeisureBacklog,
   });
   const {renderLeisure,renderLeisureFocus}=leisureScreen;
+  const leisureActionsApi=window.AncoraLeisureActions.createLeisureActions({
+    getState:()=>state,getSelectedLeisureMonth:()=>selectedLeisureMonth,
+    setSelectedLeisureMonth:value=>{selectedLeisureMonth=value;},
+    getSelectedLeisureWeekDate:()=>selectedLeisureWeekDate,
+    setSelectedLeisureWeekDate:value=>{selectedLeisureWeekDate=value;},
+    setActiveLeisureId:value=>{activeLeisureId=value;},
+    getLastLeisureAutoComplete:()=>lastLeisureAutoComplete,
+    setLastLeisureAutoComplete:value=>{lastLeisureAutoComplete=value;},
+    $,isoToday,stamp,uid,fmtDate,escapeHTML,monthWeekNumber,monthWeekMatches,monthWeekLabel,
+    actionMonth,saveLocal,renderPlanner,renderSettings,toast,confirm,refreshColorPalettes,
+    openActionDialog:(...args)=>openActionDialog(...args),renderLeisure,renderLeisureFocus,
+    pushActionHistory,LEISURE_KINDS,LEISURE_STATUSES,leisureIsContainer,leisureItemStatus,
+    leisureDateOnly,leisureFinishedDate,leisureStartedDate,leisureEpisodeProgress,
+    leisureNextEpisode,leisureEpisodeDateLabel,leisureEpisodesFor,leisureDisplayTitle,
+    leisureReopenStatus,leisureSeriesOf,leisureStatusLabel,leisureInCalendar,
+    syncLeisureSeriesCompletion,createLeisureSeason,leisureSeasonsOf,orderedLeisureTypes,
+    leisureKindFromName,leisureTypeUsageCount,
+  });
+  const {
+    setLeisureStatus,changeLeisureStatus,toggleLeisureDone,syncLeisureSeasonFromEpisodes,
+    addNextLeisureSeason,scheduleLeisureItem,openNewLeisureItem,openLeisureFocus,
+    openLeisureEpisodeDialog,saveLeisureEpisode,deleteLeisureEpisode,undoLeisureAutoComplete,
+    moveLeisureToMonth,moveLeisureToWeekDate,moveLeisureToMonthlyWeek,openLeisureTypeDialog,
+    saveLeisureType,deleteLeisureType,moveLeisureType,
+  }=leisureActionsApi;
   const actionsScreen=window.AncoraActionsScreen.createActionsScreen({
     getState:()=>state,getSelectedActionMonth:()=>selectedActionMonth,
     getActionView:()=>actionView,getHideCompletedActions:()=>hideCompletedActions,
@@ -446,7 +471,7 @@
     leisureItemStatus,leisureStartedDate,leisureFinishedDate,leisureStatusOptions,
     leisureTypeKind,leisureEpisodeProgress,leisureStatusLabel,leisureScheduleSummary,
     leisureIsContainer,leisureDateOnly,ensureLeisureSeasons,syncLeisureSeriesCompletion,
-    syncLeisureSeasonFromEpisodes,
+    syncLeisureSeasonFromEpisodes,LEISURE_STATUSES,
   });
   const {
     updateLeisureFields,updateActionSchedule,openActionDialog,saveAction,deleteAction,
@@ -2265,162 +2290,6 @@
     if(annualNavigation){const container=$(target),board=container?.querySelector('.action-month-board'),selected=board?.querySelector('.action-month-column.is-selected');if(board&&selected)board.scrollLeft=Math.max(0,selected.offsetLeft-board.offsetLeft-12);}
     setupTopScroll($(target)?.querySelector('.action-month-board'));
   }
-  function addNextLeisureSeason(seriesId){
-    const series=state.actions.find(entry=>entry.id===seriesId&&!entry.deleted&&entry.leisure);
-    if(!series)return null;
-    const existing=leisureSeasonsOf(series),number=existing.reduce((max,item)=>Math.max(max,Number(item.season)||0),0)+1,season=createLeisureSeason(series,number),sample=existing.find(item=>item.episodeCount)?.episodeCount;
-    if(sample)season.episodeCount=sample;
-    state.actions.push(season);series.backlog=true;series.updatedAt=season.updatedAt;
-    syncLeisureSeriesCompletion(series.id);
-    saveLocal();renderLeisure();toast(`Temporada ${number} adicionada ao backlog.`);
-    return season;
-  }
-  function setLeisureStatus(id,status,options={}){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
-    if(!action||leisureIsContainer(action)||!LEISURE_STATUSES.includes(status))return false;
-    if(options.manual!==false&&lastLeisureAutoComplete?.itemId===action.id)lastLeisureAutoComplete=null;
-    const now=stamp();
-    if(options.manual!==false)action.autoCompleted=false;
-    action.status=status;
-    if(status==='done'){
-      const date=leisureDateOnly(options.date)||leisureFinishedDate(action)||isoToday();
-      action.completed=true;action.finishedAt=date;action.completedAt=date;
-    }else{
-      action.completed=false;action.finishedAt='';action.completedAt='';
-      if(status==='in-progress'&&!action.startedAt)action.startedAt=isoToday();
-      if(status==='wishlist'&&!leisureEpisodeProgress(action).watched)action.startedAt='';
-    }
-    action.completionChangedAt=now;action.updatedAt=now;
-    if(options.silent!==true)pushActionHistory(action,`Status: ${leisureStatusLabel(action,status)}`,'status',now);
-    if(action.seasonOf)syncLeisureSeriesCompletion(action.seasonOf);
-    return true;
-  }
-  function changeLeisureStatus(id,status,options={}){
-    if(!setLeisureStatus(id,status,options))return;
-    saveLocal();renderLeisure();renderPlanner();
-    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
-  }
-  function toggleLeisureDone(id){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
-    if(!action||leisureIsContainer(action))return;
-    changeLeisureStatus(id,leisureItemStatus(action)==='done'?leisureReopenStatus(action):'done');
-  }
-  function syncLeisureSeasonFromEpisodes(item){
-    if(!item||!item.seasonOf)return;
-    const progress=leisureEpisodeProgress(item),now=stamp(),latest=progress.episodes[progress.episodes.length-1]?.date||isoToday();
-    if(progress.watched){
-      const first=progress.episodes[0]?.date||isoToday();
-      if(!leisureStartedDate(item)||leisureStartedDate(item)>first)item.startedAt=first;
-      if(item.status!=='done')item.status='in-progress';
-    }
-    const preComplete={status:item.status,completed:item.completed,finishedAt:leisureFinishedDate(item),startedAt:leisureStartedDate(item),completedAt:leisureDateOnly(item.completedAt)};
-    if(progress.total&&progress.watched>=progress.total){
-      if(item.status!=='done'){
-        lastLeisureAutoComplete={itemId:item.id,previous:preComplete};
-        item.status='done';item.completed=true;item.autoCompleted=true;
-        item.finishedAt=latest;
-        item.completedAt=item.finishedAt;item.completionChangedAt=now;
-        pushActionHistory(item,'Concluída automaticamente pelos episódios','completed',now);
-        toast(`“${leisureDisplayTitle(item)}” concluída automaticamente.`);
-      }else if(item.autoCompleted){item.finishedAt=latest;item.completedAt=latest;}
-    }else if(item.status==='done'&&item.autoCompleted&&progress.total&&progress.watched<progress.total){
-      item.status='in-progress';item.completed=false;item.autoCompleted=false;item.finishedAt='';item.completedAt='';item.completionChangedAt=now;
-      pushActionHistory(item,'Reaberta: episódios pendentes','reopened',now);
-    }
-    item.updatedAt=now;
-    if(item.seasonOf)syncLeisureSeriesCompletion(item.seasonOf);
-  }
-  function scheduleLeisureItem(id){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
-    if(!action||leisureIsContainer(action))return;
-    action.backlog=false;action.schedule='month';action.scheduledMonth=selectedLeisureMonth;action.scheduledDate='';action.week=null;action.updatedAt=stamp();
-    saveLocal();renderLeisure();renderPlanner();
-    toast(`“${leisureDisplayTitle(action)}” agendado para ${fmtDate(`${selectedLeisureMonth}-01`,{month:'long',year:'numeric'})}.`);
-  }
-  function openNewLeisureItem(backlog=false){
-    openActionDialog(null,'',false,true,Boolean(backlog));
-  }
-  function openLeisureFocus(id){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure);
-    if(!action)return;
-    activeLeisureId=id;renderLeisureFocus();
-    if(!$('#leisure-focus-dialog').open)$('#leisure-focus-dialog').showModal();
-  }
-  function openLeisureEpisodeDialog(itemId,date=isoToday(),episodeId=''){
-    const item=state.actions.find(entry=>entry.id===itemId&&!entry.deleted&&entry.leisure);
-    if(!item||!item.seasonOf){toast('Os episódios são registrados dentro de uma temporada.');return;}
-    const editing=episodeId?state.leisureEpisodes.find(entry=>entry.id===episodeId&&!entry.deleted):null,series=leisureSeriesOf(item),progress=leisureEpisodeProgress(item);
-    $('#leisure-episode-form').reset();
-    $('#leisure-episode-id').value=editing?.id||'';$('#leisure-episode-item').value=item.id;
-    $('#leisure-episode-dialog-title').textContent=editing?'Editar episódio':'Registrar episódio';
-    $('#leisure-episode-title').textContent=`${series?series.title:item.title}${item.season?` · Temporada ${item.season}`:''}`;
-    $('#leisure-episode-date').value=editing?.date||leisureDateOnly(date)||isoToday();
-    $('#leisure-episode-number').value=editing?.episode||leisureNextEpisode(item);
-    $('#leisure-episode-note').value=editing?.note||'';
-    $('#leisure-episode-hint').textContent=progress.total?`${progress.watched} de ${progress.total} episódios registrados.`:'Sem total de episódios definido.';
-    $('#delete-leisure-episode').classList.toggle('hidden',!editing);
-    if(!$('#leisure-episode-dialog').open)$('#leisure-episode-dialog').showModal();
-    $('#leisure-episode-number').focus();
-  }
-  function saveLeisureEpisode(event,saveNext=false){
-    if(event)event.preventDefault();
-    const itemId=$('#leisure-episode-item').value,id=$('#leisure-episode-id').value,date=leisureDateOnly($('#leisure-episode-date').value),rawNumber=Number($('#leisure-episode-number').value);
-    const item=state.actions.find(entry=>entry.id===itemId&&!entry.deleted&&entry.leisure);
-    if(!item){toast('Temporada não encontrada.');return;}
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('Escolha o dia em que assistiu.');return;}
-    if(!Number.isInteger(rawNumber)||rawNumber<1){toast('Informe o número do episódio.');return;}
-    const number=rawNumber;
-    const duplicate=leisureEpisodesFor(itemId).find(entry=>entry.id!==id&&Number(entry.episode)===number);
-    if(duplicate){toast(`O episódio ${number} já foi registrado em ${leisureEpisodeDateLabel(duplicate)}.`);return;}
-    const now=stamp(),existing=id?state.leisureEpisodes.find(entry=>entry.id===id):null,entry={...existing,id:existing?.id||uid(),itemId,date,episode:number,note:$('#leisure-episode-note').value.trim(),rewatch:existing?.rewatch===true,deleted:false,createdAt:existing?.createdAt||now,updatedAt:now};
-    if(existing){const index=state.leisureEpisodes.findIndex(entry=>entry.id===id);state.leisureEpisodes[index]=entry;}
-    else state.leisureEpisodes.push(entry);
-    lastLeisureAutoComplete=null;
-    syncLeisureSeasonFromEpisodes(item);
-    pushActionHistory(item,`${existing?'Episódio atualizado':'Episódio assistido'}: E${number} em ${fmtDate(date,{day:'2-digit',month:'2-digit',year:'numeric'})}`,'episode',now);
-    const auto=lastLeisureAutoComplete?.itemId===item.id;
-    saveLocal();renderLeisure();renderPlanner();
-    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
-    if(saveNext){
-      $('#leisure-episode-id').value='';$('#leisure-episode-number').value=leisureNextEpisode(item);$('#leisure-episode-note').value='';$('#delete-leisure-episode').classList.add('hidden');$('#leisure-episode-dialog-title').textContent='Registrar episódio';
-      const progress=leisureEpisodeProgress(item);$('#leisure-episode-hint').textContent=progress.total?`${progress.watched} de ${progress.total} episódios registrados.`:'Sem total de episódios definido.';
-      if(!auto)toast(`Episódio ${number} registrado.`);
-      $('#leisure-episode-number').focus();
-    }else{
-      $('#leisure-episode-dialog').close();
-      if(!auto)toast(`Episódio ${number} registrado em ${fmtDate(date,{day:'2-digit',month:'2-digit',year:'numeric'})}.`);
-    }
-  }
-  function deleteLeisureEpisode(id){
-    const entry=state.leisureEpisodes.find(item=>item.id===id&&!item.deleted),item=entry?state.actions.find(action=>action.id===entry.itemId&&!action.deleted):null;
-    if(!entry||!item)return;
-    if(!confirm(`Excluir o registro do episódio ${entry.episode}?`))return;
-    entry.deleted=true;entry.updatedAt=stamp();
-    lastLeisureAutoComplete=null;
-    syncLeisureSeasonFromEpisodes(item);
-    pushActionHistory(item,`Episódio removido: E${entry.episode}`,'episode',stamp());
-    saveLocal();renderLeisure();renderPlanner();
-    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
-    $('#leisure-episode-dialog').close();
-    toast('Registro de episódio removido.');
-  }
-  function undoLeisureAutoComplete(){
-    const info=lastLeisureAutoComplete,item=info?state.actions.find(entry=>entry.id===info.itemId&&!entry.deleted):null;
-    if(!info||!item)return;
-    item.status=info.previous.status||'in-progress';
-    item.completed=info.previous.completed===true;
-    item.finishedAt=info.previous.finishedAt||'';
-    item.completedAt=info.previous.completedAt||'';
-    item.startedAt=info.previous.startedAt||leisureStartedDate(item)||'';
-    item.autoCompleted=false;item.completionChangedAt=stamp();item.updatedAt=stamp();
-    pushActionHistory(item,'Conclusão automática desfeita','reopened',item.completionChangedAt);
-    if(item.seasonOf)syncLeisureSeriesCompletion(item.seasonOf);
-    lastLeisureAutoComplete=null;
-    saveLocal();renderLeisure();renderPlanner();
-    if($('#leisure-focus-dialog')?.open)renderLeisureFocus();
-    toast('Conclusão automática desfeita.');
-  }
-
   function renderActionAreas(){
     const actionAreas=orderedActionAreas();
     $('#action-area-list').innerHTML=actionAreas.length?actionAreas.map((area,index)=>{
@@ -2575,38 +2444,6 @@
     areas.forEach((area,order)=>{if(area.order!==order){area.order=order;area.updatedAt=now;}});
     saveLocal();render();toast('Ordem das áreas atualizada.');
   }
-  function openLeisureTypeDialog(id=null){
-    state.leisureTypes=state.leisureTypes||[];
-    const type=state.leisureTypes.find(entry=>entry.id===id&&!entry.deleted);
-    $('#leisure-type-form').reset();$('#leisure-type-id').value=type?.id||'';
-    $('#leisure-type-dialog-title').textContent=type?'Editar tipo':'Novo tipo';
-    $('#leisure-type-name').value=type?.name||'';$('#leisure-type-icon').value=type?.icon||'';$('#leisure-type-color').value=type?.color||'#f4e1e9';$('#leisure-type-seasons').checked=type?.usesSeasons===true;$('#leisure-type-kind').value=type?.kind||leisureKindFromName(type?.name||'',type?.id||'');
-    $('#delete-leisure-type').classList.toggle('hidden',!type);refreshColorPalettes();$('#leisure-type-dialog').showModal();
-  }
-  function saveLeisureType(event){
-    event.preventDefault();state.leisureTypes=state.leisureTypes||[];const name=$('#leisure-type-name').value.trim();if(!name){toast('Dê um nome ao tipo de lazer.');return;}
-    const id=$('#leisure-type-id').value||uid(),existing=state.leisureTypes.find(type=>type.id===id),order=existing&&Number.isFinite(Number(existing.order))?existing.order:state.leisureTypes.reduce((max,type)=>Math.max(max,Number(type.order)||0),-1)+1,next={id,name,icon:$('#leisure-type-icon').value.trim(),color:$('#leisure-type-color').value,usesSeasons:$('#leisure-type-seasons').checked,kind:LEISURE_KINDS.includes($('#leisure-type-kind').value)?$('#leisure-type-kind').value:leisureKindFromName(name,id),order,updatedAt:stamp(),deleted:false};
-    if(existing?.usesSeasons&&!next.usesSeasons&&state.actions.some(action=>!action.deleted&&action.leisure&&action.leisureType===id&&action.seasonOf)){toast('Este tipo tem temporadas em uso. Exclua essas temporadas antes de desativar o uso de temporadas.');return;}
-    const index=state.leisureTypes.findIndex(type=>type.id===id);
-    if(index<0)state.leisureTypes.push(next);else state.leisureTypes[index]=next;
-    saveLocal();$('#leisure-type-dialog').close();renderSettings();renderLeisure();toast('Tipo de lazer salvo.');
-  }
-  function deleteLeisureType(){
-    state.leisureTypes=state.leisureTypes||[];
-    const type=state.leisureTypes.find(entry=>entry.id===$('#leisure-type-id').value&&!entry.deleted);if(!type)return;
-    const count=leisureTypeUsageCount(type.id);
-    if(count){toast(`Este tipo está em ${count} ${count===1?'item':'itens'} de lazer. Troque o tipo desses itens antes de excluí-lo.`);return;}
-    if(!confirm(`Excluir o tipo “${type.name}”?`))return;
-    type.deleted=true;type.updatedAt=stamp();saveLocal();$('#leisure-type-dialog').close();renderSettings();renderLeisure();toast('Tipo de lazer excluído.');
-  }
-  function moveLeisureType(id,direction){
-    const types=orderedLeisureTypes(),index=types.findIndex(type=>type.id===id),target=direction==='up'?index-1:index+1;
-    if(index<0||target<0||target>=types.length)return;
-    [types[index],types[target]]=[types[target],types[index]];
-    const now=stamp();
-    types.forEach((type,order)=>{if(type.order!==order){type.order=order;type.updatedAt=now;}});
-    saveLocal();renderSettings();renderLeisure();toast('Ordem dos tipos de lazer atualizada.');
-  }
   function moveStudyToMonth(id,monthKey){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey))return;
     const study=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.study===true);if(!study||actionMonth(study)===monthKey)return;
@@ -2636,36 +2473,6 @@
     if(study.schedule==='date'&&study.scheduledDate===date)return;
     study.schedule='date';study.scheduledDate=date;study.scheduledMonth='';study.week=null;study.updatedAt=stamp();
     saveLocal();renderStudies();renderPlanner();toast(`Estudo movido para ${monthWeekLabel(targetWeek).toLowerCase()}.`);
-  }
-  function moveLeisureToMonth(id,monthKey){
-    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey))return;
-    const item=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure&&leisureInCalendar(entry));if(!item||actionMonth(item)===monthKey)return;
-    const [year,month]=monthKey.split('-').map(Number),lastDay=new Date(year,month,0).getDate();
-    if(item.schedule==='date'){
-      const day=Math.min(Number(item.scheduledDate?.slice(8,10))||1,lastDay);
-      item.scheduledDate=`${monthKey}-${String(day).padStart(2,'0')}`;
-    }else{
-      item.scheduledMonth=monthKey;
-      if(item.week&&Number(item.week)!==6){const weeks=Array.from({length:lastDay},(_,index)=>monthWeekNumber(`${monthKey}-${String(index+1).padStart(2,'0')}`));item.week=Math.min(Number(item.week),Math.max(...weeks));}
-    }
-    item.updatedAt=stamp();selectedLeisureMonth=monthKey;saveLocal();renderLeisure();renderPlanner();toast(`“${leisureDisplayTitle(item)}” movido para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}.`);
-  }
-  function moveLeisureToWeekDate(id,date){
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
-    const item=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure&&leisureInCalendar(entry));if(!item)return;
-    if(item.schedule==='date'&&item.scheduledDate===date&&!item.scheduledMonth&&!item.week)return;
-    item.schedule='date';item.scheduledDate=date;item.scheduledMonth='';item.week=null;item.updatedAt=stamp();selectedLeisureWeekDate=date;selectedLeisureMonth=date.slice(0,7);
-    saveLocal();renderLeisure();renderPlanner();toast(`“${leisureDisplayTitle(item)}” movido para o dia escolhido.`);
-  }
-  function moveLeisureToMonthlyWeek(id,week){
-    const item=state.actions.find(entry=>entry.id===id&&!entry.deleted&&entry.leisure&&leisureInCalendar(entry)),targetWeek=Number(week);if(!item||!targetWeek)return;
-    const [year,month]=selectedLeisureMonth.split('-').map(Number),lastDay=new Date(year,month,0).getDate();
-    const targetDay=Array.from({length:lastDay},(_,index)=>index+1).find(day=>monthWeekMatches(targetWeek,`${selectedLeisureMonth}-${String(day).padStart(2,'0')}`));
-    if(!targetDay)return;
-    const date=`${selectedLeisureMonth}-${String(targetDay).padStart(2,'0')}`;
-    if(item.schedule==='date'&&item.scheduledDate===date)return;
-    item.schedule='date';item.scheduledDate=date;item.scheduledMonth='';item.week=null;item.updatedAt=stamp();
-    saveLocal();renderLeisure();renderPlanner();toast(`“${leisureDisplayTitle(item)}” movido para ${monthWeekLabel(targetWeek).toLowerCase()}.`);
   }
   function openActionAreaDialog(id=null){
     const area=state.actionAreas.find(entry=>entry.id===id&&!entry.deleted);
