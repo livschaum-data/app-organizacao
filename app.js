@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraRecurrence || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v383';
+  const APP_VERSION = 'v384';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -366,6 +366,21 @@
     actionParentHint,actionAreaName,monthWeekNumber,renderActionAreas,
   });
   const {renderActions}=actionsScreen;
+  const actionsActions=window.AncoraActionsActions.createActionsActions({
+    getState:()=>state,getSelectedActionMonth:()=>selectedActionMonth,
+    setSelectedActionMonth:value=>{selectedActionMonth=value;},
+    getSelectedActionWeekDate:()=>selectedActionWeekDate,
+    setSelectedActionWeekDate:value=>{selectedActionWeekDate=value;},
+    setActiveActionId:value=>{activeActionId=value;},
+    $,isoToday,stamp,fmtDate,monthWeekNumber,monthWeekMatches,monthWeekLabel,actionMonth,
+    openLeisureFocus,openActionDialog,renderActionFocus,toggleLeisureDone,
+    syncLeisureSeriesCompletion,pushActionHistory,saveLocal,renderActions,
+    renderStudies:(...args)=>renderStudies(...args),renderLeisure,renderPlanner,toast,
+  });
+  const {
+    openActionFocus,toggleAction,moveActionToMonth,moveActionToWeekDate,
+    moveActionToMonthlyWeek,scheduleActionItem,
+  }=actionsActions;
   const stateTools=window.AncoraState.createState({
     CURRENT_VERSION,SEED_TIMESTAMP,SEED,AREA_SEED,LEISURE_TYPE_SEED,ANCHOR_SEED,
     DAILY_VIEW_GROUPS,MONTHLY_TASK_FREQUENCIES,OCCURRENCE_TYPES,
@@ -2143,13 +2158,6 @@
     if(itemsView)renderRecordDirectory();
     if(linkedView)renderRecordLinked();
   }
-  function openActionFocus(id){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);
-    if(!action)return;
-    if(action.leisure){openLeisureFocus(action.id);return;}
-    if(action.study){openActionDialog(action.id,'',true);return;}
-    activeActionId=id;renderActionFocus();if(!$('#action-focus-dialog').open)$('#action-focus-dialog').showModal();
-  }
   function renderCatalogSchedule(items,target,label,editAttr,options={}){
     releaseTopScrolls($(target));
     const dates=weekDates(label==='Lazer'?selectedLeisureWeekDate:selectedStudyWeekDate),month=label==='Lazer'?selectedLeisureMonth:selectedStudyMonth;
@@ -3061,71 +3069,6 @@
     saveLocal();$('#action-dialog').close();renderActions();renderStudies();renderLeisure();renderPlanner();
     const label=noun.charAt(0).toUpperCase()+noun.slice(1),suffix=['tópico','item'].includes(noun)?'o':'a';
     toast(seasons.length?`${label} excluíd${suffix}; ${seasons.length} ${seasons.length===1?'temporada também foi excluída':'temporadas também foram excluídas'}.`:children.length?`${label} excluíd${suffix}; ${children.length} ${children.length===1?childNoun:childPlural} ${children.length===1?'permaneceu':'permaneceram'} na lista.`:`${label} excluíd${suffix}.`);
-  }
-  function toggleAction(id){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);if(!action)return;
-    if(action.leisure){toggleLeisureDone(id);return;}
-    const scroll=$('.action-month-board')?.scrollLeft,now=stamp();
-    action.completed=!action.completed;action.completionChangedAt=now;action.completedAt=action.completed?isoToday():'';action.updatedAt=now;
-    pushActionHistory(action,action.completed?'Concluída':'Reaberta',action.completed?'completed':'reopened',now);
-    if(action.seasonOf)syncLeisureSeriesCompletion(action.seasonOf);
-    saveLocal();renderActions();renderStudies();renderLeisure();if(scroll!==undefined&&$('.action-month-board'))$('.action-month-board').scrollLeft=scroll;renderPlanner();
-    if($('#action-focus-dialog')?.open)renderActionFocus();
-  }
-
-  function moveActionToMonth(id,monthKey){
-    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey))return;
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);
-    if(!action||actionMonth(action)===monthKey)return;
-    const [year,month]=monthKey.split('-').map(Number),lastDay=new Date(year,month,0).getDate();
-    if(action.schedule==='date'){
-      const day=Math.min(Number(action.scheduledDate?.slice(8,10))||1,lastDay);
-      action.scheduledDate=`${monthKey}-${String(day).padStart(2,'0')}`;
-    }else{
-      action.scheduledMonth=monthKey;
-      if(action.week&&Number(action.week)!==6){
-        const weeks=Array.from({length:lastDay},(_,index)=>monthWeekNumber(`${monthKey}-${String(index+1).padStart(2,'0')}`));
-        action.week=Math.min(Number(action.week),Math.max(...weeks));
-      }
-    }
-    action.backlog=false;
-    action.updatedAt=stamp();selectedActionMonth=monthKey;
-    pushActionHistory(action,`Movida para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}`,'moved',action.updatedAt);
-    saveLocal();renderActions();renderPlanner();
-    if($('#action-focus-dialog')?.open)renderActionFocus();
-    toast(`Ação movida para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}.`);
-  }
-  function moveActionToWeekDate(id,date){
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted);if(!action)return;
-    if(action.schedule==='date'&&action.scheduledDate===date&&!action.scheduledMonth&&!action.week)return;
-    action.schedule='date';action.scheduledDate=date;action.scheduledMonth='';action.week=null;action.backlog=false;
-    action.updatedAt=stamp();selectedActionWeekDate=date;selectedActionMonth=date.slice(0,7);
-    pushActionHistory(action,`Movida para ${fmtDate(date,{day:'2-digit',month:'2-digit',year:'numeric'})}`,'moved',action.updatedAt);
-    saveLocal();renderActions();renderPlanner();toast('Ação movida para a semana escolhida.');
-  }
-  function moveActionToMonthlyWeek(id,week){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted),targetWeek=Number(week);if(!action||!targetWeek)return;
-    const [year,month]=selectedActionMonth.split('-').map(Number),lastDay=new Date(year,month,0).getDate();
-    const targetDay=Array.from({length:lastDay},(_,index)=>index+1).find(day=>monthWeekMatches(targetWeek,`${selectedActionMonth}-${String(day).padStart(2,'0')}`));
-    if(!targetDay)return;
-    const date=`${selectedActionMonth}-${String(targetDay).padStart(2,'0')}`;
-    if(action.schedule==='date'&&action.scheduledDate===date)return;
-    action.schedule='date';action.scheduledDate=date;action.scheduledMonth='';action.week=null;action.backlog=false;action.updatedAt=stamp();
-    pushActionHistory(action,`Movida para ${monthWeekLabel(targetWeek).toLowerCase()}`,'moved',action.updatedAt);
-    saveLocal();renderActions();renderPlanner();toast(`Ação movida para ${monthWeekLabel(targetWeek).toLowerCase()}.`);
-  }
-  function scheduleActionItem(id){
-    const action=state.actions.find(entry=>entry.id===id&&!entry.deleted&&!entry.study&&!entry.leisure);
-    if(!action)return;
-    const input=$('#action-backlog-month'),monthKey=String(input?.value||selectedActionMonth||isoToday().slice(0,7)).slice(0,7);
-    if(!/^\d{4}-\d{2}$/.test(monthKey)){toast('Escolha um mês para agendar.');return;}
-    const now=stamp();
-    action.backlog=false;action.schedule='month';action.scheduledMonth=monthKey;action.scheduledDate='';action.week=null;action.dueDate='';action.updatedAt=now;
-    pushActionHistory(action,`Agendada para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}`,'scheduled',now);
-    selectedActionMonth=monthKey;saveLocal();renderActions();renderPlanner();
-    if($('#action-focus-dialog')?.open)renderActionFocus();
-    toast(`“${action.title}” agendada para ${fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'})}.`);
   }
   function moveStudyToMonth(id,monthKey){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey))return;

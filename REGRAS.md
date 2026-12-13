@@ -467,6 +467,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Domínio de ações | `js/ancora-actions.js` → `actionIsScheduled`, `actionDueDate`, `actionStatus`, `actionChildren`, `dedupeActionAreas` |
 | Componentes de ações | `js/render/actions.js` → `actionCard`, `renderActionWeekly`, `renderActionMonthly`, `renderActionList`, `renderActionBacklog`, `renderActionFocus` |
 | Tela de ações | `js/render/actions-screen.js` → `renderActions` |
+| Ações de ações | `js/ancora-actions-actions.js` → `openActionFocus`, `toggleAction`, `moveActionToMonth`, `moveActionToWeekDate`, `scheduleActionItem` |
 | Resolvedor e origens | `js/ancora-progress-engine.js` → `resolveProgress`, status, fechamento; `js/ancora-progress.js` → `PROGRESS_ORIGIN_META`, `projectValue`, `progressResult`, `recurringTaskProgress` |
 | Hábitos | `js/ancora-habits.js` → `habitMonthStats`, `habitConsistencyStats`, quantidade e unidade |
 | Recorrência | `js/ancora-recurrence.js` → `projectTaskScheduleDates`, `projectTaskNextDate` |
