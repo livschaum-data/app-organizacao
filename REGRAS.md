@@ -494,6 +494,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Tarefas | `js/ancora-tasks-ui.js` → `openTaskDialog`, `saveTask`, `deleteTask`, `openTaskFocus`, `mutateTaskDay`, `postponeTaskOccurrence` |
 | Eventos de tarefas | `js/ancora-tasks-events.js` → `bindTasksEvents` |
 | Eventos de ações e estudos | `js/ancora-actions-events.js` → `bindActionsEvents` |
+| Eventos de acontecimentos | `js/ancora-occurrences-events.js` → `bindOccurrencesEvents` |
 | Utilitários de interface | `js/ancora-ui-utils.js` → `refreshColorPalettes`, `multiSelectValues`, `setMultiSelectValues`, `enhanceAnnualMonthControls` |
 | Rolagem | `js/ancora-scroll.js` → `setupTopScroll`, `releaseTopScrolls`, `restoreHorizontalScroll` |
 | Manutenção | `js/ancora-maintenance.js` → `cleanupDuplicateScreenshotOccurrences` |
