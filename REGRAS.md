@@ -496,6 +496,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Eventos de ações e estudos | `js/ancora-actions-events.js` → `bindActionsEvents` |
 | Eventos de acontecimentos | `js/ancora-occurrences-events.js` → `bindOccurrencesEvents` |
 | Eventos de rotinas | `js/ancora-routines-events.js` → `bindRoutinesEvents` |
+| Eventos globais | `js/ancora-navigation-events.js` → `bindNavigationEvents` |
 | Utilitários de interface | `js/ancora-ui-utils.js` → `refreshColorPalettes`, `multiSelectValues`, `setMultiSelectValues`, `enhanceAnnualMonthControls` |
 | Rolagem | `js/ancora-scroll.js` → `setupTopScroll`, `releaseTopScrolls`, `restoreHorizontalScroll` |
 | Manutenção | `js/ancora-maintenance.js` → `cleanupDuplicateScreenshotOccurrences` |
