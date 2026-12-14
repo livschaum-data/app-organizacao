@@ -89,28 +89,44 @@
     return Boolean(data && typeof data === 'object' && Array.isArray(data.routines) && data.history && typeof data.history === 'object' && !Array.isArray(data.history));
   }
 
+  function removeQuietly(storage, itemKey) {
+    if (!itemKey) return false;
+    try {
+      if (storage.getItem(itemKey) === null) return false;
+      storage.removeItem(itemKey);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function writeState(storage, key, data, compressor, options = {}) {
     const encoded = encodeState(data, compressor, { allowPlain: options.allowPlain !== false });
     const backupKey = options.backupKey;
-    let backupSaved = false;
-    if (backupKey) {
-      const previous = storage.getItem(key);
-      if (previous) {
-        try {
-          storage.setItem(backupKey, previous);
-          backupSaved = true;
-        } catch (error) {
-          // A cópia de segurança é uma proteção extra; se não couber, a gravação principal continua.
-        }
-      }
-    }
+    const previous = backupKey ? storage.getItem(key) : null;
+
+    // A cópia de segurança ocupa o mesmo espaço do estado principal. Quando o
+    // estado muda, ela é removida antes da gravação para não faltar espaço ao
+    // estado novo; se a gravação principal falhar, o estado anterior continua
+    // intacto. Sem estado anterior, a cópia existente é preservada.
+    if (previous && previous !== encoded) removeQuietly(storage, backupKey);
+
     try {
       storage.setItem(key, encoded);
     } catch (error) {
-      if (backupSaved) {
-        try { storage.removeItem(backupKey); } catch (cleanupError) { /* ignore */ }
+      // Último recurso: liberar cópias auxiliares e tentar mais uma vez.
+      let freed = false;
+      for (const disposableKey of options.disposableKeys || []) {
+        if (removeQuietly(storage, disposableKey)) freed = true;
       }
-      throw error;
+      if (!freed) throw error;
+      storage.setItem(key, encoded);
+    }
+
+    // A cópia de segurança é uma proteção extra: se não couber, a gravação
+    // principal (que acabou de ser concluída) continua válida.
+    if (backupKey && previous && previous !== encoded) {
+      try { storage.setItem(backupKey, previous); } catch (error) { /* ignore */ }
     }
     return encoded;
   }

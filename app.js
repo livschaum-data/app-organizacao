@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v418';
+  const APP_VERSION = 'v419';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -35,7 +35,12 @@
   }
   function writeStoredState(data, options = {}) {
     if (storageReadOnly) throw storageApi.storageError('READ_ONLY', 'Armazenamento em modo somente leitura');
-    return storageApi.writeState(localStorage, STORAGE_KEY, data, window.pako, { backupKey: options.skipBackup ? null : BACKUP_KEY, allowPlain: true });
+    return storageApi.writeState(localStorage, STORAGE_KEY, data, window.pako, { backupKey: options.skipBackup ? null : BACKUP_KEY, allowPlain: true, disposableKeys: [MEASUREMENTS_BACKUP_KEY] });
+  }
+  // A marca de sincronização pendente é acessória: se não houver espaço,
+  // o estado principal já foi gravado e o app continua utilizável.
+  function markPending(value) {
+    try { localStorage.setItem(PENDING_KEY, value); } catch (error) { console.warn('Não foi possível marcar a sincronização pendente.', error); }
   }
   let measurementsBackupCache = '';
   function writeMeasurementsBackup(){
@@ -54,7 +59,7 @@
         const backup=JSON.parse(raw);
         if(Array.isArray(backup?.measurements)&&mergeMeasurementBackup(backup)){
           writeStoredState(state);
-          try{localStorage.setItem(PENDING_KEY,'local');}catch{}
+          markPending('local');
         }
       }
     }catch(error){console.warn('Não foi possível restaurar a cópia local das medidas.',error);}
@@ -791,7 +796,7 @@
       try{
         preserveUnreadableState(stored);
         writeStoredState(normalized,{skipBackup:true});
-        localStorage.setItem(PENDING_KEY,'local');
+        markPending('local');
         setStorageNotice('Os dados principais não puderam ser lidos. O Âncora abriu a última cópia de segurança e vai sincronizá-la novamente.');
       }catch(error){
         storageReadOnly=true;
@@ -802,8 +807,8 @@
     if(stored.status==='ok'&&storageApi.stateLooksValid(stored.data)){
       const needsUpgrade=plannerNeedsUpgrade(stored.data);
       const normalized=ensurePlannerData(normalizeSeedItemIds(stored.data));
-      try{writeStoredState(normalized);if(needsUpgrade)localStorage.setItem(PENDING_KEY,'local');}
-      catch(error){console.warn('Não foi possível regravar o estado normalizado.',error);}
+      try{writeStoredState(normalized);}catch(error){console.warn('Não foi possível regravar o estado normalizado.',error);}
+      if(needsUpgrade)markPending('local');
       return normalized;
     }
     if(stored.status==='error'||stored.status==='ok'){
@@ -821,7 +826,7 @@
       const fresh=ensurePlannerData(makeSeed());
       try{
         writeStoredState(fresh,{skipBackup:true});
-        localStorage.setItem(PENDING_KEY,'local');
+        markPending('local');
         setStorageNotice('Os dados anteriores não puderam ser lidos. Uma cópia foi preservada neste navegador e o app abriu com dados novos. Se você usa sincronização, os dados da nuvem serão mesclados.');
       }catch(error){
         storageReadOnly=true;
@@ -830,7 +835,7 @@
       return fresh;
     }
     const fresh = ensurePlannerData(makeSeed());
-    try { writeStoredState(fresh); localStorage.setItem(PENDING_KEY,'local'); }
+    try { writeStoredState(fresh); markPending('local'); }
     catch(error){
       storageReadOnly=true;
       setStorageNotice('Não foi possível gravar os dados iniciais. Verifique o espaço disponível no navegador.');
@@ -904,7 +909,7 @@
       toast(storageNotice||'O armazenamento está em modo somente leitura. Recarregue a página antes de editar.');
       return;
     }
-    try { writeStoredState(state); localStorage.setItem(PENDING_KEY,session?.user?.id||'local'); }
+    try { writeStoredState(state); }
     catch(error){
       if(error?.code==='COMPRESSOR_UNAVAILABLE'){
         storageReadOnly=true;
@@ -913,7 +918,10 @@
         return;
       }
       toast('O armazenamento deste navegador está cheio. Exporte seu histórico para guardar uma cópia.');
+      setStorageNotice('O armazenamento deste navegador está cheio e a última alteração não pôde ser salva. Exporte seus dados para guardar uma cópia e libere espaço antes de continuar.');
+      return;
     }
+    markPending(session?.user?.id||'local');
     setSyncStatus(session?.user?'syncing':'offline',session?.user?'Alterações aguardando sincronização...':'Dados neste aparelho');
     scheduleSync();
   }

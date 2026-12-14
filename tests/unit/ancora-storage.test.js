@@ -23,6 +23,28 @@ class MemoryStorage {
   }
 }
 
+class QuotaStorage extends MemoryStorage {
+  constructor(limit, entries = {}) {
+    super(entries);
+    this.limit = limit;
+  }
+  used() {
+    let total = 0;
+    for (const [key, value] of this.map) total += key.length + value.length;
+    return total;
+  }
+  setItem(key, value) {
+    value = String(value);
+    const current = this.map.has(key) ? key.length + this.map.get(key).length : 0;
+    if (this.used() - current + key.length + value.length > this.limit) {
+      const error = new Error('Quota exceeded');
+      error.name = 'QuotaExceededError';
+      throw error;
+    }
+    this.map.set(key, value);
+  }
+}
+
 const sampleState = {
   routines: [{ id: 'r1', name: 'Rotina' }],
   history: { '2026-12-01': { routines: {} } },
@@ -88,6 +110,42 @@ test('writeState guarda a versão anterior na cópia de segurança', () => {
   const backup = storage.readState(db, 'backup', compressor);
   assert.equal(main.data.version, 2);
   assert.equal(backup.data.version, 1);
+});
+
+test('writeState preserva a cópia de segurança quando ainda não há estado principal', () => {
+  const db = new MemoryStorage({ backup: storage.encodeState({ ...sampleState, version: 1 }, compressor) });
+  storage.writeState(db, 'state', { ...sampleState, version: 2 }, compressor, { backupKey: 'backup' });
+
+  const backup = storage.readState(db, 'backup', compressor);
+  assert.equal(backup.data.version, 1);
+});
+
+test('writeState grava o estado principal mesmo quando a cópia de segurança não cabe', () => {  const first = { ...sampleState, version: 1 };
+  const second = { ...sampleState, version: 2 };
+  const encodedSize = storage.encodeState(first, compressor).length;
+  const db = new QuotaStorage(encodedSize + 5);
+  storage.writeState(db, 'state', first, compressor, { backupKey: 'backup' });
+  storage.writeState(db, 'state', second, compressor, { backupKey: 'backup' });
+
+  const main = storage.readState(db, 'state', compressor);
+  assert.equal(main.data.version, 2);
+  assert.equal(db.getItem('backup'), null);
+});
+
+test('writeState libera cópias auxiliares quando o estado principal não cabe', () => {
+  const oldState = { ...sampleState, version: 1 };
+  const newState = { ...sampleState, version: 2 };
+  const oldEncoded = storage.encodeState(oldState, compressor);
+  const newEncoded = storage.encodeState(newState, compressor);
+  const db = new QuotaStorage(oldEncoded.length + newEncoded.length + 10, {
+    state: oldEncoded,
+    cache: 'x'.repeat(200),
+  });
+  storage.writeState(db, 'state', newState, compressor, { disposableKeys: ['cache'] });
+
+  const main = storage.readState(db, 'state', compressor);
+  assert.equal(main.data.version, 2);
+  assert.equal(db.getItem('cache'), null);
 });
 
 test('writeState usa JSON simples quando o compactador não está disponível', () => {
