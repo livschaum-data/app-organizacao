@@ -1064,6 +1064,30 @@ test('notas do projeto mostram a nota completa recolhida e o editor ao abrir', a
   await expect(monthNote.locator('.project-month-note-preview')).toBeHidden();
 });
 
+test('notas do projeto mantêm ano e mês abertos após re-renderizar', async ({ page }) => {
+  await resetApp(page);
+  const state = await readState(page);
+  const project = state.projects.find(item => !item.deleted);
+  expect(project).toBeTruthy();
+
+  await page.locator('[data-section="projects"]').click();
+  await page.locator('[data-project-view="progress"]').click();
+  await page.locator(`#projects-content [data-open-project="${project.id}"]`).click();
+
+  const openMonthSummaries = page.locator('#project-focus-month-notes details[data-project-note-month][open] > summary');
+  while (await openMonthSummaries.count()) await openMonthSummaries.first().click();
+  const openYearSummaries = page.locator('#project-focus-month-notes details[data-project-note-year][open] > summary');
+  while (await openYearSummaries.count()) await openYearSummaries.first().click();
+
+  await page.locator('#project-focus-month-notes details[data-project-note-year] > summary').first().click();
+  await page.locator('[data-focus-month-shift="-1"]').click();
+  await expect(page.locator('#project-focus-month-notes details[data-project-note-year][open]')).toHaveCount(1);
+
+  await page.locator('#project-focus-month-notes details[data-project-note-month] > summary').first().click();
+  await page.locator('[data-focus-month-shift="-1"]').click();
+  await expect(page.locator('#project-focus-month-notes details[data-project-note-month][open]')).toHaveCount(1);
+});
+
 test('histórico de projetos abre a tela de uma atividade', async ({ page }) => {
   await resetApp(page);
   const state = await readState(page);

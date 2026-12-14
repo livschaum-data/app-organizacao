@@ -289,6 +289,12 @@
   }
   function renderProjectMonthNotes(project){
     const container=$('#project-focus-month-notes');if(!container)return;
+    // Ao redesenhar o mesmo projeto, preserva anos e meses que estavam abertos.
+    // Ao trocar de projeto, usa os meses padrão definidos em openProjectFocus.
+    const sameProject=container.dataset.projectId===project.id;
+    const openMonths=sameProject?new Set($$('details[data-project-note-month][open]',container).map(node=>node.dataset.projectNoteMonth)):new Set(projectOpenNoteMonths);
+    const openYears=sameProject?new Set($$('details[data-project-note-year][open]',container).map(node=>node.dataset.projectNoteYear)):new Set();
+    container.dataset.projectId=project.id;
     const monthsByYear=new Map();
     for(const key of projectNoteMonths(project)){
       const year=key.slice(0,4);
@@ -297,9 +303,9 @@
     }
     container.innerHTML=[...monthsByYear.keys()].sort((a,b)=>b.localeCompare(a)).map(year=>{
       const months=monthsByYear.get(year).sort((a,b)=>b.localeCompare(a));
-      const yearOpen=months.some(key=>projectOpenNoteMonths.has(key)),count=months.length;
+      const yearOpen=sameProject?openYears.has(year):months.some(key=>openMonths.has(key)),count=months.length;
       const body=months.map(key=>{
-        const text=project.monthNotes?.[key]||'',open=projectOpenNoteMonths.has(key),bodyId=`project-note-${key}`;
+        const text=project.monthNotes?.[key]||'',open=openMonths.has(key),bodyId=`project-note-${key}`;
         const monthLabel=fmtDate(`${key}-01`,{month:'long'}),monthTitle=monthLabel.charAt(0).toLocaleUpperCase('pt-BR')+monthLabel.slice(1);
         return `<details class="project-month-note" data-project-note-month="${key}" ${open?'open':''}><summary aria-controls="${bodyId}"><span class="project-month-note-title">${escapeHTML(monthTitle)}</span><small class="project-month-note-preview" data-project-note-preview="${key}">${escapeHTML(projectNotePreview(text))}</small><span class="project-month-note-arrow" aria-hidden="true">⌄</span></summary><div id="${bodyId}" class="project-month-note-body"><textarea class="text-input" rows="3" maxlength="4000" data-project-note-input="${key}" placeholder="Registro deste mês...">${escapeHTML(text)}</textarea><div class="project-month-note-actions"><small class="project-month-note-saved" data-project-note-saved="${key}">${escapeHTML(projectNoteSavedLabel(project,key))}</small></div></div></details>`;
       }).join('');
