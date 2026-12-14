@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraTasksUI || !window.AncoraUIUtils || !window.AncoraScroll || !window.AncoraMaintenance || !window.AncoraCatalogRender || !window.AncoraActionAreas || !window.AncoraStudiesActions || !window.AncoraRenderOrchestrator || !window.AncoraCoreEvents || !window.AncoraTasksEvents || !window.AncoraActionsEvents || !window.AncoraOccurrencesEvents || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
+  if (!window.AncoraCore || !window.AncoraStorage || !window.AncoraProgress || !window.AncoraProgressEngine || !window.AncoraHabits || !window.AncoraHabitsUI || !window.AncoraProjects || !window.AncoraProjectsEvents || !window.AncoraPlannerRender || !window.AncoraRoutinesUI || !window.AncoraTasksUI || !window.AncoraUIUtils || !window.AncoraScroll || !window.AncoraMaintenance || !window.AncoraCatalogRender || !window.AncoraActionAreas || !window.AncoraStudiesActions || !window.AncoraRenderOrchestrator || !window.AncoraCoreEvents || !window.AncoraTasksEvents || !window.AncoraActionsEvents || !window.AncoraOccurrencesEvents || !window.AncoraRoutinesEvents || !window.AncoraRecurrence || !window.AncoraEsmaltes || !window.AncoraMedidas || !window.AncoraSummaryRender || !window.AncoraRecordsEvents || !window.AncoraRegistries || !window.AncoraRegistriesEvents || !window.AncoraSettings || !window.AncoraAnchors || !window.AncoraConfigEvents || !window.AncoraMerge || !window.AncoraSync || !window.AncoraSyncEvents || !window.AncoraLeisure || !window.AncoraLeisureRender || !window.AncoraLeisureScreen || !window.AncoraLeisureActions || !window.AncoraLeisureEvents || !window.AncoraActions || !window.AncoraActionsRender || !window.AncoraActionsScreen || !window.AncoraActionsActions || !window.AncoraActionsEditor || !window.AncoraState || !window.AncoraOccurrences || !window.AncoraOccurrencesRender || !window.AncoraOccurrencesScreen || !window.AncoraOccurrencesActions || !window.AncoraTasks || !window.AncoraTasksRender || !window.AncoraTasksViews || !window.AncoraTasksScreens || !window.AncoraTasksManage || !window.AncoraStudies) throw new Error('Os módulos base do Âncora não carregaram.');
   const {
     uid, isoToday, isoDateKey, stamp, safeDate, fmtDate, escapeHTML,
     monthWeekPeriod, monthWeekNumber, monthWeekMatches, monthWeekRange,
@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v416';
+  const APP_VERSION = 'v417';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -1462,47 +1462,16 @@
     openAnchorListForArea,updateAnchorScheduleFields,moveAnchorMonthWeek,openAreaDialog,
     saveArea,deleteArea,moveArea,
   });
-  $('#routine-list').addEventListener('click',e=>{
-    const remove=e.target.closest('[data-remove-routine-day]');if(remove){removeRoutineFromDay(remove.dataset.removeRoutineDay);return;}
-    const button=e.target.closest('[data-open-routine]');if(button)openFocusRoutine(button.dataset.openRoutine);
-  });
-  $('#focus-steps').addEventListener('change',e=>{
-    if(!e.target.matches('[data-focus-item]'))return;
-    const itemId=e.target.dataset.focusItem,checked=e.target.checked,routineId=activeRoutineId;
-    mutateDay(day=>{const item=day.routines[routineId]?.items.find(x=>x.id===itemId);if(item){item.done=checked;item.touched=true;item.changedAt=stamp();}});
-  });
-  $('#close-routine-focus').onclick=()=>$('#routine-focus-dialog').close();
-  $('#focus-done').onclick=()=>{const routineId=activeRoutineId;$('#routine-focus-dialog').close();openRoutineDialog(routineId);};
-  $('#routine-focus-dialog').addEventListener('close',()=>{activeRoutineId=null;activeRoutineDate=null;if(currentSection==='registries')renderRegistries();});
-  $('#add-routine').onclick=$('#add-routine-from-day').onclick=$('#empty-add').onclick=()=>openRoutineDialog();
-  $('#routine-form').addEventListener('submit',saveRoutine);$('#add-item').onclick=()=>addItemEditor();$('#delete-routine').onclick=deleteRoutine;
-  $('#routine-items-editor').addEventListener('click',event=>{
-    const row=event.target.closest('.item-editor-row');if(!row)return;
-    if(event.target.closest('.remove-item'))row.remove();
-    else {
-      const move=event.target.closest('[data-move]');
-      if(!move)return;
-      if(move.dataset.move==='up'&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
-      if(move.dataset.move==='down'&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
-    }
-    updateItemOrderButtons();
+  window.AncoraRoutinesEvents.bindRoutinesEvents({
+    getActiveRoutineId:()=>activeRoutineId,setActiveRoutineId:value=>{activeRoutineId=value;},
+    getActiveRoutineDate:()=>activeRoutineDate,setActiveRoutineDate:value=>{activeRoutineDate=value;},
+    getCurrentSection:()=>currentSection,openManageRoutines,$,$$,
+    removeRoutineFromDay,openFocusRoutine,mutateDay,stamp,openRoutineDialog,saveRoutine,
+    addItemEditor,deleteRoutine,updateItemOrderButtons,finishRoutineDay,finishTaskDay,
+    exportCSV,setSelectedDate,setSection,setView,renderRegistries,
   });
   $$('[data-close]').forEach(button=>button.onclick=()=>$('#'+button.dataset.close).close());
   $('#finish-day').onclick=finishRoutineDay;$('#finish-tasks-day').onclick=finishTaskDay;$('#export-button').onclick=$('#history-export').onclick=exportCSV;
-  $('#manage-list').addEventListener('click',e=>{
-    const toggle=e.target.closest('[data-manage-toggle]');
-    if(toggle){
-      const id=toggle.dataset.manageToggle,card=toggle.closest('.manage-card'),expanded=!openManageRoutines.has(id);
-      if(expanded)openManageRoutines.add(id);else openManageRoutines.delete(id);
-      card.classList.toggle('is-open',expanded);
-      card.querySelector('.manage-step-list').classList.toggle('hidden',!expanded);
-      toggle.setAttribute('aria-expanded',String(expanded));
-      toggle.setAttribute('aria-label',`${expanded?'Ocultar':'Mostrar'} passos de ${card.querySelector('.manage-info strong').textContent}`);
-      return;
-    }
-    const button=e.target.closest('[data-edit]');if(button)openRoutineDialog(button.dataset.edit);
-  });
-  $('#history-list').addEventListener('click',e=>{const button=e.target.closest('[data-history-date]');if(button){setSelectedDate(button.dataset.historyDate);setSection('routines');setView('day');}});
   window.AncoraSyncEvents.bindSyncEvents({
     getSupabaseClient:()=>supabaseClient,getSession:()=>session,setSession:value=>{session=value;},
     $,updateAccountDialog,connectAccount,requestPasswordReset,setNewPassword,cancelRecovery,
