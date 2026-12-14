@@ -1025,6 +1025,43 @@ test('aba Progresso abre a tela de projetos que têm hábitos', async ({ page })
 
   await expect(page.locator('#project-focus-dialog')).toBeVisible();
   await expect(page.locator('#project-focus-name')).toHaveText(project.title);
+  await expect(page.locator('#project-focus-month-notes .project-notes-year')).toHaveCount(1);
+  await expect(page.locator('#project-focus-month-notes .project-notes-year-title')).toHaveText(String(new Date().getFullYear()));
+  await expect(page.locator('#project-focus-month-notes .project-month-note-title').first()).not.toContainText(String(new Date().getFullYear()));
+});
+
+test('notas do projeto mostram a nota completa recolhida e o editor ao abrir', async ({ page }) => {
+  await resetApp(page);
+  const state = await readState(page);
+  const project = state.projects.find(item => !item.deleted &&
+    (item.tasks || []).some(task => !task.deleted && (task.type === 'Hábito' || task.habitTracking)));
+  expect(project).toBeTruthy();
+
+  const now = new Date();
+  const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const month = `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}`;
+  const note = 'Esta é uma nota longa de projeto que precisa aparecer inteira quando o mês está recolhido, sem cortes nem reticências.';
+  expect(note.length).toBeGreaterThan(90);
+
+  await updateState(page, `data => {
+    const project = data.projects.find(item => item.id === ${JSON.stringify(project.id)});
+    const stamp = new Date().toISOString();
+    project.monthNotes = { ...(project.monthNotes || {}), ${JSON.stringify(month)}: ${JSON.stringify(note)} };
+    project.monthNotesUpdatedAt = { ...(project.monthNotesUpdatedAt || {}), ${JSON.stringify(month)}: stamp };
+  }`);
+
+  await page.locator('[data-section="projects"]').click();
+  await page.locator('[data-project-view="progress"]').click();
+  await page.locator(`#projects-content [data-open-project="${project.id}"]`).click();
+
+  const monthNote = page.locator(`#project-focus-month-notes [data-project-note-month="${month}"]`);
+  await expect(monthNote.locator('.project-month-note-preview')).toHaveText(note);
+  await expect(monthNote.locator('textarea')).toBeHidden();
+
+  await monthNote.locator('summary').click();
+  await expect(monthNote.locator('textarea')).toBeVisible();
+  await expect(monthNote.locator('textarea')).toHaveValue(note);
+  await expect(monthNote.locator('.project-month-note-preview')).toBeHidden();
 });
 
 test('histórico de projetos abre a tela de uma atividade', async ({ page }) => {

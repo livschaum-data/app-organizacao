@@ -268,14 +268,17 @@
     $('#project-focus-tasks').innerHTML=tasks.length?tasks.map(task=>projectFocusTaskRow(project,task)).join(''):'<p class="project-focus-empty">Nenhuma atividade cadastrada.</p>';
   }
   function projectNoteLabel(monthKey){return fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'});}
-  function projectNotePreview(text){const clean=String(text||'').trim().replace(/\s+/g,' ');return clean?(clean.length>90?`${clean.slice(0,90)}…`:clean):'Sem nota';}
+  function projectNotePreview(text){const clean=String(text||'').trim();return clean||'Sem nota';}
   function projectNoteSavedLabel(project,monthKey){
     const value=String(project.monthNotesUpdatedAt?.[monthKey]||'');
-    return value?`Salvo por último em ${fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}`:'Ainda não salvo';
+    if(value)return `Salvo por último em ${fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}`;
+    return String(project.monthNotes?.[monthKey]||'').trim()?'Nota registrada':'Ainda não salvo';
   }
   function projectNotesSavedSummary(project){
     const stamps=Object.values(project.monthNotesUpdatedAt||{}).filter(value=>typeof value==='string'&&value).sort();
-    return stamps.length?`Salvo por último em ${fmtDate(stamps[stamps.length-1],{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}`:'Nenhuma nota salva ainda';
+    if(stamps.length)return `Salvo por último em ${fmtDate(stamps[stamps.length-1],{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}`;
+    const count=Object.values(project.monthNotes||{}).filter(value=>String(value||'').trim()).length;
+    return count?`${count} ${count===1?'mês com nota':'meses com nota'}`:'';
   }
   function projectNoteMonths(project){
     const months=new Set([isoToday().slice(0,7)]);
@@ -286,9 +289,21 @@
   }
   function renderProjectMonthNotes(project){
     const container=$('#project-focus-month-notes');if(!container)return;
-    container.innerHTML=projectNoteMonths(project).map(key=>{
-      const text=project.monthNotes?.[key]||'',open=projectOpenNoteMonths.has(key),bodyId=`project-note-${key}`;
-      return `<details class="project-month-note" data-project-note-month="${key}" ${open?'open':''}><summary aria-controls="${bodyId}"><span class="project-month-note-title">${escapeHTML(projectNoteLabel(key))}</span><small class="project-month-note-preview" data-project-note-preview="${key}">${escapeHTML(projectNotePreview(text))}</small><span class="project-month-note-arrow" aria-hidden="true">⌄</span></summary><div id="${bodyId}" class="project-month-note-body"><textarea class="text-input" rows="3" maxlength="4000" data-project-note-input="${key}" placeholder="Registro deste mês...">${escapeHTML(text)}</textarea><div class="project-month-note-actions"><small class="project-month-note-saved" data-project-note-saved="${key}">${escapeHTML(projectNoteSavedLabel(project,key))}</small></div></div></details>`;
+    const monthsByYear=new Map();
+    for(const key of projectNoteMonths(project)){
+      const year=key.slice(0,4);
+      if(!monthsByYear.has(year))monthsByYear.set(year,[]);
+      monthsByYear.get(year).push(key);
+    }
+    container.innerHTML=[...monthsByYear.keys()].sort((a,b)=>b.localeCompare(a)).map(year=>{
+      const months=monthsByYear.get(year).sort((a,b)=>b.localeCompare(a));
+      const yearOpen=months.some(key=>projectOpenNoteMonths.has(key)),count=months.length;
+      const body=months.map(key=>{
+        const text=project.monthNotes?.[key]||'',open=projectOpenNoteMonths.has(key),bodyId=`project-note-${key}`;
+        const monthLabel=fmtDate(`${key}-01`,{month:'long'}),monthTitle=monthLabel.charAt(0).toLocaleUpperCase('pt-BR')+monthLabel.slice(1);
+        return `<details class="project-month-note" data-project-note-month="${key}" ${open?'open':''}><summary aria-controls="${bodyId}"><span class="project-month-note-title">${escapeHTML(monthTitle)}</span><small class="project-month-note-preview" data-project-note-preview="${key}">${escapeHTML(projectNotePreview(text))}</small><span class="project-month-note-arrow" aria-hidden="true">⌄</span></summary><div id="${bodyId}" class="project-month-note-body"><textarea class="text-input" rows="3" maxlength="4000" data-project-note-input="${key}" placeholder="Registro deste mês...">${escapeHTML(text)}</textarea><div class="project-month-note-actions"><small class="project-month-note-saved" data-project-note-saved="${key}">${escapeHTML(projectNoteSavedLabel(project,key))}</small></div></div></details>`;
+      }).join('');
+      return `<details class="project-notes-year" data-project-note-year="${year}" ${yearOpen?'open':''}><summary><span class="project-notes-year-title">${escapeHTML(year)}</span><small class="project-notes-year-count">${count} ${count===1?'mês':'meses'}</small><span class="project-notes-year-arrow" aria-hidden="true">⌄</span></summary><div class="project-notes-year-body">${body}</div></details>`;
     }).join('');
     const lastSaved=$('#project-notes-last-saved');if(lastSaved)lastSaved.textContent=projectNotesSavedSummary(project);
     const addInput=$('#project-focus-add-month');if(addInput&&!addInput.value)addInput.value=isoToday().slice(0,7);

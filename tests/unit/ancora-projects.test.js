@@ -262,6 +262,43 @@ test('deleteProject marca como excluído', () => {
   assert.equal(calls.save, 1);
 });
 
+test('renderProjectMonthNotes organiza os meses por ano', () => {
+  const { api, $ } = setup(baseState());
+  const project = { id: 'p1', monthNotes: { '2025-12': 'nota de 2025', '2026-01': 'nota de janeiro' }, monthNotesUpdatedAt: {} };
+  api.renderProjectMonthNotes(project);
+  const html = $('#project-focus-month-notes').innerHTML;
+  const year2026 = html.indexOf('data-project-note-year="2026"');
+  const year2025 = html.indexOf('data-project-note-year="2025"');
+  assert.ok(year2026 >= 0 && year2025 > year2026);
+  const block2025 = html.slice(year2025);
+  assert.match(html.slice(year2026, year2025), /data-project-note-month="2026-01"/);
+  assert.match(block2025, /data-project-note-month="2025-12"/);
+  assert.doesNotMatch(block2025, /data-project-note-month="2026-01"/);
+  assert.match(html, /class="project-notes-year-title">2026</);
+});
+
+test('projectNotePreview mostra a nota completa sem cortar', () => {
+  const { api } = setup(baseState());
+  const text = 'Nota longa com detalhes '.repeat(12).trim();
+  assert.equal(api.projectNotePreview(text), text);
+  assert.equal(api.projectNotePreview('   '), 'Sem nota');
+  assert.equal(api.projectNotePreview('linha 1\nlinha 2'), 'linha 1\nlinha 2');
+});
+
+test('projectNotesSavedSummary evita mensagem vazia quando há notas sem data', () => {
+  const { api } = setup(baseState());
+  assert.equal(api.projectNotesSavedSummary({ monthNotes: { '2026-01': 'nota', '2026-02': '  ' } }), '1 mês com nota');
+  assert.equal(api.projectNotesSavedSummary({ monthNotes: { '2026-01': 'a', '2026-02': 'b' } }), '2 meses com nota');
+  assert.equal(api.projectNotesSavedSummary({ monthNotes: {} }), '');
+  assert.match(api.projectNotesSavedSummary({ monthNotes: { '2026-01': 'nota' }, monthNotesUpdatedAt: { '2026-01': '2026-12-13T10:00:00.000Z' } }), /^Salvo por último em /);
+});
+
+test('projectNoteSavedLabel distingue nota registrada de nota vazia', () => {
+  const { api } = setup(baseState());
+  assert.equal(api.projectNoteSavedLabel({ monthNotes: { '2026-01': 'nota' } }, '2026-01'), 'Nota registrada');
+  assert.equal(api.projectNoteSavedLabel({ monthNotes: {} }, '2026-01'), 'Ainda não salvo');
+});
+
 test('openProjectDialog preenche o formulário', () => {
   const state = baseState();
   const { api, $ } = setup(state);
