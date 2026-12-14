@@ -347,35 +347,61 @@
     if(table){list.innerHTML='';tableWrap.innerHTML=recordLinkedTableHtml(items);}
     else{tableWrap.innerHTML='';list.innerHTML=items.map(recordLinkedCardHtml).join('');}
   }
-  function renderRecordacoes(){
+  function renderPeriodEntries(options){
     const months=new Map(),ensure=key=>{if(!months.has(key))months.set(key,{monthKey:key,monthText:'',weeks:[]});return months.get(key);};
-    for(const [key,entry] of Object.entries(getState().monthRegistries||{})){
+    const ensureWeek=(monthKey,weekKey)=>{const month=ensure(monthKey);let week=month.weeks.find(item=>item.key===weekKey);if(!week){week={key:weekKey,text:'',days:[]};month.weeks.push(week);}return week;};
+    const weekMonth=date=>weekDates(date)[3].slice(0,7);
+    for(const [key,entry] of Object.entries(getState()[options.monthSource]||{})){
       if(!/^\d{4}-\d{2}$/.test(key))continue;
       const text=String(entry?.text||'').trim();if(text)ensure(key).monthText=text;
     }
-    for(const [key,entry] of Object.entries(getState().weekRegistries||{})){
+    for(const [key,entry] of Object.entries(getState()[options.weekSource]||{})){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(key))continue;
       const text=String(entry?.text||'').trim();if(!text)continue;
-      ensure(weekDates(key)[3].slice(0,7)).weeks.push({key,text});
+      ensureWeek(weekMonth(key),key).text=text;
+    }
+    if(options.daySource)for(const [key,entry] of Object.entries(getState()[options.daySource]||{})){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(key))continue;
+      const text=String(entry?.text||'').trim();if(!text)continue;
+      ensureWeek(weekMonth(key),weekDates(key)[0]).days.push({key,text});
     }
     const byYear=new Map();
     for(const record of months.values()){
       if(!record.monthText&&!record.weeks.length)continue;
       const year=record.monthKey.slice(0,4);if(!byYear.has(year))byYear.set(year,[]);byYear.get(year).push(record);
     }
-    if(!byYear.size){$('#recordacoes-list').innerHTML='<div class="empty-state"><span>✍</span><h3>Nenhuma recordação ainda</h3><p>Use os campos “Registro da semana” e “Registro do mês” nas visões semanal e mensal.</p></div>';return;}
-    $('#recordacoes-list').innerHTML=[...byYear.keys()].sort().reverse().map(year=>{
+    if(!byYear.size){$(options.target).innerHTML=`<div class="empty-state"><span>✍</span><h3>${escapeHTML(options.emptyTitle)}</h3><p>${escapeHTML(options.emptyText)}</p></div>`;return;}
+    $(options.target).innerHTML=[...byYear.keys()].sort().reverse().map(year=>{
       const records=byYear.get(year).sort((a,b)=>a.monthKey.localeCompare(b.monthKey));
       return `<section class="registry-year"><h2>${escapeHTML(year)}</h2>${records.map(record=>{
         record.weeks.sort((a,b)=>a.key.localeCompare(b.key));
         const monthLabel=fmtDate(`${record.monthKey}-01`,{month:'long'}),title=monthLabel.charAt(0).toLocaleUpperCase('pt-BR')+monthLabel.slice(1);
         const count=record.weeks.length,head=`<span class="registry-month-name">${escapeHTML(title)}</span>${count?`<span class="registry-week-count">${count} ${count===1?'semana':'semanas'}</span><span class="registry-arrow" aria-hidden="true">▸</span>`:''}`;
-        const monthText=record.monthText?`<p class="registry-month-text">${escapeHTML(record.monthText)}</p>`:'<p class="registry-empty">Sem registro do mês.</p>';
+        const monthText=record.monthText?`<p class="registry-month-text">${escapeHTML(record.monthText)}</p>`:`<p class="registry-empty">${escapeHTML(options.monthEmpty)}</p>`;
         if(!count)return `<article class="registry-month is-static"><div class="registry-month-head">${head}</div>${monthText}</article>`;
-        const weeks=record.weeks.map(week=>`<article class="registry-week"><h4><span>${escapeHTML(weekRegistryLabel(week.key))}</span><span class="registry-week-number">Semana ${monthWeekNumber(weekDates(week.key)[3])}</span></h4><p>${escapeHTML(week.text)}</p></article>`).join('');
+        const weeks=record.weeks.map(week=>{
+          const days=(week.days||[]).slice().sort((a,b)=>a.key.localeCompare(b.key)).map(day=>`<article class="registry-day"><strong>${escapeHTML(fmtDate(day.key,{weekday:'short',day:'2-digit',month:'short'}))}</strong><p>${escapeHTML(day.text)}</p></article>`).join('');
+          return `<article class="registry-week"><h4><span>${escapeHTML(weekRegistryLabel(week.key))}</span><span class="registry-week-number">Semana ${monthWeekNumber(weekDates(week.key)[3])}</span></h4>${week.text?`<p>${escapeHTML(week.text)}</p>`:''}${days?`<div class="registry-week-days">${days}</div>`:''}</article>`;
+        }).join('');
         return `<details class="registry-month"><summary><div class="registry-month-head">${head}</div>${monthText}</summary><div class="registry-weeks">${weeks}</div></details>`;
       }).join('')}</section>`;
     }).join('');
+  }
+  function renderRecordacoes(){
+    renderPeriodEntries({
+      monthSource:'monthRegistries',weekSource:'weekRegistries',target:'#recordacoes-list',
+      emptyTitle:'Nenhuma recordação ainda',
+      emptyText:'Use os campos “Registro da semana” e “Registro do mês” nas visões semanal e mensal.',
+      monthEmpty:'Sem registro do mês.',
+    });
+  }
+  function renderNotas(){
+    renderPeriodEntries({
+      monthSource:'monthNotes',weekSource:'weekNotes',daySource:'dayNotes',target:'#notas-list',
+      emptyTitle:'Nenhuma anotação ainda',
+      emptyText:'Use os campos “Anotações do dia”, “Anotações da semana” e “Anotações do mês” nas visões diária, semanal e mensal.',
+      monthEmpty:'Sem anotação do mês.',
+    });
   }
   function renderRegistries(){
     $$('.registries-tab').forEach(button=>{const active=button.dataset.registriesView===getSelectedRegistriesView();button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
@@ -421,6 +447,7 @@
       recordLinkedMatchesSearch,
       renderRecordLinked,
       renderRecordacoes,
+      renderNotas,
       renderRegistries,
     };
   }

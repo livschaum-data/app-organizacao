@@ -820,6 +820,40 @@ test('registro esmaltes permite novo registro, edição e exclusão', async ({ p
   expect(saved.esmalteEntries[0].deleted).toBe(true);
 });
 
+test('aba notas do resumo mostra as anotações do dia, da semana e do mês', async ({ page }) => {
+  await resetApp(page);
+  const now = new Date();
+  const mondayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const monday = `${mondayDate.getFullYear()}-${String(mondayDate.getMonth() + 1).padStart(2, '0')}-${String(mondayDate.getDate()).padStart(2, '0')}`;
+  const dayDate = new Date(mondayDate.getFullYear(), mondayDate.getMonth(), mondayDate.getDate() + 1);
+  const day = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, '0')}-${String(dayDate.getDate()).padStart(2, '0')}`;
+  const thursday = new Date(mondayDate.getFullYear(), mondayDate.getMonth(), mondayDate.getDate() + 3);
+  const month = `${thursday.getFullYear()}-${String(thursday.getMonth() + 1).padStart(2, '0')}`;
+
+  await updateState(page, `data => {
+    const stamp = new Date().toISOString();
+    data.version = 22;
+    data.dayNotes = { ${JSON.stringify(day)}: { text: 'Anotação do dia de teste', updatedAt: stamp } };
+    data.weekNotes = { ${JSON.stringify(monday)}: { text: 'Anotação da semana de teste', updatedAt: stamp } };
+    data.monthNotes = { ${JSON.stringify(month)}: { text: 'Anotação do mês de teste', updatedAt: stamp } };
+    data.weekRegistries = { ${JSON.stringify(monday)}: { text: 'Registro da semana existente', updatedAt: stamp } };
+    data.monthRegistries = { ${JSON.stringify(month)}: { text: 'Registro do mês existente', updatedAt: stamp } };
+  }`);
+
+  await page.locator('[data-section="summary"]').click();
+  await page.locator('[data-summary-view="notas"]').click();
+  await expect(page.locator('#summary-notas')).toBeVisible();
+  await expect(page.locator('#notas-list')).toContainText('Anotação do mês de teste');
+  await expect(page.locator('#notas-list')).toContainText('Anotação da semana de teste');
+  await expect(page.locator('#notas-list')).toContainText('Anotação do dia de teste');
+  await expect(page.locator('#notas-list')).not.toContainText('Registro');
+
+  await page.locator('[data-summary-view="recordacoes"]').click();
+  await expect(page.locator('#summary-notas')).toBeHidden();
+  await expect(page.locator('#summary-recordacoes')).toBeVisible();
+  await expect(page.locator('#recordacoes-list')).toContainText('Registro do mês existente');
+});
+
 test('registro medidas mostra apenas as notas das medidas em hierarquia com peso', async ({ page }) => {
   await resetApp(page);
   const now = new Date();

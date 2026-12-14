@@ -31,7 +31,7 @@ function setup(month, view) {
     Object.assign(fakeElement(), { dataset: { summaryView: 'esmaltes' } }),
   ];
   const $$ = selector => selector === '.summary-tab' ? tabs : [];
-  const calls = { summary: 0, recordacoes: 0, esmaltes: 0, medidas: 0 };
+  const calls = { summary: 0, recordacoes: 0, notas: 0, esmaltes: 0, medidas: 0 };
   const render = summaryModule.createSummaryRender({
     getSelectedSummaryMonth: () => month,
     getSelectedSummaryView: () => view,
@@ -43,6 +43,7 @@ function setup(month, view) {
     weekDates: core.weekDates,
     dayStatus: date => ({ date, routinePending: date === '2026-12-02', taskPending: date === '2026-12-03' }),
     renderRecordacoes: () => { calls.recordacoes++; },
+    renderNotas: () => { calls.notas++; },
     renderEsmaltes: () => { calls.esmaltes++; },
     renderMedidas: () => { calls.medidas++; },
   });
@@ -75,6 +76,14 @@ test('renderSummaryWorkspace alterna para medidas', () => {
   render.renderSummaryWorkspace();
   assert.equal(calls.medidas, 1);
   assert.equal(elements.get('#summary-heading').textContent, 'Registro medidas.');
+});
+
+test('renderSummaryWorkspace alterna para notas', () => {
+  const { render, elements, calls } = setup('2026-12', 'notas');
+  render.renderSummaryWorkspace();
+  assert.equal(calls.notas, 1);
+  assert.equal(elements.get('#summary-heading').textContent, 'Notas.');
+  assert.match(elements.get('#summary-subtitle').textContent, /anotações/);
 });
 
 test('renderSummaryWorkspace alterna para recordações', () => {

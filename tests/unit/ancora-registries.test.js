@@ -266,3 +266,26 @@ test('renderRecordacoes monta meses e semanas', () => {
   assert.match(html, /Registro do mês/);
   assert.match(html, /Registro da semana/);
 });
+
+test('renderNotas monta as anotações do mês, das semanas e dos dias', () => {
+  const state = baseState({
+    monthNotes: { '2026-12': { text: 'Anotação do mês' } },
+    weekNotes: { '2026-12-07': { text: 'Anotação da semana' } },
+    dayNotes: { '2026-12-08': { text: 'Anotação do dia' } },
+  });
+  const { api, $ } = setup(state);
+  api.renderNotas();
+  const html = $('#notas-list').innerHTML;
+  assert.match(html, /2026/);
+  assert.match(html, /Anotação do mês/);
+  assert.match(html, /Anotação da semana/);
+  assert.match(html, /Anotação do dia/);
+  assert.match(html, /registry-day/);
+  assert.doesNotMatch(html, /Registro/);
+});
+
+test('renderNotas mostra estado vazio sem anotações', () => {
+  const { api, $ } = setup(baseState());
+  api.renderNotas();
+  assert.match($('#notas-list').innerHTML, /Nenhuma anotação ainda/);
+});

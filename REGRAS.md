@@ -478,7 +478,7 @@ Na comparação da versão anterior à consistência de hábitos, nenhuma difere
 | Medidas | `js/ancora-medidas.js` → `medidasAtivas`, `medidasPesoPontos`, `medidasChartMarkup`, `renderMedidas`, `saveMeasurement`, `importarLegadoMedidas` |
 | Resumo | `js/render/summary.js` → `renderSummary`, `renderSummaryWorkspace` |
 | Eventos de resumo/medidas/esmaltes | `js/ancora-records-events.js` → `bindRecordsEvents` |
-| Processos | `js/ancora-registries.js` → `renderRegistries`, `renderRecordTypes`, `renderRecordDirectory`, `renderRecordLinked`, `saveRecordType`, `renderRecordacoes` |
+| Processos | `js/ancora-registries.js` → `renderRegistries`, `renderRecordTypes`, `renderRecordDirectory`, `renderRecordLinked`, `saveRecordType`, `renderRecordacoes`, `renderNotas` |
 | Eventos de processos | `js/ancora-registries-events.js` → `bindRegistriesEvents` |
 | Configuração | `js/ancora-settings.js` → `renderSettings`, `renderViewSettings`, `renderMenuIconSettings`, `persistDailyViewGroups`, `saveArea` |
 | Âncoras | `js/ancora-anchors.js` → `renderAnchors`, `renderAnchorViews`, `moveAnchorMonthWeek`, `openAnchorDialog`, `saveAnchor`, `deleteAnchor` |

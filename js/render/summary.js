@@ -11,7 +11,7 @@
   function createSummaryRender(deps) {
     const {
       getSelectedSummaryMonth, getSelectedSummaryView, $, $$, isoToday, fmtDate, escapeHTML,
-      weekDates, dayStatus, renderRecordacoes, renderEsmaltes, renderMedidas,
+      weekDates, dayStatus, renderRecordacoes, renderNotas, renderEsmaltes, renderMedidas,
     } = deps;
 
   function renderSummary(){
@@ -31,15 +31,16 @@
   }
   function renderSummaryWorkspace(){
     $$('.summary-tab').forEach(button=>{const active=button.dataset.summaryView===getSelectedSummaryView();button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
-    const recordsView=getSelectedSummaryView()==='recordacoes',esmaltesView=getSelectedSummaryView()==='esmaltes',medidasView=getSelectedSummaryView()==='medidas';
-    $('#summary-panel').classList.toggle('hidden',recordsView||esmaltesView||medidasView);
+    const notesView=getSelectedSummaryView()==='notas',recordsView=getSelectedSummaryView()==='recordacoes',esmaltesView=getSelectedSummaryView()==='esmaltes',medidasView=getSelectedSummaryView()==='medidas';
+    $('#summary-panel').classList.toggle('hidden',notesView||recordsView||esmaltesView||medidasView);
+    $('#summary-notas').classList.toggle('hidden',!notesView);
     $('#summary-recordacoes').classList.toggle('hidden',!recordsView);
     $('#summary-esmaltes').classList.toggle('hidden',!esmaltesView);
     $('#summary-medidas').classList.toggle('hidden',!medidasView);
-    $('#summary-heading').textContent=recordsView?'Recordações.':esmaltesView?'Registro esmaltes.':medidasView?'Registro medidas.':'Resumo dos seus dias.';
-    $('#summary-subtitle').textContent=recordsView?'Abra um mês para ver os registros de cada semana.':esmaltesView?'Veja no calendário os esmaltes usados em cada dia.':medidasView?'Acompanhe peso, medidas corporais e observações ao longo do tempo.':'Veja quantos dias ainda têm rotinas ou tarefas pendentes.';
-    $('#summary-month-navigator').classList.toggle('hidden',recordsView||esmaltesView||medidasView);
-    if(recordsView)renderRecordacoes();else if(esmaltesView)renderEsmaltes();else if(medidasView)renderMedidas();else renderSummary();
+    $('#summary-heading').textContent=notesView?'Notas.':recordsView?'Recordações.':esmaltesView?'Registro esmaltes.':medidasView?'Registro medidas.':'Resumo dos seus dias.';
+    $('#summary-subtitle').textContent=notesView?'Abra um mês para ver as anotações de cada dia, semana e mês.':recordsView?'Abra um mês para ver os registros de cada semana.':esmaltesView?'Veja no calendário os esmaltes usados em cada dia.':medidasView?'Acompanhe peso, medidas corporais e observações ao longo do tempo.':'Veja quantos dias ainda têm rotinas ou tarefas pendentes.';
+    $('#summary-month-navigator').classList.toggle('hidden',notesView||recordsView||esmaltesView||medidasView);
+    if(notesView)renderNotas();else if(recordsView)renderRecordacoes();else if(esmaltesView)renderEsmaltes();else if(medidasView)renderMedidas();else renderSummary();
   }
 
     return {

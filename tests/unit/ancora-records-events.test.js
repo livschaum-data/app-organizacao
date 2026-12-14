@@ -23,6 +23,7 @@ function setup() {
   const tabs = [
     Object.assign(fakeElement(), { dataset: { summaryView: 'medidas' } }),
     Object.assign(fakeElement(), { dataset: { summaryView: 'esmaltes' } }),
+    Object.assign(fakeElement(), { dataset: { summaryView: 'notas' } }),
   ];
   const $$ = selector => selector === '.summary-tab' ? tabs : [];
   const state = {
@@ -89,6 +90,9 @@ test('bindRecordsEvents troca a aba do resumo', () => {
   tabs[0].onclick();
   assert.equal(state.summaryView, 'medidas');
   assert.equal(calls.workspace, 1);
+  tabs[2].onclick();
+  assert.equal(state.summaryView, 'notas');
+  assert.equal(calls.workspace, 2);
 });
 
 test('bindRecordsEvents navega pelos meses do resumo', () => {

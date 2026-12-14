@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v419';
+  const APP_VERSION = 'v420';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -492,7 +492,7 @@
   const summaryRender=window.AncoraSummaryRender.createSummaryRender({
     getSelectedSummaryMonth:()=>selectedSummaryMonth,
     getSelectedSummaryView:()=>selectedSummaryView,$,$$,isoToday,fmtDate,escapeHTML,weekDates,
-    dayStatus,renderRecordacoes:(...args)=>renderRecordacoes(...args),renderEsmaltes,renderMedidas,
+    dayStatus,renderRecordacoes:(...args)=>renderRecordacoes(...args),renderNotas:(...args)=>renderNotas(...args),renderEsmaltes,renderMedidas,
   });
   const {renderSummary,renderSummaryWorkspace}=summaryRender;
   let selectedDate = isoToday();
@@ -560,7 +560,7 @@
     recordTypeTargetLabel,recordCategoryTagHtml,recordDirectoryCardHtml,recordDirectoryGroups,
     normalizeRecordSearch,recordTypeMatchesSearch,renderRecordDirectory,recordLinkedEntries,
     recordLinkedCardHtml,recordLinkedSortValue,sortRecordLinkedItems,recordLinkedTableHtml,
-    recordLinkedMatchesSearch,renderRecordLinked,renderRecordacoes,renderRegistries,
+    recordLinkedMatchesSearch,renderRecordLinked,renderRecordacoes,renderNotas,renderRegistries,
   }=registries;
   const tasksRender=window.AncoraTasksRender.createTasksRender({
     getState:()=>state,getSelectedDate:()=>selectedDate,getTaskManageSort:()=>taskManageSort,
