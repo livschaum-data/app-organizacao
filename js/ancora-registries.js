@@ -370,8 +370,9 @@
       if(!record.monthText&&!record.weeks.length)continue;
       const year=record.monthKey.slice(0,4);if(!byYear.has(year))byYear.set(year,[]);byYear.get(year).push(record);
     }
-    if(!byYear.size){$(options.target).innerHTML=`<div class="empty-state"><span>✍</span><h3>${escapeHTML(options.emptyTitle)}</h3><p>${escapeHTML(options.emptyText)}</p></div>`;return;}
-    $(options.target).innerHTML=[...byYear.keys()].sort().reverse().map(year=>{
+    const target=$(options.target),openMonths=new Set($$('details.registry-month[open]',target).map(node=>node.dataset.registryMonth));
+    if(!byYear.size){target.innerHTML=`<div class="empty-state"><span>✍</span><h3>${escapeHTML(options.emptyTitle)}</h3><p>${escapeHTML(options.emptyText)}</p></div>`;return;}
+    target.innerHTML=[...byYear.keys()].sort().reverse().map(year=>{
       const records=byYear.get(year).sort((a,b)=>a.monthKey.localeCompare(b.monthKey));
       return `<section class="registry-year"><h2>${escapeHTML(year)}</h2>${records.map(record=>{
         record.weeks.sort((a,b)=>a.key.localeCompare(b.key));
@@ -383,7 +384,7 @@
           const days=(week.days||[]).slice().sort((a,b)=>a.key.localeCompare(b.key)).map(day=>`<article class="registry-day"><strong>${escapeHTML(fmtDate(day.key,{weekday:'short',day:'2-digit',month:'short'}))}</strong><p>${escapeHTML(day.text)}</p></article>`).join('');
           return `<article class="registry-week"><h4><span>${escapeHTML(weekRegistryLabel(week.key))}</span><span class="registry-week-number">Semana ${monthWeekNumber(weekDates(week.key)[3])}</span></h4>${week.text?`<p>${escapeHTML(week.text)}</p>`:''}${days?`<div class="registry-week-days">${days}</div>`:''}</article>`;
         }).join('');
-        return `<details class="registry-month"><summary><div class="registry-month-head">${head}</div>${monthText}</summary><div class="registry-weeks">${weeks}</div></details>`;
+        return `<details class="registry-month" data-registry-month="${escapeHTML(record.monthKey)}"${openMonths.has(record.monthKey)?' open':''}><summary><div class="registry-month-head">${head}</div>${monthText}</summary><div class="registry-weeks">${weeks}</div></details>`;
       }).join('')}</section>`;
     }).join('');
   }

@@ -1083,3 +1083,33 @@ test('histórico de projetos abre a tela de uma atividade', async ({ page }) => 
   await expect(page.locator('#project-activity-dialog')).toBeVisible();
   await expect(page.locator('#project-activity-name')).toHaveText(candidate.title);
 });
+
+test('notas e recordações mantêm o mês aberto após re-renderizar', async ({ page }) => {
+  await resetApp(page);
+  await updateState(page, `data => {
+    const now = new Date();
+    const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const date = month + '-15';
+    const stamp = now.toISOString();
+    data.monthNotes = { [month]: { text: 'Nota do mês para expandir', updatedAt: stamp } };
+    data.weekNotes = { [date]: { text: 'Nota da semana para expandir', updatedAt: stamp } };
+    data.monthRegistries = { [month]: { text: 'Registro do mês para expandir', updatedAt: stamp } };
+    data.weekRegistries = { [date]: { text: 'Registro da semana para expandir', updatedAt: stamp } };
+  }`);
+
+  await page.locator('[data-section="summary"]').click();
+  await page.locator('[data-summary-view="notas"]').click();
+  const notesMonth = page.locator('#notas-list details.registry-month').first();
+  await notesMonth.locator('summary').click();
+  await expect(notesMonth).toHaveJSProperty('open', true);
+
+  await page.locator('[data-summary-view="recordacoes"]').click();
+  const recordsMonth = page.locator('#recordacoes-list details.registry-month').first();
+  await recordsMonth.locator('summary').click();
+  await expect(recordsMonth).toHaveJSProperty('open', true);
+
+  await page.locator('[data-summary-view="notas"]').click();
+  await expect(page.locator('#notas-list details.registry-month').first()).toHaveJSProperty('open', true);
+  await page.locator('[data-summary-view="recordacoes"]').click();
+  await expect(page.locator('#recordacoes-list details.registry-month').first()).toHaveJSProperty('open', true);
+});
