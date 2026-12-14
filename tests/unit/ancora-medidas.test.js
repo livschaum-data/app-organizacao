@@ -177,6 +177,33 @@ test('medidasChartMarkup gera svg com pontos', () => {
   assert.match(html, /70/);
 });
 
+test('medidasChartMarkup compara cada peso com o registro anterior e o mais recente', () => {
+  const { api } = setup(baseState());
+  const points = [
+    { date: '2026-11-01', value: 73.5, item: { id: 'a', date: '2026-11-01', weightKg: 73.5 } },
+    { date: '2026-11-20', value: 72, item: { id: 'b', date: '2026-11-20', weightKg: 72 } },
+    { date: '2026-12-05', value: 70.5, item: { id: 'c', date: '2026-12-05', weightKg: 70.5 } },
+  ];
+  const html = api.medidasChartMarkup(points, { unit: 'kg', deltas: { latest: points[2].item } });
+  assert.match(html, /vs\. registro anterior: -1,5 kg/);
+  assert.match(html, /vs\. registro mais recente \(2026-12-05\): \+3 kg/);
+  assert.match(html, /vs\. registro mais recente \(2026-12-05\): \+1,5 kg/);
+  assert.equal((html.match(/vs\. registro mais recente/g) || []).length, 2);
+});
+
+test('medidasChartMarkup usa a média do mês anterior na média mensal', () => {
+  const { api } = setup(baseState());
+  const points = [
+    { date: '2026-11-15', value: 71.5, count: 2, month: '2026-11' },
+    { date: '2026-12-15', value: 70, count: 1, month: '2026-12' },
+  ];
+  const latest = { id: 'c', date: '2026-12-05', weightKg: 69.5 };
+  const html = api.medidasChartMarkup(points, { unit: 'kg', deltas: { latest, previousLabel: 'média do mês anterior' } });
+  assert.match(html, /vs\. média do mês anterior: -1,5 kg/);
+  assert.match(html, /vs\. registro mais recente \(2026-12-05\): \+2 kg/);
+  assert.match(html, /vs\. registro mais recente \(2026-12-05\): \+0,5 kg/);
+});
+
 test('medidasHistoricoMarkup agrupa por ano e expõe edição', () => {
   const { api } = setup(baseState());
   const html = api.medidasHistoricoMarkup([
