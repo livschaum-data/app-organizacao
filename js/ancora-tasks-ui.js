@@ -18,6 +18,7 @@
       taskPostponementHistory, renderTaskFocus, renderTasks, renderTaskReview, renderPlanner,
       renderWeekly, renderMonthly, renderTaskWeekly, renderTaskCalendar, renderSummary,
       saveLocal, toast, confirm, refreshColorPalettes, csvCell, render,
+      markOpenTasksNotDone, taskFrequencyLabel, blockStatusLabel, blockStatusOf,
     } = deps;
 
   function postponeTaskOccurrence(date,id){

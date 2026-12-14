@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v420';
+  const APP_VERSION = 'v421';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -1064,9 +1064,12 @@
     renderHabitDetail:(...args)=>renderHabitDetail(...args),
     habitConsistencyBadge:(...args)=>habitConsistencyBadge(...args),
     taskIsHabit,taskIsQuantityHabit,defaultHabitTarget,habitQuantityDailyTarget,habitMonthStats,
-    habitConsistencyStats,habitHistoryPercent,habitMonthDetail,actionAreaName,orderedActionAreas,
+    habitProgress,habitQuantityTargetLabel,habitConsistencyStats,habitHistoryPercent,habitMonthDetail,
+    openHabitDetail:(...args)=>openHabitDetail(...args),taskTypeIsHabit,
+    buildWeekdayOptions:(...args)=>buildWeekdayOptions(...args),recurringMonthValues,progressAverage,
+    actionAreaName,orderedActionAreas,
     areaNameKey,projectValue,progressLabel,projectStatusClass,statusIsFinal,shiftProgressMonth,
-    progressMonthKeyValue,progressMonthLabel,recurringTaskProgress,recurringWeightedValues,
+    progressMonthKeyValue,progressMonthLabel,recurringTaskProgress,recurringWeightedValues,progressResult,
     PROJECT_EXCLUDED_STATUSES,isStoredRecurringAutoValue,finalProgressResult,resolveCurrentProgress,
     resolveMonthProgress,resolveHistoryProgress,resolveProgress,taskProgress,projectProgress,
     projectTaskCalcResult,projectStatus,ownerEndDate,ownerStartDate,ownerStartPeriod,
@@ -1083,7 +1086,7 @@
     setProjectRecurrenceFilterSaved:value=>{projectRecurrenceFilterSaved=value;},
   });
   const {
-    projectList,projectAreaName,projectArea,projectAreaColor,progressOriginBadge,projectMonthStatusTag,projectStartLabel,projectEndLabel,taskMonthStatusTag,historyStatusOptions,recurringChartBarColor,captureProjectScroll,restoreProjectScroll,projectProgressForView,markProjectMonthClosed,projectMonthState,projectMonthManualProgress,closeProjectMonth,reopenProjectMonthHistory,progressInputValue,progressTrend,progressTrendMarkup,recurringGlobalBadge,progressToneClass,historyValueLabel,projectFrequencyLabel,projectPeriodLabel,projectColorForArea,renderProjectFilters,projectMatchesProgress,projectTaskTypeMatches,filteredProjects,projectTasksForView,projectTaskRow,projectCard,projectFocusOccurrences,projectFocusTaskRow,projectProgressExplanation,renderProjectFocus,projectNoteLabel,projectNotePreview,projectNoteSavedLabel,projectNotesSavedSummary,projectNoteMonths,renderProjectMonthNotes,saveProjectNotes,openProjectFocus,openProjectActivity,renderProjectActivity,projectListView,applyProjectHistoryDraft,projectHistoryRowTarget,startProjectHistoryRowEdit,saveProjectHistoryRow,cancelProjectHistoryRow,historyStatusColor,projectMonthNoteForChart,historyChartTooltip,projectChartPointDetails,bindHistoryChartTooltips,projectHistoryChart,openProjectMonthEditor,applyProjectMonthEdits,saveProjectMonthEdits,closeProjectMonthFromEditor,projectClosePreviewGroups,projectClosePreviewValue,projectClosePreviewResult,taskClosePreviewResult,closePreviewOriginBadge,showProjectClosePreview,confirmProjectClosePreview,historyEditorPeriods,renderHistoryEditor,readHistoryEditor,readStatusHistoryEditor,applyStatusHistoryEditor,projectHistoryRecordedPeriods,projectHistoryPeriodRange,projectHistoryAllView,updateProjectMonthControls,refreshProjectCardStatus,refreshTaskStatusRow,renderProjects,openProjectDialog,saveProject,deleteProject,updateProjectTaskProgressMode,updateProjectTaskRecurrence,updateProjectProgressMode,openProjectTaskDialog,saveProjectTask,deleteProjectTask,deleteProjectOccurrence,findProjectTask,openProjectOccurrence,saveProjectOccurrence,toggleProjectTask,moveProjectTask,projectRecurringEntries,projectOccurrenceEntriesForDate,projectOccurrenceCard,projectOccurrencePlannerRow,projectOccurrenceCompactChip,projectOccurrenceGroupItem,projectOccurrenceItems,projectOccurrenceFlags,recurringNextOccurrence,setProjectView,recurringView,ganttDateValue,ganttMonthStart,ganttMonthEnd,ganttDaysBetween,ganttProgress,scrollGanttToToday,projectGanttView,projectCalendarView,setProgressOriginBadge,decorateProjectProgressModes,decorateRecurringStatuses
+    projectList,projectAreaName,projectArea,projectAreaColor,progressOriginBadge,projectMonthStatusTag,projectStartLabel,projectEndLabel,taskMonthStatusTag,historyStatusOptions,recurringChartBarColor,captureProjectScroll,restoreProjectScroll,projectProgressForView,markProjectMonthClosed,projectMonthState,projectMonthManualProgress,closeProjectMonth,reopenProjectMonthHistory,progressInputValue,progressTrend,progressTrendMarkup,recurringGlobalBadge,progressToneClass,historyValueLabel,projectFrequencyLabel,projectPeriodLabel,projectColorForArea,renderProjectFilters,projectMatchesProgress,projectTaskTypeMatches,filteredProjects,projectTasksForView,projectTaskRow,projectCard,projectFocusOccurrences,projectFocusTaskRow,projectProgressExplanation,renderProjectFocus,projectNoteLabel,projectNotePreview,projectNoteSavedLabel,projectNotesSavedSummary,projectNoteMonths,renderProjectMonthNotes,saveProjectNotes,openProjectFocus,openProjectActivity,renderProjectActivity,projectListView,applyProjectHistoryDraft,projectHistoryRowTarget,startProjectHistoryRowEdit,saveProjectHistoryRow,cancelProjectHistoryRow,historyStatusColor,projectMonthNoteForChart,historyChartTooltip,projectChartPointDetails,bindHistoryChartTooltips,projectHistoryChart,projectChartChangeYear,openProjectMonthEditor,applyProjectMonthEdits,saveProjectMonthEdits,closeProjectMonthFromEditor,projectClosePreviewGroups,projectClosePreviewValue,projectClosePreviewResult,taskClosePreviewResult,closePreviewOriginBadge,showProjectClosePreview,confirmProjectClosePreview,historyEditorPeriods,renderHistoryEditor,readHistoryEditor,readStatusHistoryEditor,applyStatusHistoryEditor,projectHistoryRecordedPeriods,projectHistoryPeriodRange,projectHistoryAllView,updateProjectMonthControls,refreshProjectCardStatus,refreshTaskStatusRow,renderProjects,openProjectDialog,saveProject,deleteProject,updateProjectTaskProgressMode,updateProjectTaskRecurrence,updateProjectProgressMode,openProjectTaskDialog,saveProjectTask,deleteProjectTask,deleteProjectOccurrence,findProjectTask,openProjectOccurrence,saveProjectOccurrence,toggleProjectTask,moveProjectTask,projectRecurringEntries,projectOccurrenceEntriesForDate,projectOccurrenceCard,projectOccurrencePlannerRow,projectOccurrenceCompactChip,projectOccurrenceGroupItem,projectOccurrenceItems,projectOccurrenceFlags,recurringNextOccurrence,setProjectView,recurringView,ganttDateValue,ganttMonthStart,ganttMonthEnd,ganttDaysBetween,ganttProgress,scrollGanttToToday,projectGanttView,projectCalendarView,setProgressOriginBadge,decorateProjectProgressModes,decorateRecurringStatuses
   }=projects;
   const plannerRender=window.AncoraPlannerRender.createPlannerRender({
     getState:()=>state,getSelectedDate:()=>selectedDate,getSelectedWeekDate:()=>selectedWeekDate,
@@ -1171,7 +1174,8 @@
     taskIsVisibleOnDay,taskIsRegistered,taskAreaOptions,buildWeekdayOptions,
     taskPostponementHistory,renderTaskFocus,renderTasks,renderTaskReview,renderPlanner,
     renderWeekly,renderMonthly,renderTaskWeekly,renderTaskCalendar,renderSummary,saveLocal,
-    toast,confirm,refreshColorPalettes,csvCell,render,
+    toast,confirm,refreshColorPalettes,csvCell,render,markOpenTasksNotDone,taskFrequencyLabel,
+    blockStatusLabel,blockStatusOf,
   });
   const {
     postponeTaskOccurrence,undoPostponement,reviewTaskOccurrence,openTaskFocus,mutateTaskDay,
@@ -1222,10 +1226,7 @@
   function refreshCalendarDay(){return refreshCalendarDayImpl();}
   function taskStartLabel(task){const value=String(task?.startDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
   function taskEndLabel(task){const value=String(task?.endDate||'').slice(0,10);return value?fmtDate(value,{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
-  function isImportedRecurrenceNote(note){return /^historico carregado dos prints/i.test(String(note||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''));}
   function recurrenceNextDate(task){return projectTaskNextDate(task,isoToday());}
-  let projectChartSubject=null,projectChartTitle='',projectChartYear='';
-  let projectClosePreviewMonth='';
   function csvCell(value) { return `"${String(value??'').replace(/"/g,'""')}"`; }
   function toast(message) {
     const node=$('#toast'); node.textContent=message;node.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove('show'),3200);
@@ -1287,7 +1288,7 @@
     reviewTaskOccurrence,openTaskFocus,mutateTaskDay,taskIsConsultation,removeTaskFromDay,
     postponeTaskOccurrence,undoPostponement,openTaskDialog,saveTask,deleteTask,
     updateTaskFrequency,updateTaskKind,addTaskItemEditor,updateTaskItemOrderButtons,exportTaskCSV,
-    setSection,setTaskView,setSelectedDate,toast,openManageTasks,openTaskHistoryDates,
+    setSection,setTaskView,setSelectedDate,toast,openManageTasks,openTaskHistoryDates,shiftTaskWeek,
   });
   window.AncoraActionsEvents.bindActionsEvents({
     getSelectedActionWeekDate:()=>selectedActionWeekDate,
@@ -1357,7 +1358,8 @@
     openNewHabitDialog,commitHabitQuantity,openHabitDetail,toggleHabitDate,shiftProgressMonth,
     saveHabitQuantity,openProjects,collapsedRecurringTasks,collapsedProjectHistory,expandedProjectTasks,
     projectHistoryEditTargets,projectHistorySnapshots,projectNoteDirty,projectOpenNoteMonths,
-    projectExtraNoteMonths,
+    projectExtraNoteMonths,scrollGanttToToday,projectChartChangeYear,getActiveHabitId:()=>activeHabitId,
+    getActiveHabitProjectId:()=>activeHabitProjectId,
   });
   window.AncoraLeisureEvents.bindLeisureEvents({
     getState:()=>state,getLeisureView:()=>leisureView,setLeisureView:value=>{leisureView=value;},
@@ -1463,9 +1465,10 @@
     getSelectedDate:()=>selectedDate,$,$$,document,window,isoToday,
     shiftWeek,renderWeekly,renderMonthly,updateMultiSelect,closeMultiSelects,clearMultiSelect,
     renderActions,renderOccurrences,renderTaskReview,renderStudies,renderLeisure,renderTaskAnnual,
-    setSection,setTaskView,setSelectedDate,openActionsWeek,openFocusRoutine,openTaskFocus,
+    setSection,setTaskView,setSelectedDate,setView,openActionsWeek,openFocusRoutine,openTaskFocus,
     openActionFocus,openActionDialog,openLeisureFocus,openOccurrenceFocusFromElement,openTaskDialog,
     finishRoutineDay,finishTaskDay,exportCSV,refreshCalendarDay,updateTimelineNow,refreshFromCloud,
+    toggleAction,removeTaskFromDay,
     flushScheduledLocalSave,enhanceCollapsibleCategoryRows,enhanceAnnualMonthControls,
     decorateProjectProgressModes,decorateRecurringStatuses,annualHiddenMonths,monthWeekRange,
     openProjectOccurrence,setStorageNotice,collapsedCategoryRows,

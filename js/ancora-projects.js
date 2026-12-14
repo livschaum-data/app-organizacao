@@ -26,9 +26,11 @@
       saveLocal, scheduleLocalSave, renderPlanner, renderWeekly, renderMonthly, renderTaskWeekly,
       renderHabitsView, renderHabitDetail, habitConsistencyBadge, taskIsHabit,
       taskIsQuantityHabit, defaultHabitTarget, habitQuantityDailyTarget, habitMonthStats,
-      habitConsistencyStats, habitHistoryPercent, habitMonthDetail,
+      habitProgress, habitQuantityTargetLabel, habitConsistencyStats, habitHistoryPercent,
+      habitMonthDetail, openHabitDetail, taskTypeIsHabit, buildWeekdayOptions,
+      recurringMonthValues, progressAverage,
       actionAreaName, orderedActionAreas, areaNameKey, projectValue, progressLabel,
-      projectStatusClass, statusIsFinal, shiftProgressMonth, progressMonthKeyValue,
+      projectStatusClass, statusIsFinal, shiftProgressMonth, progressMonthKeyValue, progressResult,
       progressMonthLabel, recurringTaskProgress, recurringWeightedValues,
       PROJECT_EXCLUDED_STATUSES, isStoredRecurringAutoValue, finalProgressResult,
       resolveCurrentProgress, resolveMonthProgress, resolveHistoryProgress, resolveProgress,
@@ -51,6 +53,8 @@
     const projectScrollMemory = new Map();
     const HISTORY_STATUS_COLORS = {'concluida':'#2b812f','em-andamento':'#5b4bb7','stand-by':'#d98263','remodelada':'#96612c','descartada':'#8a4a40'};
     const PROJECT_OCCURRENCE_RESULT_LABELS = {realized:'Realizada',partial:'Parcial','not-realized':'Não realizada',skipped:'Ignorada',scheduled:'Pendente'};
+    let projectChartSubject=null,projectChartTitle='',projectChartYear='',projectClosePreviewMonth='';
+    function isImportedRecurrenceNote(note){return /^historico carregado dos prints/i.test(String(note||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''));}
 
   function projectList(){return getState().projects.filter(project=>!project.deleted);}
   function projectAreaName(project){return project?actionAreaName(project):'';}
@@ -325,7 +329,7 @@
     const dialog=$('#project-activity-dialog');if(!dialog)return;
     const{project,task}=findProjectTask(getActiveProjectTaskProjectId(),getActiveProjectTaskId());
     if(!project||!task||task.deleted){if(dialog.open)dialog.close();return;}
-    const monthKey=/^\d{4}-\d{2}$/.test(getSelectedProjectActivityMonth())?getSelectedProjectActivityMonth():(setSelectedProjectActivityMonth(isoToday().slice(0,7)),monthLabel=fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'}),monthState=projectMonthState(monthKey),monthCurrent=monthKey===isoToday().slice(0,7),futureMonth=monthKey>isoToday().slice(0,7),progressResult=resolveProgress(task,{mode:'month',monthKey}),progress=progressResult.value,status=taskStatusForMonth(task,monthKey),globalResult=resolveProgress(task,{mode:'current'}),recurring=Boolean(task.recurring),habit=taskIsHabit(task));
+    const monthKey=/^\d{4}-\d{2}$/.test(getSelectedProjectActivityMonth())?getSelectedProjectActivityMonth():(setSelectedProjectActivityMonth(isoToday().slice(0,7)),isoToday().slice(0,7)),monthLabel=fmtDate(`${monthKey}-01`,{month:'long',year:'numeric'}),monthState=projectMonthState(monthKey),monthCurrent=monthKey===isoToday().slice(0,7),futureMonth=monthKey>isoToday().slice(0,7),progressResult=resolveProgress(task,{mode:'month',monthKey}),progress=progressResult.value,status=taskStatusForMonth(task,monthKey),globalResult=resolveProgress(task,{mode:'current'}),recurring=Boolean(task.recurring),habit=taskIsHabit(task);
     $('#project-activity-eyebrow').textContent=`ATIVIDADE · ${project.title}`;
     $('#project-activity-icon').textContent=task.icon||'▰';
     $('#project-activity-name').textContent=task.title||'Atividade';
@@ -1052,6 +1056,7 @@
       projectChartPointDetails,
       bindHistoryChartTooltips,
       projectHistoryChart,
+      projectChartChangeYear(year){return projectHistoryChart(projectChartSubject,projectChartTitle,year);},
       openProjectMonthEditor,
       applyProjectMonthEdits,
       saveProjectMonthEdits,

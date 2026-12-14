@@ -22,7 +22,7 @@
       mutateTaskDay, taskIsConsultation, removeTaskFromDay, postponeTaskOccurrence,
       undoPostponement, openTaskDialog, saveTask, deleteTask, updateTaskFrequency, updateTaskKind,
       addTaskItemEditor, updateTaskItemOrderButtons, exportTaskCSV, setSection, setTaskView,
-      setSelectedDate, toast, openManageTasks, openTaskHistoryDates,
+      setSelectedDate, toast, openManageTasks, openTaskHistoryDates, shiftTaskWeek,
     } = deps;
 
   $('#task-week-prev').onclick=()=>shiftTaskWeek(-1);$('#task-week-next').onclick=()=>shiftTaskWeek(1);

@@ -1011,3 +1011,38 @@ test('lazer registra status, datas e episódios com calendário e histórico', a
   expect(season.status).toBe('done');
   expect(season.finishedAt).toBe(todayKey);
 });
+
+test('aba Progresso abre a tela de projetos que têm hábitos', async ({ page }) => {
+  await resetApp(page);
+  const state = await readState(page);
+  const project = state.projects.find(item => !item.deleted &&
+    (item.tasks || []).some(task => !task.deleted && (task.type === 'Hábito' || task.habitTracking)));
+  expect(project).toBeTruthy();
+
+  await page.locator('[data-section="projects"]').click();
+  await page.locator('[data-project-view="progress"]').click();
+  await page.locator(`#projects-content [data-open-project="${project.id}"]`).click();
+
+  await expect(page.locator('#project-focus-dialog')).toBeVisible();
+  await expect(page.locator('#project-focus-name')).toHaveText(project.title);
+});
+
+test('histórico de projetos abre a tela de uma atividade', async ({ page }) => {
+  await resetApp(page);
+  const state = await readState(page);
+  let candidate = null;
+  for (const project of state.projects.filter(item => !item.deleted)) {
+    const task = (project.tasks || []).find(item => !item.deleted && item.type !== 'Hábito' && !item.habitTracking);
+    if (task) { candidate = task; break; }
+  }
+  expect(candidate).toBeTruthy();
+
+  await page.locator('[data-section="projects"]').click();
+  await page.locator('[data-project-view="history"]').click();
+  const button = page.locator(`#projects-content [data-open-project-task="${candidate.id}"]`).first();
+  await button.scrollIntoViewIfNeeded();
+  await button.click();
+
+  await expect(page.locator('#project-activity-dialog')).toBeVisible();
+  await expect(page.locator('#project-activity-name')).toHaveText(candidate.title);
+});
