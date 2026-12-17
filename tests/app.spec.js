@@ -440,6 +440,82 @@ test('tarefas adiadas mostram o status no dia de destino', async ({ page }) => {
   await expect(page.locator('#task-week-grid')).toContainText('Realizado parcialmente');
 });
 
+test('passos parciais em ocorrência adiada para hoje mantêm o status pendente', async ({ page }) => {
+  await resetApp(page);
+  const now = new Date();
+  const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const target = iso(now);
+  const origin = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 3));
+  const shortTarget = `${target.slice(8, 10)}/${target.slice(5, 7)}`;
+  await updateState(page, `data => {
+    const stamp = new Date().toISOString();
+    const items = [
+      { id: 'step-1', label: 'Passo 1', description: '', active: true },
+      { id: 'step-2', label: 'Passo 2', description: '', active: true },
+    ];
+    const base = {
+      name: 'Tarefa com passos adiada', description: '', icon: '✓', color: '#6f9dc9', frequency: 'weekly',
+      weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: '2026-01-01', endDate: '', consultation: false, kind: 'regular',
+      scheduledTime: '', durationMinutes: 45, done: false, doneTouched: false, doneChangedAt: stamp, blockStatus: '',
+      reviewStatus: '', postponedTo: '', taskId: 'postpone-steps-task',
+      items: items.map(item => ({ ...item, done: false, touched: false, changedAt: stamp })),
+    };
+    data.tasks = (data.tasks || []).filter(task => task.id !== 'postpone-steps-task');
+    data.tasks.push({
+      id: 'postpone-steps-task', name: 'Tarefa com passos adiada', description: '', icon: '✓', color: '#6f9dc9',
+      frequency: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: '2026-01-01', endDate: '',
+      consultation: false, kind: 'regular', items, createdAt: '2026-01-01', updatedAt: stamp, deleted: false,
+    });
+    data.taskHistory = data.taskHistory || {};
+    data.taskHistory[${JSON.stringify(origin)}] = {
+      tasks: {
+        'postpone-steps-task': {
+          ...base, reviewStatus: 'postponed', postponedTo: ${JSON.stringify(target)}, doneTouched: true,
+          postponements: [{ from: ${JSON.stringify(origin)}, to: ${JSON.stringify(target)}, at: stamp }],
+        },
+      },
+      excludedTasks: {}, finalized: false, updatedAt: stamp,
+    };
+    data.taskHistory[${JSON.stringify(target)}] = {
+      tasks: {
+        'postpone-steps-task': {
+          ...base, doneTouched: true, reviewStatus: '', postponedTo: '',
+          manualOccurrence: true, originalDate: ${JSON.stringify(origin)},
+          postponements: [{ from: ${JSON.stringify(origin)}, to: ${JSON.stringify(target)}, at: stamp }],
+          items: [
+            { ...items[0], done: true, touched: true, changedAt: stamp },
+            { ...items[1], done: false, touched: false, changedAt: stamp },
+          ],
+        },
+      },
+      excludedTasks: {}, finalized: false, updatedAt: stamp,
+    };
+  }`);
+
+  await page.locator('[data-section="tasks"]').click();
+  await page.evaluate((date) => {
+    const input = document.querySelector('#task-date');
+    input.value = date;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, target);
+  await page.locator('[data-open-task="postpone-steps-task"]:visible').first().click();
+  await expect(page.locator('#task-focus-dialog')).toBeVisible();
+
+  const history = page.locator('#task-focus-history-list');
+  await expect(history).toContainText(`→ ${shortTarget} · Pendente`);
+  await expect(history).not.toContainText('Não realizada');
+  await expect(page.locator('#task-focus-steps input[data-task-item="step-1"]')).toBeChecked();
+
+  await page.locator('#task-focus-steps input[data-task-item="step-2"]').check();
+  await expect(history).toContainText(`→ ${shortTarget} · Concluída`);
+
+  await page.locator('#task-focus-steps input[data-task-item="step-2"]').uncheck();
+  await expect(history).toContainText(`→ ${shortTarget} · Pendente`);
+  await expect(history).not.toContainText('Não realizada');
+  const saved = await readState(page);
+  expect(saved.taskHistory[target].tasks['postpone-steps-task'].doneTouched).toBe(false);
+});
+
 test('calendário de projetos risca ocorrências realizadas, parciais, não realizadas e ignoradas', async ({ page }) => {
   await resetApp(page);
   await updateState(page, `data => {

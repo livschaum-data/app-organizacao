@@ -56,6 +56,33 @@ test('ensurePlannerData completa estado antigo e aplica defaults', () => {
   assert.equal(result.dailyViews.routines.view, 'primary');
 });
 
+test('ensurePlannerData reabre tarefa com passos parciais marcada como não realizada', () => {
+  const state = createState();
+  const data = {
+    version: 23,
+    routines: [], history: {},
+    taskHistory: {
+      '2026-12-17': {
+        finalized: false,
+        tasks: {
+          partial: { taskId: 'partial', done: false, doneTouched: true, reviewStatus: '', items: [{ done: true, touched: true }, { done: false, touched: false }] },
+          reviewed: { taskId: 'reviewed', done: false, doneTouched: true, reviewStatus: 'not-realized', items: [{ done: true, touched: true }] },
+        },
+      },
+      '2026-12-10': {
+        finalized: true,
+        tasks: {
+          closed: { taskId: 'closed', done: false, doneTouched: true, reviewStatus: '', items: [{ done: true, touched: true }] },
+        },
+      },
+    },
+  };
+  const result = state.ensurePlannerData(data);
+  assert.equal(result.taskHistory['2026-12-17'].tasks.partial.doneTouched, false);
+  assert.equal(result.taskHistory['2026-12-17'].tasks.reviewed.doneTouched, true);
+  assert.equal(result.taskHistory['2026-12-10'].tasks.closed.doneTouched, true);
+});
+
 test('ensurePlannerData define meta padrão de hábito', () => {
   const state = createState();
   const data = {

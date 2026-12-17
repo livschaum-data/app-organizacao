@@ -67,7 +67,14 @@
     mutateTaskDay(day=>{
       const task=day.tasks[getActiveTaskIdValue()],item=task?.items.find(entry=>entry.id===input.dataset.taskItem);if(!item||taskIsConsultation(task))return;
       item.done=input.checked;item.touched=true;item.changedAt=stamp();
-      if(task.kind!=='block'&&(task.items.every(entry=>entry.done)||!input.checked)){task.done=task.items.every(entry=>entry.done);task.doneTouched=true;task.doneChangedAt=stamp();}
+      if(task.kind!=='block'){
+        const allDone=task.items.length>0&&task.items.every(entry=>entry.done);
+        if(allDone||!input.checked||['completed','not-realized'].includes(task.reviewStatus)){
+          task.done=allDone;task.doneTouched=allDone;
+          if(!['postponed','canceled'].includes(task.reviewStatus))task.reviewStatus='';
+          task.doneChangedAt=stamp();
+        }
+      }
     });
   });
   $('#close-task-focus').onclick=()=>$('#task-focus-dialog').close();

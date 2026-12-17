@@ -283,6 +283,7 @@
     for(const anchor of makeAnchorSeed())if(!anchorIds.has(anchor.id))data.anchors.push(anchor);
     for(const anchor of data.anchors){if(!['none','day','week','month'].includes(anchor.scheduleType))anchor.scheduleType=anchor.scheduledMonths?.length?'month':anchor.monthWeeks?.length?'week':anchor.weekdays?.length?'day':'none';if(!Array.isArray(anchor.weekdays))anchor.weekdays=[];if(!Array.isArray(anchor.monthWeeks))anchor.monthWeeks=[];if(!Array.isArray(anchor.scheduledMonths))anchor.scheduledMonths=[];}
     upgradePostponementLinks(data);
+    normalizePartialStepCompletion(data);
     dedupeActionAreas(data);
     return data;
   }
@@ -294,6 +295,16 @@
       const entry={from:originDate,to:task.postponedTo,at:task.reviewChangedAt||task.doneChangedAt||''};
       add(task,entry);add(targetTask,entry);
       if(!targetTask.originalDate){targetTask.originalDate=originDate;targetTask.manualOccurrence=true;}
+    }
+  }
+  function normalizePartialStepCompletion(data){
+    for(const day of Object.values(data.taskHistory||{})){
+      if(!day||day.finalized)continue;
+      for(const task of Object.values(day.tasks||{})){
+        if(!task||task.kind==='block'||task.reviewStatus||task.done||task.doneTouched!==true)continue;
+        const items=Array.isArray(task.items)?task.items:[];
+        if(items.length&&items.some(item=>item.done===true||item.touched===true))task.doneTouched=false;
+      }
     }
   }
   function normalizeSeedItemIds(data) {
