@@ -171,7 +171,8 @@ Na tela de hábitos, a coluna **Mês** mostra a aderência do mês e a coluna **
 - O resumo mostra: **esperado mensal** (a meta do hábito), **esperado no mês** (prorrateado no mês atual ou em mês parcial), **marcadas**, **aderência** e **consistência 3m** até o mês selecionado. Em hábitos quantitativos, os cards viram **Meta**, **Esperado até momento**, **Registrado**, **Aderência** e **Consistência 3m**.
 - Dias até hoje em meses passados ficam editáveis para preenchimento retroativo. Dias futuros e anteriores ao início do hábito ficam bloqueados.
 - **Editar hábito** abre o formulário completo da atividade.
-- Em um mês de projeto já fechado, as marcações atualizam o hábito e a consistência, mas **não recalculam o snapshot do projeto**; a tela avisa isso.
+- Em um **mês de projeto fechado**, as marcações e os registros de quantidade do hábito ficam **bloqueados**. Para alterar, é preciso **reabrir o mês** na aba Progresso (Reabrir mês/Reabrir histórico).
+- Depois de reabrir, as marcações voltam a ser editáveis. Se o mês já tinha sido fechado antes, as alterações atualizam o hábito e a consistência, mas **não recalculam o snapshot do projeto**; a tela avisa isso.
 
 ### Descrição da atividade
 

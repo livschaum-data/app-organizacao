@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v428';
+  const APP_VERSION = 'v429';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -1105,7 +1105,7 @@
     leisureFinishedDate,leisureStartedDate,leisureEpisodeProgress,overdueTaskOccurrences,
     blockStatusOf,blockStatusLabel,overdueTaskOccurrencesInWeek,overdueTaskOccurrencesInMonth,overdueActions,
     occurrenceOverdueInstances,occurrenceAppearsOn,occurrenceVisibleOnDate,
-    occurrenceCompletedOn,activeHabits,habitDoneOn,habitProgress,taskIsQuantityHabit,
+    occurrenceCompletedOn,activeHabits,habitDoneOn,habitProgress,taskIsQuantityHabit,projectMonthClosed,
     habitQuantityAmount,habitAmountLabel,projectAreaColor,projectOccurrenceEntriesForDate,
     projectOccurrencePlannerRow,projectOccurrenceCard,resetPostponedOriginsCache,plannerDoneMark,
     anchorAreaLink,anchorPlanningCard,anchorTypeLink,taskWeekSnapshot,groupInWeeklyDays,

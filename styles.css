@@ -1663,3 +1663,6 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .storage-alert button{flex:none;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;padding:0 2px;border-radius:6px}
 .storage-alert button:focus-visible{outline:3px solid #be8790;outline-offset:2px}
 @media(max-width:600px){.storage-alert{margin:0 12px 14px;font-size:11px}}
+
+.habit-cell.is-locked,.habit-month-day.is-locked{opacity:.68;cursor:default}
+.habit-cell.is-locked:hover{transform:none;border-color:inherit}
