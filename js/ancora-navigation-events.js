@@ -112,7 +112,7 @@
   const projectProgressObserver=Observer?new Observer(()=>{projectProgressObserver.disconnect();decorateProjectProgressModes();decorateRecurringStatuses();projectProgressObserver.observe($('#projects-content'),{childList:true,subtree:true});}):{observe(){},disconnect(){}};projectProgressObserver.observe($('#projects-content'),{childList:true,subtree:true});
   document.addEventListener('click',event=>{const button=event.target.closest('.annual-month-toggle');if(!button)return;event.preventDefault();event.stopPropagation();const view=button.dataset.annualMonthView,key=button.dataset.toggleAnnualMonth;annualHiddenMonths[view]?.has(key)?annualHiddenMonths[view].delete(key):annualHiddenMonths[view]?.add(key);enhanceAnnualMonthControls();});
   $('#anchor-month-grid').addEventListener('click',event=>{const header=event.target.closest('.monthly-week');if(!header)return;const match=header.className.match(/monthly-week-(\d+)/);if(!match)return;const [start]=monthWeekRange(getSelectedAnchorMonth(),Number(match[1]));setSelectedAnchorWeekDate(anchorDateKey(start));document.querySelector('.anchor-tab[data-anchor-view="week"]')?.click();});
-  document.addEventListener('dragstart',event=>{const card=event.target.closest('[data-drag-occurrence]');if(card)window.__occurrenceDragDate=card.dataset.occurrenceDate||'';});
+  document.addEventListener('dragstart',event=>{const card=event.target.closest('[data-drag-occurrence]');if(card)window.__occurrenceDragDate=card.dataset.occurrenceStart||card.dataset.occurrenceDate||'';});
   document.addEventListener('dragend',()=>{window.__occurrenceDragDate='';});
   document.addEventListener('click',event=>{
     const card=event.target.closest('[data-app-project-occurrence]');if(!card)return;

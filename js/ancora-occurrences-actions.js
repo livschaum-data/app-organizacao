@@ -13,8 +13,21 @@
       getState, getSelectedDate, getSelectedOccurrenceMonth, setSelectedOccurrenceMonth,
       getOccurrenceDragDate, $, $$, isoToday, stamp, uid, WEEKDAYS, MONTH_WEEK_OPTIONS,
       monthWeekLabel, occurrenceAfterCompletionDue, occurrenceCompletedKeys,
+      occurrenceCycleStart, occurrenceCycleInstance, occurrenceCycleDefaultRange,
       saveLocal, renderOccurrences, renderPlanner, renderWeekly, toast, refreshColorPalettes,
     } = deps;
+
+  const ISO_DATE=/^\d{4}-\d{2}-\d{2}$/;
+  function shiftIsoDate(date,days){const cursor=new Date(`${date}T12:00:00`);cursor.setDate(cursor.getDate()+Number(days||0));return `${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,'0')}-${String(cursor.getDate()).padStart(2,'0')}`;}
+  function cycleSpanDays(start,end){return Math.max(0,Math.round((new Date(`${end}T12:00:00`)-new Date(`${start}T12:00:00`))/86400000));}
+  function applyOccurrenceCycleDates(item,fromKey,start,end){
+    if(!Array.isArray(item.dateExceptions))item.dateExceptions=[];
+    const defaults=occurrenceCycleDefaultRange(item,fromKey);
+    const unchanged=start===defaults.start&&end===defaults.end;
+    item.dateExceptions=item.dateExceptions.filter(exception=>exception.from!==fromKey);
+    if(!unchanged)item.dateExceptions.push({from:fromKey,to:start,end});
+    return !unchanged;
+  }
 
   function occurrenceInstanceToggle(id,key){
     const item=getState().occurrences.find(entry=>entry.id===id&&!entry.deleted);
@@ -36,7 +49,14 @@
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
     const item=getState().occurrences.find(entry=>entry.id===id&&!entry.deleted);if(!item)return;
     if(item.schedule==='month'){item.schedule='date';item.scheduledDate=date;item.scheduledMonth='';item.week=null;item.scheduledEndDate='';item.updatedAt=stamp();setSelectedOccurrenceMonth(date.slice(0,7));saveLocal();renderOccurrences();renderPlanner();toast('Acontecimento recebeu uma data específica.');return;}
-    if(item.schedule==='recurrence'&&fromDate){if(!Array.isArray(item.dateExceptions))item.dateExceptions=[];item.dateExceptions=item.dateExceptions.filter(exception=>exception.from!==fromDate);item.dateExceptions.push({from:fromDate,to:date});item.updatedAt=stamp();setSelectedOccurrenceMonth(date.slice(0,7));saveLocal();renderOccurrences();renderPlanner();toast('Data desta ocorrência ajustada.');return;}
+    if(item.schedule==='recurrence'&&fromDate){
+      if(item.type==='cycle'){
+        const fromKey=occurrenceCycleStart(item,fromDate)||fromDate,current=occurrenceCycleInstance(item,fromKey),span=cycleSpanDays(current.start,current.end);
+        applyOccurrenceCycleDates(item,fromKey,date,shiftIsoDate(date,span));
+        item.updatedAt=stamp();setSelectedOccurrenceMonth(date.slice(0,7));saveLocal();renderOccurrences();renderPlanner();renderWeekly();toast('Datas desta ocorrência ajustadas.');return;
+      }
+      if(!Array.isArray(item.dateExceptions))item.dateExceptions=[];item.dateExceptions=item.dateExceptions.filter(exception=>exception.from!==fromDate);item.dateExceptions.push({from:fromDate,to:date});item.updatedAt=stamp();setSelectedOccurrenceMonth(date.slice(0,7));saveLocal();renderOccurrences();renderPlanner();toast('Data desta ocorrência ajustada.');return;
+    }
     if(item.schedule!=='date'||!item.scheduledDate)return;
     const start=new Date(`${item.scheduledDate}T12:00:00`),end=item.scheduledEndDate?new Date(`${item.scheduledEndDate}T12:00:00`):start,duration=Math.max(0,Math.round((end-start)/86400000));
     const next=new Date(`${date}T12:00:00`);next.setDate(next.getDate()+duration);
@@ -77,6 +97,24 @@
     const index=getState().occurrences.findIndex(item=>item.id===id);if(index<0)getState().occurrences.push(next);else getState().occurrences[index]=next;
     setSelectedOccurrenceMonth((schedule==='date'?`${getSelectedOccurrenceMonth().slice(0,4)}-${scheduledDate.slice(5,7)}`:schedule==='month'?scheduledMonth:schedule==='recurrence'&&recurrenceScheduledDate?recurrenceScheduledDate.slice(0,7):getSelectedOccurrenceMonth()));saveLocal();$('#occurrence-dialog').close();renderOccurrences();renderPlanner();toast('Acontecimento salvo.');
   }
+  function setOccurrenceCycleDates(id,fromKey,start,end){
+    const item=getState().occurrences.find(entry=>entry.id===id&&!entry.deleted);
+    if(!item||item.type!=='cycle'||item.schedule!=='recurrence'||!fromKey)return false;
+    if(!ISO_DATE.test(start)||!ISO_DATE.test(end)){toast('Informe as duas datas da ocorrência.');return false;}
+    if(end<start){toast('A data final deve ser igual ou posterior à data inicial.');return false;}
+    const changed=applyOccurrenceCycleDates(item,fromKey,start,end);
+    item.updatedAt=stamp();saveLocal();renderOccurrences();renderPlanner();renderWeekly();
+    toast(changed?'Datas desta ocorrência ajustadas.':'Datas padrão desta ocorrência restauradas.');
+    return true;
+  }
+  function resetOccurrenceCycleDates(id,fromKey){
+    const item=getState().occurrences.find(entry=>entry.id===id&&!entry.deleted);
+    if(!item||!fromKey)return false;
+    item.dateExceptions=(item.dateExceptions||[]).filter(exception=>exception.from!==fromKey);
+    item.updatedAt=stamp();saveLocal();renderOccurrences();renderPlanner();renderWeekly();
+    toast('Datas padrão desta ocorrência restauradas.');
+    return true;
+  }
   function deleteOccurrence(){
     const item=getState().occurrences.find(entry=>entry.id===$('#occurrence-id').value&&!entry.deleted);if(!item)return;if(!confirm(`Excluir o acontecimento “${item.title}”?`))return;
     item.deleted=true;item.updatedAt=stamp();saveLocal();$('#occurrence-dialog').close();renderOccurrences();renderPlanner();toast('Acontecimento excluído.');
@@ -89,6 +127,8 @@
       updateOccurrenceForm,
       openOccurrenceDialog,
       saveOccurrence,
+      setOccurrenceCycleDates,
+      resetOccurrenceCycleDates,
       deleteOccurrence,
     };
   }

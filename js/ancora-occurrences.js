@@ -18,6 +18,52 @@
   function occurrenceCompletedKeys(item){return Array.isArray(item.completedDates)?item.completedDates:[];}
   function occurrenceInstanceCompleted(item,key){return Boolean(key)&&occurrenceCompletedKeys(item).includes(key);}
   function occurrenceCompletedOn(item,date){return occurrenceInstanceCompleted(item,occurrenceInstanceKey(item,date));}
+  const DATE_KEY=/^\d{4}-\d{2}-\d{2}$/;
+  function occurrenceIsDateKey(value){return DATE_KEY.test(String(value||''));}
+  function occurrenceShiftDateKey(date,days){const cursor=safeDate(date);cursor.setDate(cursor.getDate()+Number(days||0));return isoDateKey(cursor);}
+  function occurrenceCycleDuration(item){
+    if(item.type!=='cycle'||!occurrenceIsDateKey(item.scheduledDate)||!occurrenceIsDateKey(item.scheduledEndDate)||item.scheduledEndDate<=item.scheduledDate)return 0;
+    return Math.max(0,Math.round((safeDate(item.scheduledEndDate)-safeDate(item.scheduledDate))/86400000));
+  }
+  function occurrenceDateExceptions(item){
+    return (Array.isArray(item.dateExceptions)?item.dateExceptions:[]).filter(exception=>exception&&occurrenceIsDateKey(exception.from)&&occurrenceIsDateKey(exception.to));
+  }
+  function occurrenceCycleException(item,from){return occurrenceDateExceptions(item).find(exception=>exception.from===from)||null;}
+  function occurrenceCycleDefaultRange(item,from){return {key:from,start:from,end:occurrenceShiftDateKey(from,occurrenceCycleDuration(item)),overridden:false};}
+  function occurrenceCycleInstance(item,from){
+    const fallback=occurrenceCycleDefaultRange(item,from),exception=occurrenceCycleException(item,from);
+    if(!exception)return fallback;
+    const start=exception.to,end=occurrenceIsDateKey(exception.end)&&exception.end>=start?exception.end:occurrenceShiftDateKey(start,occurrenceCycleDuration(item));
+    return {key:from,start,end,overridden:true};
+  }
+  function occurrenceCycleInstanceForDate(item,date){
+    if(item.type!=='cycle'||!occurrenceIsDateKey(date))return null;
+    for(const exception of occurrenceDateExceptions(item)){
+      const instance=occurrenceCycleInstance(item,exception.from);
+      if(date>=instance.start&&date<=instance.end)return instance;
+    }
+    const duration=occurrenceCycleDuration(item);
+    for(let offset=0;offset<=duration;offset++){
+      const candidate=occurrenceShiftDateKey(date,-offset);
+      if(!occurrenceRecurrenceStartsOn(item,candidate)||occurrenceCycleException(item,candidate))continue;
+      const instance=occurrenceCycleInstance(item,candidate);
+      if(date>=instance.start&&date<=instance.end)return instance;
+    }
+    return null;
+  }
+  function occurrenceCycleInstancesInRange(item,rangeStart,rangeEnd){
+    if(item.type!=='cycle'||!occurrenceIsDateKey(rangeStart)||!occurrenceIsDateKey(rangeEnd)||rangeEnd<rangeStart)return [];
+    const duration=occurrenceCycleDuration(item),instances=new Map(),exceptions=occurrenceDateExceptions(item);
+    const add=instance=>{if(instance.end<rangeStart||instance.start>rangeEnd)return;const current=instances.get(instance.key);if(!current||(instance.overridden&&!current.overridden))instances.set(instance.key,instance);};
+    for(const exception of exceptions)add(occurrenceCycleInstance(item,exception.from));
+    const overridden=new Set(exceptions.map(exception=>exception.from)),scanStart=occurrenceShiftDateKey(rangeStart,-duration);
+    for(let cursor=safeDate(scanStart),end=safeDate(rangeEnd);cursor<=end;cursor.setDate(cursor.getDate()+1)){
+      const key=isoDateKey(cursor);
+      if(overridden.has(key)||instances.has(key)||!occurrenceRecurrenceStartsOn(item,key))continue;
+      add(occurrenceCycleInstance(item,key));
+    }
+    return [...instances.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.key.localeCompare(b.key));
+  }
   function occurrenceAfterCompletionDue(item){
     const history=(item.completionHistory||[]).filter(Boolean).sort(),last=history[history.length-1];
     if(!last&&!item.scheduledDate)return '';
@@ -59,12 +105,8 @@
   }
   function occurrenceCycleStart(item,date){
     if(item.type!=='cycle'||!date)return date;
-    const duration=item.scheduledDate&&item.scheduledEndDate&&item.scheduledEndDate>item.scheduledDate?Math.round((safeDate(item.scheduledEndDate)-safeDate(item.scheduledDate))/86400000):0;
-    for(let offset=0;offset<=duration;offset++){
-      const candidate=safeDate(date);candidate.setDate(candidate.getDate()-offset);const key=isoDateKey(candidate);
-      if(occurrenceRecurrenceStartsOn(item,key))return key;
-    }
-    return date;
+    const instance=occurrenceCycleInstanceForDate(item,date);
+    return instance?instance.key:date;
   }
   function occurrenceInstanceKey(item,date=''){
     if(item.type==='birthday'){
@@ -91,6 +133,10 @@
   }
   function occurrenceLatestScheduledKey(item,referenceDate=isoToday()){
     const floor=safeDate(referenceDate);floor.setDate(floor.getDate()-366);
+    if(item.type==='cycle'&&item.schedule==='recurrence'){
+      const instances=occurrenceCycleInstancesInRange(item,isoDateKey(floor),referenceDate).filter(instance=>instance.start<=referenceDate);
+      return instances.length?instances[instances.length-1].key:'';
+    }
     for(let cursor=safeDate(referenceDate);cursor>=floor;cursor.setDate(cursor.getDate()-1)){
       const key=isoDateKey(cursor);if(occurrenceIsScheduled(item,key))return item.type==='cycle'?occurrenceCycleStart(item,key):key;
     }
@@ -121,7 +167,8 @@
     const key=occurrenceListKey(item);
     if(!key)return 'neutral';
     if(occurrenceInstanceCompleted(item,key))return 'completed';
-    if(occurrenceKeyIsFuture(key))return 'neutral';
+    const statusDate=item.type==='cycle'&&item.schedule==='recurrence'?occurrenceCycleInstance(item,key).start:key;
+    if(occurrenceKeyIsFuture(statusDate))return 'neutral';
     return 'pending';
   }
   function occurrenceFrequencyLabel(item){
@@ -171,9 +218,14 @@
         return '';
       }
       const limit=safeDate(today);limit.setDate(limit.getDate()+366);
+      if(item.type==='cycle'){
+        const instances=occurrenceCycleInstancesInRange(item,today,isoDateKey(limit));
+        const next=instances.find(instance=>instance.start>=today);
+        return next?next.start:'';
+      }
       for(let cursor=safeDate(today);cursor<=limit;cursor.setDate(cursor.getDate()+1)){
         const date=isoDateKey(cursor);
-        if(item.type==='cycle'?occurrenceRecurrenceStartsOn(item,date):occurrenceIsScheduled(item,date))return date;
+        if(occurrenceIsScheduled(item,date))return date;
       }
     }
     return '';
@@ -218,15 +270,20 @@
         }
         return oldest;
       }
+      if(item.type==='cycle'){
+        const floor=safeDate(today);floor.setFullYear(floor.getFullYear()-5);
+        const start=item.startDate?safeDate(item.startDate):(item.scheduledDate?safeDate(item.scheduledDate):new Date(floor.getTime()));
+        const instances=occurrenceCycleInstancesInRange(item,isoDateKey(start<floor?floor:start),today);
+        const pending=instances.find(instance=>instance.start<today&&!completed(instance.key));
+        return pending?pending.start:'';
+      }
       const floor=safeDate(today);floor.setFullYear(floor.getFullYear()-5);
       const start=item.startDate?safeDate(item.startDate):(item.scheduledDate?safeDate(item.scheduledDate):new Date(floor.getTime()));
       const cursor=start<floor?new Date(floor.getTime()):start,end=safeDate(today);
       for(;cursor<end;cursor.setDate(cursor.getDate()+1)){
         const date=isoDateKey(cursor);
         if(!occurrenceIsScheduled(item,date))continue;
-        if(item.type==='cycle'&&!occurrenceRecurrenceStartsOn(item,date))continue;
-        const key=item.type==='cycle'?occurrenceCycleStart(item,date):date;
-        if(!completed(key))consider(key);
+        if(!completed(date))consider(date);
       }
     }
     return oldest;
@@ -269,6 +326,17 @@
           if(key<cutoff&&occurrenceAnnualDateAllowed(item,key)&&!occurrenceInstanceCompleted(item,key))push(item,key,key);
           continue;
         }
+        if(item.type==='cycle'){
+          const windowDays=Math.max(84,(Number(item.intervalDays)||1)*2);
+          const floor=safeDate(cutoff);floor.setDate(floor.getDate()-windowDays);
+          const start=item.startDate?safeDate(item.startDate):new Date(floor.getTime());
+          const instances=occurrenceCycleInstancesInRange(item,isoDateKey(start<floor?floor:start),cutoff);
+          for(const instance of instances){
+            if(instance.start>=cutoff||occurrenceInstanceCompleted(item,instance.key))continue;
+            push(item,instance.key,instance.start);
+          }
+          continue;
+        }
         const windowDays=item.recurrenceMode==='after-date'?Math.max(84,(Number(item.intervalDays)||1)*2):84;
         const floor=safeDate(cutoff);floor.setDate(floor.getDate()-windowDays);
         const start=item.startDate?safeDate(item.startDate):new Date(floor.getTime());
@@ -276,7 +344,6 @@
         for(;cursor<end;cursor.setDate(cursor.getDate()+1)){
           const key=isoDateKey(cursor);
           if(!occurrenceIsScheduled(item,key))continue;
-          if(item.type==='cycle'&&!occurrenceRecurrenceStartsOn(item,key))continue;
           if(!occurrenceInstanceCompleted(item,key))push(item,key,key);
         }
       }
@@ -287,7 +354,7 @@
     const period=getReviewPeriod(),today=isoToday(),end=safeDate(today);end.setDate(end.getDate()-1);
     let start;
     if(period==='all'){
-      const candidates=getState().occurrences.flatMap(item=>[item.scheduledDate,item.scheduledEndDate,item.startDate,item.endDate,(item.createdAt||'').slice(0,10),...(item.completionHistory||[])]).filter(Boolean).sort();
+      const candidates=getState().occurrences.flatMap(item=>[item.scheduledDate,item.scheduledEndDate,item.startDate,item.endDate,(item.createdAt||'').slice(0,10),...(item.completionHistory||[]),...(item.dateExceptions||[]).flatMap(exception=>[exception?.from,exception?.to,exception?.end])]).filter(Boolean).sort();
       start=safeDate(candidates[0]||today);
       const floor=new Date(end);floor.setFullYear(floor.getFullYear()-5);if(start<floor)start=floor;
     }else{start=new Date(end);start.setDate(start.getDate()-(Number(period)||90)+1);}
@@ -335,12 +402,17 @@
           }
           continue;
         }
+        if(item.type==='cycle'){
+          for(const instance of occurrenceCycleInstancesInRange(item,start,end)){
+            push(item,instance.key,instance.start,statusOf(instance.key),instance.end!==instance.start?{endDate:instance.end}:{});
+          }
+          continue;
+        }
         const endDate=safeDate(end),cursor=safeDate(start);
         if(item.startDate){const itemStart=safeDate(item.startDate);if(itemStart>cursor)cursor.setTime(itemStart.getTime());}
         for(;cursor<=endDate;cursor.setDate(cursor.getDate()+1)){
           const date=isoDateKey(cursor);
           if(!occurrenceIsScheduled(item,date))continue;
-          if(item.type==='cycle'&&!occurrenceRecurrenceStartsOn(item,date))continue;
           push(item,date,date,statusOf(date));
         }
       }
@@ -362,6 +434,7 @@
   }
   function occurrenceIsScheduled(item,date){
     if(item.deleted)return false;
+    if(item.type==='cycle'&&item.schedule==='recurrence')return Boolean(occurrenceCycleInstanceForDate(item,date));
     if(item.schedule==='recurrence'&&item.startDate&&date<item.startDate)return false;
     if(item.schedule==='recurrence'&&item.endDate&&date>item.endDate)return false;
     if((item.dateExceptions||[]).some(exception=>exception.to===date))return true;
@@ -370,11 +443,7 @@
     if(item.schedule==='date')return Boolean(item.scheduledDate)&&date>=item.scheduledDate&&date<=(item.scheduledEndDate||item.scheduledDate);
     if(item.schedule==='month')return Boolean(item.week)&&item.scheduledMonth===monthWeekPeriod(date).monthKey&&monthWeekMatches(item.week,date);
     if(item.schedule!=='recurrence'||!['reminder','cycle'].includes(item.type))return false;
-    if(occurrenceRecurrenceStartsOn(item,date))return true;
-    if(item.type!=='cycle'||!item.scheduledDate||!item.scheduledEndDate||item.scheduledEndDate<=item.scheduledDate)return false;
-    const duration=Math.round((safeDate(item.scheduledEndDate)-safeDate(item.scheduledDate))/86400000);
-    for(let offset=1;offset<=duration;offset++){const candidate=safeDate(date);candidate.setDate(candidate.getDate()-offset);const key=`${candidate.getFullYear()}-${String(candidate.getMonth()+1).padStart(2,'0')}-${String(candidate.getDate()).padStart(2,'0')}`;if(occurrenceRecurrenceStartsOn(item,key))return true;}
-    return false;
+    return occurrenceRecurrenceStartsOn(item,date);
   }
   function occurrenceDatesInMonth(item,monthKey){
     const [year,month]=monthKey.split('-').map(Number),length=new Date(year,month,0).getDate(),dates=[];
@@ -415,6 +484,10 @@
       occurrenceVisibleOnDate,
       occurrenceVisibleInMonth,
       occurrenceCycleStart,
+      occurrenceCycleDuration,
+      occurrenceCycleInstance,
+      occurrenceCycleDefaultRange,
+      occurrenceCycleInstancesInRange,
       occurrenceInstanceKey,
       occurrenceCardKey,
       occurrenceLatestScheduledKey,

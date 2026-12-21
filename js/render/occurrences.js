@@ -19,6 +19,7 @@
       occurrenceViewDatesInMonth, occurrenceVisibleOnDate, occurrenceAppearsOn,
       occurrenceAnnualDateAllowed, occurrenceLeadDays, occurrenceStatusKind,
       occurrenceListKey, occurrenceNextDate, occurrenceOldestPendingDate,
+      occurrenceCycleInstance, occurrenceCycleInstancesInRange,
     } = deps;
 
   function occurrenceFocusKey(item,date=''){
@@ -46,10 +47,12 @@
     const item=getState().occurrences.find(entry=>entry.id===getActiveOccurrenceId()&&!entry.deleted);
     if(!item){$('#occurrence-focus-dialog').close();return;}
     const kind=OCCURRENCE_TYPES[item.type]||OCCURRENCE_TYPES.reminder,key=getActiveOccurrenceKey()||occurrenceFocusKey(item,getActiveOccurrenceDate()||''),completed=Boolean(key)&&occurrenceInstanceCompleted(item,key),markable=!item.consultative&&Boolean(key),monthLabel=occurrenceFocusMonthLabel(item,key);
+    const cycleInstance=item.type==='cycle'&&item.schedule==='recurrence'&&key&&typeof occurrenceCycleInstance==='function'?occurrenceCycleInstance(item,key):null;
     const birthdayDate=item.type==='birthday'?(getActiveOccurrenceDate()?occurrenceBirthdayForDate(item,getActiveOccurrenceDate()):key):'';
-    const displayDate=birthdayDate||(getActiveOccurrenceDate()&&/^\d{4}-\d{2}-\d{2}$/.test(getActiveOccurrenceDate())?getActiveOccurrenceDate():(/^\d{4}-\d{2}-\d{2}$/.test(key)?key:''));
+    const displayDate=cycleInstance?cycleInstance.start:birthdayDate||(getActiveOccurrenceDate()&&/^\d{4}-\d{2}-\d{2}$/.test(getActiveOccurrenceDate())?getActiveOccurrenceDate():(/^\d{4}-\d{2}-\d{2}$/.test(key)?key:''));
     const eyebrow=displayDate?fmtDate(displayDate).toLocaleUpperCase('pt-BR'):monthLabel?monthLabel.toLocaleUpperCase('pt-BR'):kind.label.toLocaleUpperCase('pt-BR');
-    const statusClass=item.consultative?'consultative':completed?'done':markable?(occurrenceKeyIsFuture(key)?'neutral':'pending'):'neutral',statusLabel=item.consultative?'Consultivo':completed?'Concluído':markable?(occurrenceKeyIsFuture(key)?'—':'Pendente'):'—',scheduleLabel=occurrenceFocusScheduleLabel(item);
+    const statusDate=cycleInstance?cycleInstance.start:key;
+    const statusClass=item.consultative?'consultative':completed?'done':markable?(occurrenceKeyIsFuture(statusDate)?'neutral':'pending'):'neutral',statusLabel=item.consultative?'Consultivo':completed?'Concluído':markable?(occurrenceKeyIsFuture(statusDate)?'—':'Pendente'):'—',scheduleLabel=occurrenceFocusScheduleLabel(item);
     $('#occurrence-focus-dialog').style.setProperty('--routine-color',item.color||'#5DFF5D');
     $('#occurrence-focus-date').textContent=eyebrow;
     $('#occurrence-focus-icon').textContent=item.icon||kind.icon;
@@ -57,9 +60,19 @@
     $('#occurrence-focus-count').textContent=`${kind.label} · ${scheduleLabel}${item.consultative?' · Consultivo':''}`;
     $('#occurrence-focus-description').textContent=item.description||'';
     $('#occurrence-focus-description-section').classList.toggle('hidden',!item.description);
-    const dataText=displayDate?fmtDate(displayDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):monthLabel||scheduleLabel;
+    const dataText=cycleInstance?`${fmtDate(cycleInstance.start,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${cycleInstance.end!==cycleInstance.start?` a ${fmtDate(cycleInstance.end,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`:''}`:displayDate?fmtDate(displayDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):monthLabel||scheduleLabel;
     const rows=[['Tipo',escapeHTML(kind.label)],[item.schedule==='recurrence'?'Frequência':'Agendamento',escapeHTML(scheduleLabel)],['Data',escapeHTML(dataText)],['Situação',`<span class="occurrence-status is-${statusClass}">${escapeHTML(statusLabel)}</span>`],['Criado em',item.createdAt?escapeHTML(fmtDate(item.createdAt,{day:'2-digit',month:'2-digit',year:'numeric'})):'—']];
     $('#occurrence-focus-details').innerHTML=rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    const cycleSection=$('#occurrence-focus-cycle-dates');
+    if(cycleSection){
+      cycleSection.classList.toggle('hidden',!cycleInstance);
+      if(cycleInstance){
+        $('#occurrence-focus-cycle-start').value=cycleInstance.start;
+        $('#occurrence-focus-cycle-end').value=cycleInstance.end;
+        $('#occurrence-focus-cycle-reset').classList.toggle('hidden',!cycleInstance.overridden);
+        $('#occurrence-focus-cycle-hint').textContent=cycleInstance.overridden?'Esta ocorrência está com datas próprias. As demais seguem a recorrência do ciclo.':'Ajuste as datas apenas desta ocorrência. As demais seguem a recorrência do ciclo.';
+      }
+    }
     $('#occurrence-focus-completion').classList.toggle('hidden',!markable);
     $('#occurrence-focus-complete').checked=completed;
     const hint=item.consultative?'Acontecimento consultivo: apenas aparece conforme a recorrência, sem marcação de conclusão.':item.schedule==='recurrence'&&item.recurrenceMode==='after-completion'?'A próxima ocorrência será calculada a partir da data de conclusão.':!markable?'Sem ocorrência pendente para concluir.':'';
@@ -91,7 +104,8 @@
       return `<details class="task-review-task-group" open><summary><span class="task-review-icon">${escapeHTML(primary.icon||kind.icon)}</span><span class="task-review-task-title"><strong>${escapeHTML(group.title)}</strong><small>${escapeHTML(detail)}</small></span><span class="task-review-task-counts">${counts}</span></summary><div class="task-review-occurrences">${entries.map(entry=>{
         const entryKind=OCCURRENCE_TYPES[entry.item.type]||OCCURRENCE_TYPES.reminder,recordHint=records.length>1?`<small>${escapeHTML(entryKind.label)} · ${escapeHTML(occurrenceFocusScheduleLabel(entry.item))}</small>`:'';
         const actions=entry.status==='pending'?`<button type="button" data-review-occurrence-action="complete" data-occurrence-id="${escapeHTML(entry.item.id)}" data-occurrence-key="${escapeHTML(entry.key)}" data-occurrence-date="${escapeHTML(entry.date)}">Concluir</button>`:entry.status==='completed'&&!entry.historical?`<button type="button" data-review-occurrence-action="reopen" data-occurrence-id="${escapeHTML(entry.item.id)}" data-occurrence-key="${escapeHTML(entry.key)}" data-occurrence-date="${escapeHTML(entry.date)}">Reabrir</button>`:'';
-        return `<article class="task-review-occurrence is-${entry.status}"><div class="task-review-occurrence-date"><strong>${escapeHTML(fmtDate(entry.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</strong>${recordHint}${entry.historical?'<small>Concluído no histórico</small>':''}</div><span class="task-review-status is-${entry.status}">${labels[entry.status]}</span><div class="task-review-actions">${actions}<button type="button" data-review-occurrence-action="open" data-occurrence-id="${escapeHTML(entry.item.id)}" data-occurrence-key="${entry.historical?'':escapeHTML(entry.key)}" data-occurrence-date="${escapeHTML(entry.date)}">Abrir</button></div></article>`;
+        const displayDate=entry.endDate&&entry.endDate!==entry.date?`${fmtDate(entry.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})} a ${fmtDate(entry.endDate,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}`:fmtDate(entry.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+        return `<article class="task-review-occurrence is-${entry.status}"><div class="task-review-occurrence-date"><strong>${escapeHTML(displayDate)}</strong>${recordHint}${entry.historical?'<small>Concluído no histórico</small>':''}</div><span class="task-review-status is-${entry.status}">${labels[entry.status]}</span><div class="task-review-actions">${actions}<button type="button" data-review-occurrence-action="open" data-occurrence-id="${escapeHTML(entry.item.id)}" data-occurrence-key="${entry.historical?'':escapeHTML(entry.key)}" data-occurrence-date="${escapeHTML(entry.date)}">Abrir</button></div></article>`;
       }).join('')}</div></details>`;
     }).join('');
     $('.task-review-list',$('#occurrences-content')).innerHTML=list||'<div class="empty-state"><span>◉</span><h3>Nenhuma pendência encontrada</h3><p>Altere os filtros ou o período da revisão.</p></div>';
@@ -144,6 +158,17 @@
           }
           continue;
         }
+        if(item.type==='cycle'&&item.schedule==='recurrence'){
+          const weekStart=days[0].key,weekEnd=days[6].key,instances=typeof occurrenceCycleInstancesInRange==='function'?occurrenceCycleInstancesInRange(item,weekStart,weekEnd):[];
+          for(const instance of instances){
+            let startKey=instance.start>weekStart?instance.start:weekStart,endKey=instance.end<weekEnd?instance.end:weekEnd;
+            if(item.consultative&&startKey<isoToday())startKey=isoToday();
+            if(startKey>endKey)continue;
+            const first=days.findIndex(day=>day.key===startKey),last=days.findLastIndex(day=>day.key===endKey);
+            if(first>=0&&last>=first)segments.push({item,start:first,end:last,instance});
+          }
+          continue;
+        }
         if(item.schedule==='date'&&item.scheduledDate&&item.scheduledEndDate&&item.scheduledEndDate>item.scheduledDate){
           const minKey=item.consultative?isoToday():'',first=days.findIndex(day=>day.key>=item.scheduledDate&&day.key<=item.scheduledEndDate&&(!minKey||day.key>=minKey)),last=days.findLastIndex(day=>day.key>=item.scheduledDate&&day.key<=item.scheduledEndDate);
           if(first>=0)segments.push({item,start:first,end:last});
@@ -155,7 +180,7 @@
       for(let dayIndex=0;dayIndex<7;dayIndex++){
         const {date,key}=days[dayIndex],slots=Array.from({length:lanes.length},(_,lane)=>{
           const segment=segments.find(entry=>entry.lane===lane&&entry.start===dayIndex);
-          if(segment){const {item}=segment,kind=OCCURRENCE_TYPES[item.type]||OCCURRENCE_TYPES.reminder,span=segment.end-segment.start+1,width=`calc(${span*100}% + ${(span-1)*13}px)`,key=occurrenceInstanceKey(item,days[dayIndex].key),completed=occurrenceInstanceCompleted(item,key),statusText=[completed?'Concluído':'',item.consultative?'Consultivo':''].filter(Boolean).join(' · ');return `<div class="action-calendar-item occurrence-calendar-item occurrence-calendar-range${completed?' is-complete':''}" draggable="true" data-drag-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${days[dayIndex].key}" style="--action-color:${escapeHTML(item.color||'#5DFF5D')};width:${width}"><button type="button" class="occurrence-calendar-main" data-open-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${days[dayIndex].key}" data-occurrence-key="${escapeHTML(key)}"><span>${escapeHTML(item.icon||kind.icon)}</span><span class="occurrence-calendar-copy"><span class="occurrence-calendar-title">${escapeHTML(item.title)}</span>${statusText?`<small>${escapeHTML(statusText)}</small>`:''}</span></button></div>`;}
+          if(segment){const {item,instance}=segment,kind=OCCURRENCE_TYPES[item.type]||OCCURRENCE_TYPES.reminder,span=segment.end-segment.start+1,width=`calc(${span*100}% + ${(span-1)*13}px)`,cardDate=instance?instance.start:days[dayIndex].key,key=instance?instance.key:occurrenceInstanceKey(item,days[dayIndex].key),completed=occurrenceInstanceCompleted(item,key),statusText=[completed?'Concluído':'',item.consultative?'Consultivo':''].filter(Boolean).join(' · ');return `<div class="action-calendar-item occurrence-calendar-item occurrence-calendar-range${completed?' is-complete':''}" draggable="true" data-drag-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${escapeHTML(cardDate)}"${instance?` data-occurrence-start="${escapeHTML(instance.start)}"`:''} style="--action-color:${escapeHTML(item.color||'#5DFF5D')};width:${width}"><button type="button" class="occurrence-calendar-main" data-open-occurrence="${escapeHTML(item.id)}" data-occurrence-date="${escapeHTML(cardDate)}" data-occurrence-key="${escapeHTML(key)}"><span>${escapeHTML(item.icon||kind.icon)}</span><span class="occurrence-calendar-copy"><span class="occurrence-calendar-title">${escapeHTML(item.title)}</span>${statusText?`<small>${escapeHTML(statusText)}</small>`:''}</span></button></div>`;}
           return `<span class="occurrence-calendar-slot${segments.some(entry=>entry.lane===lane&&entry.start<dayIndex&&entry.end>=dayIndex)?' is-continuation':''}" aria-hidden="true"></span>`;
         }).join('');
         weekMarkup.push(`<div class="action-calendar-day occurrence-calendar-day${date.getMonth()!==visibleMonth-1?' is-outside':''}${key===isoToday()?' is-today':''}" data-occurrence-calendar-date="${key}"><div class="action-calendar-day-head"><span>${date.getDate()}</span><button type="button" data-add-occurrence-date="${key}" aria-label="Adicionar acontecimento em ${escapeHTML(fmtDate(key))}">＋</button></div><div class="action-calendar-items occurrence-calendar-items">${slots}</div></div>`);

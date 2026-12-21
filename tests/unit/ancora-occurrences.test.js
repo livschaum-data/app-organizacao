@@ -65,3 +65,57 @@ test('occurrenceNextDate encontra a próxima recorrência semanal', () => {
   const item = { type: 'reminder', schedule: 'recurrence', recurrenceMode: 'every-week', startDate: '2026-01-01', weekdays: [5] };
   assert.equal(occurrences.occurrenceNextDate(item), '2026-12-11');
 });
+
+test('ciclo aceita datas próprias por ocorrência sem alterar as demais', () => {
+  const item = {
+    id: 'c1', type: 'cycle', title: 'Ciclo', schedule: 'recurrence', recurrenceMode: 'every-week',
+    scheduledDate: '2026-12-07', scheduledEndDate: '2026-12-09', weekdays: [1],
+    startDate: '2026-12-07', endDate: '2026-12-31',
+    dateExceptions: [{ from: '2026-12-07', to: '2026-12-08', end: '2026-12-12' }],
+  };
+  const occurrences = createOccurrences(baseState({ occurrences: [item] }));
+  assert.equal(occurrences.occurrenceIsScheduled(item, '2026-12-07'), false);
+  assert.equal(occurrences.occurrenceIsScheduled(item, '2026-12-08'), true);
+  assert.equal(occurrences.occurrenceIsScheduled(item, '2026-12-12'), true);
+  assert.equal(occurrences.occurrenceIsScheduled(item, '2026-12-13'), false);
+  assert.equal(occurrences.occurrenceIsScheduled(item, '2026-12-14'), true);
+  assert.equal(occurrences.occurrenceCycleStart(item, '2026-12-10'), '2026-12-07');
+  assert.equal(occurrences.occurrenceInstanceKey(item, '2026-12-10'), '2026-12-07');
+  assert.deepEqual(occurrences.occurrenceCycleInstancesInRange(item, '2026-12-07', '2026-12-13'), [
+    { key: '2026-12-07', start: '2026-12-08', end: '2026-12-12', overridden: true },
+  ]);
+  assert.equal(occurrences.occurrenceNextDate(item), '2026-12-14');
+  assert.equal(occurrences.occurrenceOldestPendingDate(item), '2026-12-08');
+});
+
+test('ciclo usa as datas ajustadas em vencidos e revisão', () => {
+  const item = {
+    id: 'c1', type: 'cycle', title: 'Ciclo', schedule: 'recurrence', recurrenceMode: 'every-week',
+    scheduledDate: '2026-12-07', scheduledEndDate: '2026-12-09', weekdays: [1],
+    startDate: '2026-12-07', endDate: '2026-12-31',
+    dateExceptions: [{ from: '2026-12-07', to: '2026-12-08', end: '2026-12-12' }],
+  };
+  const occurrences = createOccurrences(baseState({ occurrences: [item] }));
+  const overdue = occurrences.occurrenceOverdueInstances('2026-12-11');
+  assert.equal(overdue.length, 1);
+  assert.equal(overdue[0].key, '2026-12-07');
+  assert.equal(overdue[0].date, '2026-12-08');
+  const review = occurrences.occurrenceReviewInstances();
+  const entry = review.find(instance => instance.key === '2026-12-07');
+  assert.equal(entry.date, '2026-12-08');
+  assert.equal(entry.endDate, '2026-12-12');
+});
+
+test('ciclo mantém a duração em exceção antiga com apenas data de destino', () => {
+  const item = {
+    id: 'c1', type: 'cycle', title: 'Ciclo', schedule: 'recurrence', recurrenceMode: 'every-week',
+    scheduledDate: '2026-12-07', scheduledEndDate: '2026-12-09', weekdays: [1],
+    dateExceptions: [{ from: '2026-12-07', to: '2026-12-09' }],
+  };
+  const occurrences = createOccurrences(baseState({ occurrences: [item] }));
+  assert.deepEqual(occurrences.occurrenceCycleInstance(item, '2026-12-07'), {
+    key: '2026-12-07', start: '2026-12-09', end: '2026-12-11', overridden: true,
+  });
+  assert.equal(occurrences.occurrenceIsScheduled(item, '2026-12-07'), false);
+  assert.equal(occurrences.occurrenceIsScheduled(item, '2026-12-11'), true);
+});

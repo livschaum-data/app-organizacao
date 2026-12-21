@@ -618,6 +618,8 @@
     occurrenceAfterCompletionDue,occurrenceAnnualDateAllowed,occurrenceLeadDays,
     occurrenceBirthdayForDate,occurrenceAppearsOn,occurrenceViewDatesInMonth,
     occurrenceVisibleOnDate,occurrenceVisibleInMonth,occurrenceCycleStart,
+    occurrenceCycleDuration,occurrenceCycleInstance,occurrenceCycleDefaultRange,
+    occurrenceCycleInstancesInRange,
     occurrenceInstanceKey,occurrenceCardKey,occurrenceLatestScheduledKey,
     occurrenceListKey,occurrenceKeyIsFuture,occurrenceStatusKind,occurrenceFrequencyLabel,
     occurrenceNextDate,occurrenceOldestPendingDate,occurrenceOverdueInstances,
@@ -636,6 +638,7 @@
     occurrenceViewDatesInMonth,occurrenceVisibleOnDate,occurrenceAppearsOn,
     occurrenceAnnualDateAllowed,occurrenceLeadDays,occurrenceStatusKind,
     occurrenceListKey,occurrenceNextDate,occurrenceOldestPendingDate,
+    occurrenceCycleInstance,occurrenceCycleInstancesInRange,
   });
   const {
     occurrenceFocusKey,occurrenceFocusMonthLabel,occurrenceFocusScheduleLabel,
@@ -659,12 +662,13 @@
     setSelectedOccurrenceMonth:value=>{selectedOccurrenceMonth=value;},
     getOccurrenceDragDate:()=>window.__occurrenceDragDate||'',
     $,$$,isoToday,stamp,uid,WEEKDAYS,MONTH_WEEK_OPTIONS,monthWeekLabel,
-    occurrenceAfterCompletionDue,occurrenceCompletedKeys,saveLocal,renderOccurrences,
-    renderPlanner,renderWeekly,toast,refreshColorPalettes,
+    occurrenceAfterCompletionDue,occurrenceCompletedKeys,
+    occurrenceCycleStart,occurrenceCycleInstance,occurrenceCycleDefaultRange,
+    saveLocal,renderOccurrences,renderPlanner,renderWeekly,toast,refreshColorPalettes,
   });
   const {
     occurrenceInstanceToggle,moveOccurrenceToDate,buildOccurrenceOptions,updateOccurrenceForm,
-    openOccurrenceDialog,saveOccurrence,deleteOccurrence,
+    openOccurrenceDialog,saveOccurrence,setOccurrenceCycleDates,resetOccurrenceCycleDates,deleteOccurrence,
   }=occurrencesActions;
   let selectedWeekDate = isoToday();
   let selectedWeeklyView = 'days';
@@ -1401,7 +1405,8 @@
     getCurrentSection:()=>currentSection,getState:()=>state,
     $,$$,document,isoToday,safeDate,renderOccurrences,clearMultiSelect,setMultiSelectValues,
     updateOccurrenceForm,openOccurrenceDialog,saveOccurrence,deleteOccurrence,
-    moveOccurrenceToDate,openOccurrenceFocus,openOccurrenceFocusFromElement,
+    moveOccurrenceToDate,setOccurrenceCycleDates,resetOccurrenceCycleDates,
+    openOccurrenceFocus,openOccurrenceFocusFromElement,
     occurrenceInstanceToggle,occurrenceFocusKey,renderOccurrenceFocus,renderMonthly,renderWeekly,
   });
   window.AncoraConfigEvents.bindConfigEvents({

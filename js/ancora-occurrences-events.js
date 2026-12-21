@@ -20,6 +20,7 @@
       getCurrentSection, getState, $, $$, document, isoToday, safeDate,
       renderOccurrences, clearMultiSelect, setMultiSelectValues, updateOccurrenceForm,
       openOccurrenceDialog, saveOccurrence, deleteOccurrence, moveOccurrenceToDate,
+      setOccurrenceCycleDates, resetOccurrenceCycleDates,
       openOccurrenceFocus, openOccurrenceFocusFromElement, occurrenceInstanceToggle,
       occurrenceFocusKey, renderOccurrenceFocus, renderMonthly, renderWeekly,
     } = deps;
@@ -57,6 +58,17 @@
     occurrenceInstanceToggle(item.id,key);
     if(recalculates)$('#occurrence-focus-dialog').close();else renderOccurrenceFocus();
   });
+  $('#occurrence-focus-cycle-save').onclick=()=>{
+    const item=getState().occurrences.find(entry=>entry.id===getActiveOccurrenceId()&&!entry.deleted);if(!item)return;
+    const key=getActiveOccurrenceKey()||occurrenceFocusKey(item,getActiveOccurrenceDate()||'');if(!key)return;
+    const start=$('#occurrence-focus-cycle-start').value,end=$('#occurrence-focus-cycle-end').value;
+    if(setOccurrenceCycleDates(item.id,key,start,end)){setActiveOccurrenceDate(start);renderOccurrenceFocus();}
+  };
+  $('#occurrence-focus-cycle-reset').onclick=()=>{
+    const item=getState().occurrences.find(entry=>entry.id===getActiveOccurrenceId()&&!entry.deleted);if(!item)return;
+    const key=getActiveOccurrenceKey()||occurrenceFocusKey(item,getActiveOccurrenceDate()||'');if(!key)return;
+    if(resetOccurrenceCycleDates(item.id,key)){setActiveOccurrenceDate(key);renderOccurrenceFocus();}
+  };
   $('#occurrence-focus-dialog').addEventListener('close',()=>{setActiveOccurrenceId(null);setActiveOccurrenceDate('');setActiveOccurrenceKey('');});
   $('#occurrence-dialog').addEventListener('close',()=>{if(getCurrentSection()==='monthly')renderMonthly();if(getCurrentSection()==='weekly')renderWeekly();});
   }

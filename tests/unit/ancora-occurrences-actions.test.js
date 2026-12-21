@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const core = require('../../js/ancora-core.js');
+const occurrencesModule = require('../../js/ancora-occurrences.js');
 const actionsModule = require('../../js/ancora-occurrences-actions.js');
 
 function fakeElement() {
@@ -22,6 +24,22 @@ function createActions(state) {
     if (!elements.has(selector)) elements.set(selector, fakeElement());
     return elements.get(selector);
   };
+  const domain = occurrencesModule.createOccurrences({
+    getState: () => state,
+    getSelectedDate: () => '2026-12-11',
+    getSelectedOccurrenceMonth: () => selectedMonth,
+    getReviewPeriod: () => '90',
+    safeDate: core.safeDate,
+    isoDateKey: core.isoDateKey,
+    isoToday: () => '2026-12-11',
+    dateKeyOffset: core.dateKeyOffset,
+    monthWeekRange: core.monthWeekRange,
+    monthWeekMatches: core.monthWeekMatches,
+    monthWeekPeriod: core.monthWeekPeriod,
+    monthWeekLabel: core.monthWeekLabel,
+    fmtDate: value => String(value),
+    WEEKDAYS: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+  });
   const actions = actionsModule.createOccurrencesActions({
     getState: () => state,
     getSelectedDate: () => '2026-12-11',
@@ -38,6 +56,9 @@ function createActions(state) {
     monthWeekLabel: week => `Semana ${week}`,
     occurrenceAfterCompletionDue: () => '',
     occurrenceCompletedKeys: item => item.completedDates || [],
+    occurrenceCycleStart: domain.occurrenceCycleStart,
+    occurrenceCycleInstance: domain.occurrenceCycleInstance,
+    occurrenceCycleDefaultRange: domain.occurrenceCycleDefaultRange,
     saveLocal: () => { calls.save++; },
     renderOccurrences: () => { calls.occurrences++; },
     renderPlanner: () => { calls.planner++; },
@@ -75,4 +96,44 @@ test('occurrenceInstanceToggle conclui e reabre uma ocorrência', () => {
   actions.occurrenceInstanceToggle('o1', '2026-12-11');
   assert.deepEqual(state.occurrences[0].completedDates, []);
   assert.equal(calls.toast.at(-1), 'Acontecimento reaberto.');
+});
+
+function cycleState(extra = {}) {
+  return {
+    occurrences: [{
+      id: 'c1', title: 'Ciclo', type: 'cycle', schedule: 'recurrence', recurrenceMode: 'every-week',
+      scheduledDate: '2026-12-07', scheduledEndDate: '2026-12-09', weekdays: [1],
+      startDate: '2026-12-07', endDate: '2026-12-31', dateExceptions: [], completedDates: [], deleted: false,
+      ...extra,
+    }],
+  };
+}
+
+test('setOccurrenceCycleDates salva e restaura as datas de uma ocorrência do ciclo', () => {
+  const state = cycleState();
+  const { actions, calls } = createActions(state);
+  assert.equal(actions.setOccurrenceCycleDates('c1', '2026-12-07', '2026-12-08', '2026-12-12'), true);
+  assert.deepEqual(state.occurrences[0].dateExceptions, [{ from: '2026-12-07', to: '2026-12-08', end: '2026-12-12' }]);
+  assert.equal(calls.toast.at(-1), 'Datas desta ocorrência ajustadas.');
+  assert.equal(actions.setOccurrenceCycleDates('c1', '2026-12-07', '2026-12-12', '2026-12-08'), false);
+  assert.equal(actions.setOccurrenceCycleDates('c1', '2026-12-07', '2026-12-07', '2026-12-09'), true);
+  assert.deepEqual(state.occurrences[0].dateExceptions, []);
+  assert.equal(calls.toast.at(-1), 'Datas padrão desta ocorrência restauradas.');
+});
+
+test('resetOccurrenceCycleDates remove a exceção da ocorrência', () => {
+  const state = cycleState({ dateExceptions: [{ from: '2026-12-07', to: '2026-12-08', end: '2026-12-12' }] });
+  const { actions } = createActions(state);
+  assert.equal(actions.resetOccurrenceCycleDates('c1', '2026-12-07'), true);
+  assert.deepEqual(state.occurrences[0].dateExceptions, []);
+});
+
+test('moveOccurrenceToDate movimenta apenas a ocorrência do ciclo e preserva a duração', () => {
+  const state = cycleState();
+  const { actions, calls, getSelectedMonth } = createActions(state);
+  actions.moveOccurrenceToDate('c1', '2026-12-09', '2026-12-07');
+  assert.deepEqual(state.occurrences[0].dateExceptions, [{ from: '2026-12-07', to: '2026-12-09', end: '2026-12-11' }]);
+  assert.equal(getSelectedMonth(), '2026-12');
+  assert.equal(calls.toast.at(-1), 'Datas desta ocorrência ajustadas.');
+  assert.equal(calls.occurrences, 1);
 });

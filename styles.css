@@ -355,6 +355,11 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .occurrence-focus-details>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}
 .occurrence-focus-details dt{color:#8d867e;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
 .occurrence-focus-details dd{margin:0;color:#454f4d;font-weight:600;overflow-wrap:anywhere}
+#occurrence-focus-cycle-dates{margin:0 0 16px;padding:13px 15px;border:1px solid #e6e2da;border-radius:12px;background:#fbf9f5}
+.occurrence-focus-cycle-dates .form-row{margin-bottom:8px}
+.occurrence-focus-cycle-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:8px}
+.occurrence-focus-cycle-actions .secondary-button{font-size:10px;padding:8px 11px}
+.occurrence-focus-cycle-actions .text-button{font-size:10px;padding:8px 0}
 .occurrence-focus-section{margin:16px 0 0}
 .occurrence-focus-text{margin:0;color:var(--muted);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 #occurrence-focus-description-section{margin:0 0 16px}
