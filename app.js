@@ -19,7 +19,7 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v427';
+  const APP_VERSION = 'v428';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';

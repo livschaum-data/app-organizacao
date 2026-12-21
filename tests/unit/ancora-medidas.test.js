@@ -228,6 +228,30 @@ test('renderMedidas monta cards, abas e histórico', () => {
   assert.match(html, /data-medidas-view="graficos"/);
 });
 
+test('medidasNotasPainel ordena notas do mais recente para o mais antigo', () => {
+  const state = baseState({
+    measurements: [
+      { id: 'a', date: '2025-12-09', weightKg: 70, note: 'Nota dez 2025', deleted: false },
+      { id: 'b', date: '2026-11-10', weightKg: 71, note: 'Nota nov 2026', deleted: false },
+      { id: 'c', date: '2026-12-08', weightKg: 72, note: 'Nota 08 dez 2026', deleted: false },
+      { id: 'd', date: '2026-12-15', weightKg: 73, note: 'Nota 15 dez 2026', deleted: false },
+    ],
+  });
+  const { api } = setup(state);
+  const html = api.medidasNotasPainel();
+  const assertDescending = (...labels) => {
+    const positions = labels.map(label => html.indexOf(label));
+    positions.forEach((position, index) => {
+      assert.ok(position >= 0, `não encontrou ${labels[index]}`);
+      if (index > 0) assert.ok(positions[index - 1] < position, `${labels[index - 1]} deveria vir antes de ${labels[index]}`);
+    });
+  };
+  assertDescending('data-note-year="2026"', 'data-note-year="2025"');
+  assertDescending('data-note-month="2026-12"', 'data-note-month="2026-11"');
+  assertDescending('Semana de 2026-12-14', 'Semana de 2026-12-07');
+  assertDescending('Nota 15 dez 2026', 'Nota 08 dez 2026');
+});
+
 test('saveMeasurement cria um registro', () => {
   const state = baseState();
   const { api, $, calls } = setup(state);

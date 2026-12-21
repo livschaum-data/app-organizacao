@@ -289,3 +289,30 @@ test('renderNotas mostra estado vazio sem anotações', () => {
   api.renderNotas();
   assert.match($('#notas-list').innerHTML, /Nenhuma anotação ainda/);
 });
+
+test('renderNotas e renderRecordacoes ordenam do mais recente para o mais antigo', () => {
+  const state = baseState({
+    monthNotes: { '2026-12': { text: 'Nota dez 2026' }, '2026-11': { text: 'Nota nov 2026' }, '2025-12': { text: 'Nota dez 2025' } },
+    weekNotes: { '2026-12-07': { text: 'Semana 07/12' }, '2026-12-14': { text: 'Semana 14/12' } },
+    dayNotes: { '2026-12-08': { text: 'Dia 08/12' }, '2026-12-15': { text: 'Dia 15/12' } },
+    monthRegistries: { '2026-12': { text: 'Registro dez 2026' }, '2026-11': { text: 'Registro nov 2026' } },
+    weekRegistries: { '2026-12-07': { text: 'Registro semana 07/12' }, '2026-12-14': { text: 'Registro semana 14/12' } },
+  });
+  const { api, $ } = setup(state);
+  const assertDescending = (html, ...labels) => {
+    const positions = labels.map(label => html.indexOf(label));
+    positions.forEach((position, index) => {
+      assert.ok(position >= 0, `não encontrou ${labels[index]}`);
+      if (index > 0) assert.ok(positions[index - 1] < position, `${labels[index - 1]} deveria vir antes de ${labels[index]}`);
+    });
+  };
+  api.renderNotas();
+  const notes = $('#notas-list').innerHTML;
+  assertDescending(notes, 'Nota dez 2026', 'Nota nov 2026', 'Nota dez 2025');
+  assertDescending(notes, 'Semana 14/12', 'Semana 07/12');
+  assertDescending(notes, 'Dia 15/12', 'Dia 08/12');
+  api.renderRecordacoes();
+  const records = $('#recordacoes-list').innerHTML;
+  assertDescending(records, 'Registro dez 2026', 'Registro nov 2026');
+  assertDescending(records, 'Registro semana 14/12', 'Registro semana 07/12');
+});

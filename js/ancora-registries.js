@@ -373,15 +373,15 @@
     const target=$(options.target),openMonths=new Set($$('details.registry-month[open]',target).map(node=>node.dataset.registryMonth));
     if(!byYear.size){target.innerHTML=`<div class="empty-state"><span>✍</span><h3>${escapeHTML(options.emptyTitle)}</h3><p>${escapeHTML(options.emptyText)}</p></div>`;return;}
     target.innerHTML=[...byYear.keys()].sort().reverse().map(year=>{
-      const records=byYear.get(year).sort((a,b)=>a.monthKey.localeCompare(b.monthKey));
+      const records=byYear.get(year).sort((a,b)=>b.monthKey.localeCompare(a.monthKey));
       return `<section class="registry-year"><h2>${escapeHTML(year)}</h2>${records.map(record=>{
-        record.weeks.sort((a,b)=>a.key.localeCompare(b.key));
+        record.weeks.sort((a,b)=>b.key.localeCompare(a.key));
         const monthLabel=fmtDate(`${record.monthKey}-01`,{month:'long'}),title=monthLabel.charAt(0).toLocaleUpperCase('pt-BR')+monthLabel.slice(1);
         const count=record.weeks.length,head=`<span class="registry-month-name">${escapeHTML(title)}</span>${count?`<span class="registry-week-count">${count} ${count===1?'semana':'semanas'}</span><span class="registry-arrow" aria-hidden="true">▸</span>`:''}`;
         const monthText=record.monthText?`<p class="registry-month-text">${escapeHTML(record.monthText)}</p>`:`<p class="registry-empty">${escapeHTML(options.monthEmpty)}</p>`;
         if(!count)return `<article class="registry-month is-static"><div class="registry-month-head">${head}</div>${monthText}</article>`;
         const weeks=record.weeks.map(week=>{
-          const days=(week.days||[]).slice().sort((a,b)=>a.key.localeCompare(b.key)).map(day=>`<article class="registry-day"><strong>${escapeHTML(fmtDate(day.key,{weekday:'short',day:'2-digit',month:'short'}))}</strong><p>${escapeHTML(day.text)}</p></article>`).join('');
+          const days=(week.days||[]).slice().sort((a,b)=>b.key.localeCompare(a.key)).map(day=>`<article class="registry-day"><strong>${escapeHTML(fmtDate(day.key,{weekday:'short',day:'2-digit',month:'short'}))}</strong><p>${escapeHTML(day.text)}</p></article>`).join('');
           return `<article class="registry-week"><h4><span>${escapeHTML(weekRegistryLabel(week.key))}</span><span class="registry-week-number">Semana ${monthWeekNumber(weekDates(week.key)[3])}</span></h4>${week.text?`<p>${escapeHTML(week.text)}</p>`:''}${days?`<div class="registry-week-days">${days}</div>`:''}</article>`;
         }).join('');
         return `<details class="registry-month" data-registry-month="${escapeHTML(record.monthKey)}"${openMonths.has(record.monthKey)?' open':''}><summary><div class="registry-month-head">${head}</div>${monthText}</summary><div class="registry-weeks">${weeks}</div></details>`;
