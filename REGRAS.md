@@ -236,7 +236,7 @@ Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se hou
   - A atividade existe a partir do seu `startDate` ou, se não tiver, do `startDate` do projeto. Ela nunca existe antes do início do projeto.
   - Para voltar a gravar um projeto sem início, basta preencher a data de início do projeto.
 - No editor de mês, quando o projeto inclui hábitos, aparece a nota **“Hábitos pela consistência 3m”** e cada hábito mostra o selo **3m** arredondado, sem casas decimais. O campo da atividade continua mostrando o valor do mês; é esse selo que entra na média do projeto. Os valores calculados do projeto também são exibidos sem casas decimais.
-- No editor de mês do Histórico, **Fechar mês** fica ao lado de **Salvar mês**: ele salva os campos editados e abre uma **prévia** com status, progresso e o **selo de origem** do progresso que serão gravados. Só o botão **Confirmar fechamento** fecha o mês. Cancelar mantém o mês aberto. Se o mês já estiver fechado, o botão fica desabilitado como **Mês fechado**; **Salvar mês** continua disponível para ajustes manuais.
+- No editor de mês do Histórico, **Fechar mês** fica ao lado de **Salvar mês**: ele salva os campos editados e abre uma **prévia** com status, progresso e o **selo de origem** do progresso que serão gravados. Só o botão **Confirmar fechamento** fecha o mês. Cancelar mantém o mês aberto. Se o mês já estiver fechado, o botão fica desabilitado como **Mês fechado** e os campos de progresso/status e o **Salvar mês** ficam bloqueados; use **Reabrir histórico** para editar.
 - O estado fica em `closedProjectMonths`, `everClosedProjectMonths` e `closedProjectMonthsUpdatedAt` (versão 14 do estado).
 - Ao fechar:
   - grava `project.history[period]` e `project.statusHistory[period]`;
@@ -257,6 +257,7 @@ Na aba **Progresso**, no mês atual o projeto usa o **progresso manual**, se hou
   - Em meses passados abertos, o valor do mês mostra o selo **mês** e um selo **global X%** com o cálculo global; o selo global não aparece no mês atual nem em meses fechados.
   - Registrar, editar ou excluir uma ocorrência no mês atual remove qualquer histórico automático antigo daquele mês e recalcula apenas o global.
 - Para editar um mês fechado, usar **Reabrir histórico**. Ao reabrir um mês atual, os valores automáticos voltam a valer; ao reabrir um mês passado, os valores ficam editáveis.
+- Em mês fechado, os campos de **progresso** e **status** ficam bloqueados no **Histórico mensal**, no editor **Editar mês**, no editor inline **Meses** e nos cartões/históricos do projeto e da atividade. Só ficam liberados em mês aberto.
 - O histórico exibe o selo **Snapshot** nos meses fechados. O selo **mês** fica restrito a meses abertos (valor registrado ou cálculo do mês ainda editável). O selo **previsão** indica mês futuro.
 - No Histórico, a seta ao lado do projeto **oculta/mostra as atividades** daquele projeto, como a seta de ocorrências na aba Tarefas recorrentes. O estado é só visual e não altera nenhum cálculo.
 - Clicar no **nome do projeto** abre a tela do projeto; clicar no **nome da atividade** abre a tela da atividade (hábitos abrem a tela do hábito).
