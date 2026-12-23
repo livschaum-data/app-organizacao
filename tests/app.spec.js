@@ -1236,6 +1236,12 @@ test('configurações do menu mantêm os ícones escolhidos até salvar', async 
   await expect(second).toHaveValue('◆');
   await expect(first).toHaveValue('★');
 
+  await page.locator('[data-settings-view="views"]').click();
+  await page.locator('[data-settings-view="menu"]').click();
+  await expect(first).toHaveValue('★');
+  await expect(second).toHaveValue('◆');
+  await expect(page.locator(`#menu-icon-list [data-menu-icon-row="${secondSection}"] [data-menu-icon-preview]`)).toHaveText('◆');
+
   await page.locator('#menu-settings-form button[type="submit"]').click();
   await expect(page.locator(`.sidebar-link[data-section="${firstSection}"] span`)).toHaveText('★');
   await expect(page.locator(`.sidebar-link[data-section="${secondSection}"] span`)).toHaveText('◆');

@@ -81,6 +81,15 @@
   }
   function renderMenuIconSettings(){
     const list=$('#menu-icon-list');if(!list)return;
+    // Preserva edições ainda não salvas quando a tela é redesenhada
+    // (sincronização, troca de aba etc.).
+    const draftOrder=[],drafts=new Map();
+    for(const row of $$('#menu-icon-list .menu-icon-row')){
+      const section=row.dataset.menuIconRow,input=menuRowInput(row),visible=row.querySelector('[data-menu-visible]');
+      if(!section)continue;
+      draftOrder.push(section);
+      drafts.set(section,{value:input?input.value:null,visible:visible?visible.checked:null});
+    }
     const links=sidebarMenuLinks(),hidden=new Set(Array.isArray(getState().menuLayout?.hidden)?getState().menuLayout.hidden:[]);
     list.innerHTML=links.length?links.map(link=>{
       const section=link.dataset.section,label=sidebarSectionLabel(link),custom=menuIconFor(section),defaultIcon=sidebarDefaultIcon(link),icon=custom||defaultIcon,fixed=section==='settings';
@@ -88,6 +97,16 @@
       const order=fixed?'':`<div class="menu-icon-order"><button type="button" class="menu-order-button" data-move-menu="up" data-menu-section="${escapeHTML(section)}" aria-label="Mover ${escapeHTML(label)} para cima">↑</button><button type="button" class="menu-order-button" data-move-menu="down" data-menu-section="${escapeHTML(section)}" aria-label="Mover ${escapeHTML(label)} para baixo">↓</button></div>`;
       return `<div class="menu-icon-row${fixed?' is-fixed':''}" data-menu-icon-row="${escapeHTML(section)}"><span class="menu-icon-preview" data-menu-icon-preview aria-hidden="true">${escapeHTML(icon)}</span><div class="menu-icon-copy"><strong>${escapeHTML(label)}</strong><small data-menu-icon-status>${custom?'Ícone personalizado':'Ícone padrão'}</small></div><label class="menu-icon-field"><span>Ícone</span><input class="text-input" type="text" maxlength="${MENU_ICON_MAX_LENGTH}" autocomplete="off" spellcheck="false" value="${escapeHTML(icon)}" placeholder="${escapeHTML(defaultIcon)}" data-menu-icon-input="${escapeHTML(section)}" aria-label="Ícone da seção ${escapeHTML(label)}"></label>${visibility}${order}<button type="button" class="small-edit" data-reset-menu-icon="${escapeHTML(section)}" ${custom?'':'disabled'}>Restaurar</button></div>`;
     }).join(''):'<p class="planner-empty">Nenhuma seção encontrada no menu.</p>';
+    if(drafts.size){
+      for(const section of draftOrder){const row=menuRowFor(section);if(row)list.appendChild(row);}
+      for(const [section,draft] of drafts){
+        const row=menuRowFor(section);if(!row)continue;
+        const input=menuRowInput(row),visible=row.querySelector('[data-menu-visible]');
+        if(input&&draft.value!==null)input.value=draft.value;
+        if(visible&&draft.visible!==null)visible.checked=draft.visible;
+        updateMenuIconPreview(row);
+      }
+    }
     refreshMenuOrderButtons();refreshMenuResetState();
   }
   function resetMenuIcon(section){
