@@ -26,7 +26,6 @@
   $$('.settings-tab').forEach(button=>button.onclick=()=>{setSelectedSettingsView(['categories','menu'].includes(button.dataset.settingsView)?button.dataset.settingsView:'views');renderSettings();});
   $('#menu-icon-list').addEventListener('input',event=>{const input=event.target.closest('[data-menu-icon-input]');if(input)updateMenuIconPreview(input.closest('.menu-icon-row'));});
   $('#menu-icon-list').addEventListener('focusout',event=>{const input=event.target.closest('[data-menu-icon-input]');if(!input||input.value.trim())return;const link=sidebarLinkFor(input.dataset.menuIconInput);if(link){input.value=sidebarDefaultIcon(link);updateMenuIconPreview(input.closest('.menu-icon-row'));}});
-  $('#menu-icon-list').addEventListener('change',event=>{const input=event.target.closest('[data-menu-icon-input]');if(!input||input.value.trim())return;const link=sidebarLinkFor(input.dataset.menuIconInput);if(link){input.value=sidebarDefaultIcon(link);updateMenuIconPreview(input.closest('.menu-icon-row'));}});
   $('#menu-icon-list').addEventListener('click',event=>{const move=event.target.closest('[data-move-menu]');if(move){moveMenuRow(move.dataset.menuSection,move.dataset.moveMenu);return;}const button=event.target.closest('[data-reset-menu-icon]');if(button)resetMenuIcon(button.dataset.resetMenuIcon);});
   $('#reset-menu-icons').onclick=resetMenuIcons;
   $('#menu-settings-form').addEventListener('submit',saveMenuSettings);

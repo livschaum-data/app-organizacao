@@ -1213,3 +1213,33 @@ test('notas e recordações mantêm o mês aberto após re-renderizar', async ({
   await page.locator('[data-summary-view="recordacoes"]').click();
   await expect(page.locator('#recordacoes-list details.registry-month').first()).toHaveJSProperty('open', true);
 });
+
+test('configurações do menu mantêm os ícones escolhidos até salvar', async ({ page }) => {
+  await resetApp(page);
+  await page.locator('[data-section="settings"]').click();
+  await page.locator('[data-settings-view="menu"]').click();
+
+  const inputs = page.locator('#menu-icon-list [data-menu-icon-input]');
+  const first = inputs.nth(0);
+  const second = inputs.nth(1);
+  const firstSection = await first.getAttribute('data-menu-icon-input');
+  const secondSection = await second.getAttribute('data-menu-icon-input');
+
+  await first.fill('★');
+  await second.click();
+  await expect(first).toHaveValue('★');
+  await expect(page.locator(`#menu-icon-list [data-menu-icon-row="${firstSection}"] [data-menu-icon-preview]`)).toHaveText('★');
+  await expect(page.locator(`#menu-icon-list [data-menu-icon-row="${firstSection}"] [data-menu-icon-status]`)).toHaveText('Ícone personalizado');
+
+  await second.fill('◆');
+  await first.click();
+  await expect(second).toHaveValue('◆');
+  await expect(first).toHaveValue('★');
+
+  await page.locator('#menu-settings-form button[type="submit"]').click();
+  await expect(page.locator(`.sidebar-link[data-section="${firstSection}"] span`)).toHaveText('★');
+  await expect(page.locator(`.sidebar-link[data-section="${secondSection}"] span`)).toHaveText('◆');
+  const saved = await readState(page);
+  expect(saved.menuIcons[firstSection]).toBe('★');
+  expect(saved.menuIcons[secondSection]).toBe('◆');
+});
