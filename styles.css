@@ -1671,3 +1671,8 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 
 .habit-cell.is-locked,.habit-month-day.is-locked{opacity:.68;cursor:default}
 .habit-cell.is-locked:hover{transform:none;border-color:inherit}
+
+.task-icon-picker{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}
+.task-icon-option{width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid #e2ddd5;border-radius:8px;background:#fffdfa;color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
+.task-icon-option:hover{border-color:#9db6b1;background:#f3f8f6}
+.task-icon-option.is-selected{border-color:var(--accent-dark,#2c5354);background:#eef5f2}
