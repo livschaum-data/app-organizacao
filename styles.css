@@ -1148,8 +1148,9 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .settings-matrix-hint{margin:0;padding:11px 19px;border-bottom:1px solid #eee9e2;background:#faf8f5;color:#7d766d;font-size:10px;line-height:1.5}
 .settings-matrix-hint strong{color:#52615d}
 .settings-columns.views-matrix,.daily-view-group-row.views-matrix{grid-template-columns:minmax(180px,1fr) repeat(7,minmax(64px,1fr));gap:10px;min-width:900px}
-.settings-columns.views-matrix{padding:11px 19px;background:#faf8f5;border-bottom:1px solid #eee9e2;color:#9b958c;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
-.daily-view-group-row.views-matrix{min-height:50px}
+.settings-columns.views-matrix{display:grid;padding:11px 19px;background:#faf8f5;border-bottom:1px solid #eee9e2;color:#9b958c;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.daily-view-group-row.views-matrix{min-height:50px;padding:8px 19px}
+.daily-view-group-row.views-matrix>strong{grid-column:auto}
 .settings-matrix-group{grid-column:1/-1;padding:9px 19px 5px;background:#f4f2ed;border-bottom:1px solid #eee9e2;color:#8d867e;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
 .settings-matrix-group:first-child{padding-top:12px}
 .matrix-toggle{position:relative;display:flex;align-items:center;justify-content:center;min-height:32px;cursor:pointer}
