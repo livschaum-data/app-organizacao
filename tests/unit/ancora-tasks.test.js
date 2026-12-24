@@ -89,3 +89,22 @@ test('overdueTaskOccurrences encontra ocorrências abertas de semanas anteriores
   assert.equal(occurrences.length, 1);
   assert.equal(occurrences[0].date, '2026-12-04');
 });
+
+test('overdueTaskOccurrencesInMonth ignora tarefas com frequência semanal', () => {
+  const weekly = { id: 'w', name: 'Semanal', frequency: 'weekly', weekdays: [5], startDate: '2026-12-01' };
+  const monthly = { id: 'm', name: 'Mensal', frequency: 'monthly', weekdays: [5], monthWeek: 2, startDate: '2026-12-01' };
+  const state = baseState({
+    tasks: [weekly, monthly],
+    taskHistory: {
+      '2026-12-04': {
+        tasks: {
+          w: { taskId: 'w', name: 'Semanal', frequency: 'weekly', done: false, doneTouched: false },
+          m: { taskId: 'm', name: 'Mensal', frequency: 'monthly', done: false, doneTouched: false },
+        },
+      },
+    },
+  });
+  const tasks = createTasks(state);
+  const occurrences = tasks.overdueTaskOccurrencesInMonth('2026-12-11');
+  assert.deepEqual(occurrences.map(item => item.id), ['m']);
+});

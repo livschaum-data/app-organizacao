@@ -132,9 +132,9 @@
     return taskOverdueOccurrencesForDates(weekDates(date).filter(key=>key<cutoffKey));
   }
   function overdueTaskOccurrencesInMonth(date=getSelectedDate()){
-    const cutoffKey=taskOverdueCutoffKey(date),month=String(date).slice(0,7),[year,monthNumber]=month.split('-').map(Number),length=new Date(year,monthNumber,0).getDate(),dates=[];
+    const cutoffKey=taskOverdueCutoffKey(date),month=String(date).slice(0,7),[year,monthNumber]=month.split('-').map(Number),length=new Date(year,monthNumber,0).getDate(),dates=[],catalog=new Map(getState().tasks.map(task=>[task.id,task]));
     for(let day=1;day<=length;day++){const key=`${month}-${String(day).padStart(2,'0')}`;if(key<cutoffKey)dates.push(key);}
-    return taskOverdueOccurrencesForDates(dates);
+    return taskOverdueOccurrencesForDates(dates).filter(({id,task})=>((catalog.get(id)?.frequency||task.frequency||'weekly')!=='weekly'));
   }
   function taskReviewOccurrences(){
     const today=isoToday(),period=getReviewPeriod(),end=safeDate(today);end.setDate(end.getDate()-1);let start=new Date(end);
