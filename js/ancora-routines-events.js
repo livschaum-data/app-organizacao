@@ -11,7 +11,7 @@
   function bindRoutinesEvents(deps) {
     const {
       getActiveRoutineId, setActiveRoutineId, getActiveRoutineDate, setActiveRoutineDate,
-      getCurrentSection, openManageRoutines, $, $$,
+      getSelectedDate, getCurrentSection, openManageRoutines, $, $$,
       removeRoutineFromDay, openFocusRoutine, mutateDay, stamp, openRoutineDialog,
       saveRoutine, addItemEditor, deleteRoutine, updateItemOrderButtons,
       finishRoutineDay, finishTaskDay, exportCSV, setSelectedDate, setSection, setView,
@@ -28,6 +28,7 @@
     mutateDay(day=>{const item=day.routines[routineId]?.items.find(x=>x.id===itemId);if(item){item.done=checked;item.touched=true;item.changedAt=stamp();}});
   });
   $('#close-routine-focus').onclick=()=>$('#routine-focus-dialog').close();
+  $('#routine-focus-remove-day').onclick=()=>{const routineId=getActiveRoutineId();if(routineId)removeRoutineFromDay(routineId,getActiveRoutineDate()||getSelectedDate());};
   $('#focus-done').onclick=()=>{const routineId=getActiveRoutineId();$('#routine-focus-dialog').close();openRoutineDialog(routineId);};
   $('#routine-focus-dialog').addEventListener('close',()=>{setActiveRoutineId(null);setActiveRoutineDate(null);if(getCurrentSection()==='registries')renderRegistries();});
   $('#add-routine').onclick=$('#add-routine-from-day').onclick=$('#empty-add').onclick=()=>openRoutineDialog();

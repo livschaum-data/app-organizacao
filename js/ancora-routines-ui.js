@@ -48,7 +48,7 @@
       const done=r.items.filter(i=>i.done).length, total=r.items.length;
       return `<article class="routine-card" style="--routine-color:${escapeHTML(r.color)}">
         <button class="routine-card-head" data-open-routine="${escapeHTML(r.routineId)}"><span class="routine-icon">${escapeHTML(r.icon)}</span><span class="routine-title"><strong>${escapeHTML(r.name)}</strong><small>${r.scheduledTime?`${escapeHTML(r.scheduledTime)} · `:''}${done} de ${total} passos</small></span></button>
-        <div class="routine-card-actions"><button type="button" class="routine-remove-day" data-remove-routine-day="${escapeHTML(r.routineId)}">Remover deste dia</button></div>
+        ${day.finalized?'':`<div class="routine-card-actions"><button type="button" class="routine-remove-day" data-remove-routine-day="${escapeHTML(r.routineId)}">Remover deste dia</button></div>`}
       </article>`;
     }).join('');
     renderProgress();
@@ -82,6 +82,7 @@
     $('#focus-routine-description').classList.toggle('hidden',!routine.description);
     $('#focus-progress-bar').style.width=`${total?done/total*100:0}%`;
     $('#focus-steps').innerHTML=routine.items.map(item=>`<label class="focus-step ${item.done?'is-done':''}"><input type="checkbox" data-focus-item="${escapeHTML(item.id)}" ${item.done?'checked':''} ${day.finalized?'disabled':''}><span class="focus-check"></span><span class="focus-step-copy"><span>${escapeHTML(item.label)}</span>${item.description?`<small>${escapeHTML(item.description)}</small>`:''}</span></label>`).join('');
+    $('#routine-focus-remove-day').classList.toggle('hidden',Boolean(day.finalized));
   }
   function openFocusRoutine(id,date=getSelectedDate()) {
     if(!ensureDay(date).routines[id])return;
@@ -119,12 +120,13 @@
     for(const [date,day] of Object.entries(getState().history))if(date>=isoToday()&&!day.finalized)reconcileDay(date,day,getState().routines);
     saveLocal();$('#routine-dialog').close();render();toast('Rotina excluída.');
   }
-  function removeRoutineFromDay(routineId) {
-    const day=ensureDay(getSelectedDate()),routine=day.routines[routineId];if(!routine)return;
-    if(!confirm(`Remover “${routine.name}” de ${fmtDate(getSelectedDate())}? O registro e seus passos serão excluídos somente deste dia. A programação da rotina continua igual.`))return;
+  function removeRoutineFromDay(routineId,date=getSelectedDate()) {
+    const day=ensureDay(date),routine=day.routines[routineId];if(!routine)return;
+    if(day.finalized){toast('Este dia já foi concluído e não pode mais ser alterado.');return;}
+    if(!confirm(`Remover a rotina “${routine.name}” de ${fmtDate(date)}? O registro e seus passos serão excluídos somente deste dia. A programação da rotina continua igual.`))return;
     day.excludedRoutines={...day.excludedRoutines,[routineId]:stamp()};
     delete day.routines[routineId];day.updatedAt=stamp();
-    if(getActiveRoutineId()===routineId){setActiveRoutineId(null);$('#routine-focus-dialog').close();}
+    if(getActiveRoutineId()===routineId&&(getActiveRoutineDate()||getSelectedDate())===date){setActiveRoutineId(null);$('#routine-focus-dialog').close();}
     saveLocal();render();toast('Rotina removida apenas deste dia.');
   }
   function finishRoutineDay() {

@@ -1431,7 +1431,7 @@
   window.AncoraRoutinesEvents.bindRoutinesEvents({
     getActiveRoutineId:()=>activeRoutineId,setActiveRoutineId:value=>{activeRoutineId=value;},
     getActiveRoutineDate:()=>activeRoutineDate,setActiveRoutineDate:value=>{activeRoutineDate=value;},
-    getCurrentSection:()=>currentSection,openManageRoutines,$,$$,
+    getSelectedDate:()=>selectedDate,getCurrentSection:()=>currentSection,openManageRoutines,$,$$,
     removeRoutineFromDay,openFocusRoutine,mutateDay,stamp,openRoutineDialog,saveRoutine,
     addItemEditor,deleteRoutine,updateItemOrderButtons,finishRoutineDay,finishTaskDay,
     exportCSV,setSelectedDate,setSection,setView,renderRegistries,

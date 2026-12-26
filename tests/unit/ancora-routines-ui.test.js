@@ -164,3 +164,40 @@ test('deleteRoutine marca como excluída', () => {
   assert.equal(state.routines[0].deleted, true);
   assert.equal(calls.save, 1);
 });
+
+test('removeRoutineFromDay remove a rotina somente da data informada', () => {
+  const day = { routines: { r1: { routineId: 'r1', name: 'Rotina', items: [] } }, excludedRoutines: {}, finalized: false };
+  const state = baseState({ days: { '2026-12-14': day } });
+  const { api, calls } = setup(state);
+  api.removeRoutineFromDay('r1', '2026-12-14');
+  assert.equal(day.routines.r1, undefined);
+  assert.equal(typeof day.excludedRoutines.r1, 'string');
+  assert.equal(calls.save, 1);
+  assert.equal(calls.toast.at(-1), 'Rotina removida apenas deste dia.');
+});
+
+test('removeRoutineFromDay bloqueia dia concluído', () => {
+  const day = { routines: { r1: { routineId: 'r1', name: 'Rotina', items: [] } }, excludedRoutines: {}, finalized: true };
+  const state = baseState({ days: { '2026-12-13': day } });
+  const { api, calls } = setup(state);
+  api.removeRoutineFromDay('r1');
+  assert.ok(day.routines.r1);
+  assert.deepEqual(day.excludedRoutines, {});
+  assert.equal(calls.save, 0);
+  assert.equal(calls.toast.at(-1), 'Este dia já foi concluído e não pode mais ser alterado.');
+});
+
+test('renderFocusRoutine oculta remoção em dia concluído', () => {
+  const state = baseState({
+    days: {
+      '2026-12-13': {
+        routines: { r1: { routineId: 'r1', name: 'Rotina', icon: '↻', color: '#d98ba8', items: [] } },
+        excludedRoutines: {},
+        finalized: true,
+      },
+    },
+  });
+  const { api, $ } = setup(state);
+  api.openFocusRoutine('r1');
+  assert.equal($('#routine-focus-remove-day').classList.contains('hidden'), true);
+});
