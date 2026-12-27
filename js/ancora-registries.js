@@ -381,7 +381,11 @@
         const monthText=record.monthText?`<p class="registry-month-text">${escapeHTML(record.monthText)}</p>`:`<p class="registry-empty">${escapeHTML(options.monthEmpty)}</p>`;
         if(!count)return `<article class="registry-month is-static"><div class="registry-month-head">${head}</div>${monthText}</article>`;
         const weeks=record.weeks.map(week=>{
-          const days=(week.days||[]).slice().sort((a,b)=>b.key.localeCompare(a.key)).map(day=>`<article class="registry-day"><strong>${escapeHTML(fmtDate(day.key,{weekday:'short',day:'2-digit',month:'short'}))}</strong><p>${escapeHTML(day.text)}</p></article>`).join('');
+          const days=(week.days||[]).slice().sort((a,b)=>b.key.localeCompare(a.key)).map(day=>{
+            const dateLabel=fmtDate(day.key,{weekday:'short',day:'2-digit',month:'short'});
+            const openButton=options.dayOpen?`<button type="button" class="registry-day-open" data-open-day-note="${escapeHTML(day.key)}" aria-label="Abrir a visão diária de ${escapeHTML(fmtDate(day.key,{day:'numeric',month:'long',year:'numeric'}))}" title="Abrir na visão diária">Visão diária <span aria-hidden="true">↗</span></button>`:'';
+            return `<article class="registry-day"><div class="registry-day-head"><strong>${escapeHTML(dateLabel)}</strong>${openButton}</div><p>${escapeHTML(day.text)}</p></article>`;
+          }).join('');
           return `<article class="registry-week"><h4><span>${escapeHTML(weekRegistryLabel(week.key))}</span><span class="registry-week-number">Semana ${monthWeekNumber(weekDates(week.key)[3])}</span></h4>${week.text?`<p>${escapeHTML(week.text)}</p>`:''}${days?`<div class="registry-week-days">${days}</div>`:''}</article>`;
         }).join('');
         return `<details class="registry-month" data-registry-month="${escapeHTML(record.monthKey)}"${openMonths.has(record.monthKey)?' open':''}><summary><div class="registry-month-head">${head}</div>${monthText}</summary><div class="registry-weeks">${weeks}</div></details>`;
@@ -398,7 +402,7 @@
   }
   function renderNotas(){
     renderPeriodEntries({
-      monthSource:'monthNotes',weekSource:'weekNotes',daySource:'dayNotes',target:'#notas-list',
+      monthSource:'monthNotes',weekSource:'weekNotes',daySource:'dayNotes',target:'#notas-list',dayOpen:true,
       emptyTitle:'Nenhuma anotação ainda',
       emptyText:'Use os campos “Anotações do dia”, “Anotações da semana” e “Anotações do mês” nas visões diária, semanal e mensal.',
       monthEmpty:'Sem anotação do mês.',

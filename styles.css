@@ -860,6 +860,9 @@ textarea:focus-visible{outline:3px solid #7bb5ab;outline-offset:2px}
 .registry-week p{margin:0;color:#5b5852;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .registry-week-days{display:grid;gap:7px;margin-top:9px;padding-top:8px;border-top:1px dashed #d7e2dd}
 .registry-day strong{display:block;color:#476b66;font:800 9px/1.3 Manrope,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.registry-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.registry-day-open{flex:none;border:1px solid #d7e2dd;border-radius:999px;background:transparent;color:#5d7772;padding:3px 8px;font-size:9px;font-weight:700;line-height:1.2;white-space:nowrap;cursor:pointer}
+.registry-day-open:hover{border-color:#b9cfc8;background:#eaf2ef;color:#365c57}
 .registry-day p{margin:2px 0 0;color:#5b5852;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:560px){.registry-month>summary{padding:13px 13px}.registry-month.is-static{padding:13px}.registry-weeks{padding:0 13px 13px}}
 .registries-view-tabs{display:flex;flex-wrap:nowrap;margin:0 0 20px;overflow-x:auto;padding-bottom:1px;scrollbar-width:none;white-space:nowrap}

@@ -53,6 +53,7 @@
   $('#summary-medidas').addEventListener('focusin',showMedidasTip);
   $('#summary-medidas').addEventListener('focusout',hideMedidasTip);
   $('#summary-open-task-review').onclick=()=>{setSection('tasks');setTaskView('review');window.scrollTo({top:0,behavior:'smooth'});};
+  $('#notas-list').addEventListener('click',event=>{const button=event.target.closest('[data-open-day-note]');if(!button)return;setSelectedDate(button.dataset.openDayNote);setSection('planner');if(typeof window!=='undefined')window.scrollTo({top:0,behavior:'smooth'});});
   $('#summary-content').addEventListener('click',event=>{const button=event.target.closest('[data-summary-date][data-summary-section]');if(!button)return;setSelectedDate(button.dataset.summaryDate);setSection(button.dataset.summarySection==='tasks'?'tasks':'routines');if(button.dataset.summarySection==='tasks')setTaskView('day');else setView('day');});
   $('#measurement-form').addEventListener('submit',saveMeasurement);
   $('#close-measurement').onclick=$('#cancel-measurement').onclick=()=>$('#measurement-dialog').close();

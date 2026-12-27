@@ -142,6 +142,15 @@ test('bindRecordsEvents abre o dia pendente do resumo', () => {
   assert.equal(calls.taskView, 'day');
 });
 
+test('bindRecordsEvents abre a visão diária a partir da nota do dia', () => {
+  const { elements, calls } = setup();
+  elements.get('#notas-list').listeners.click(eventWith({
+    '[data-open-day-note]': { dataset: { openDayNote: '2026-12-08' } },
+  }));
+  assert.equal(calls.selectedDate, '2026-12-08');
+  assert.equal(calls.section, 'planner');
+});
+
 test('bindRecordsEvents envia os formulários de medida e esmalte', () => {
   const { elements, calls } = setup();
   elements.get('#measurement-form').listeners.submit({ preventDefault() {} });

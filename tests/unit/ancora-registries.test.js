@@ -265,6 +265,7 @@ test('renderRecordacoes monta meses e semanas', () => {
   assert.match(html, /2026/);
   assert.match(html, /Registro do mês/);
   assert.match(html, /Registro da semana/);
+  assert.doesNotMatch(html, /data-open-day-note/);
 });
 
 test('renderNotas monta as anotações do mês, das semanas e dos dias', () => {
@@ -281,6 +282,8 @@ test('renderNotas monta as anotações do mês, das semanas e dos dias', () => {
   assert.match(html, /Anotação da semana/);
   assert.match(html, /Anotação do dia/);
   assert.match(html, /registry-day/);
+  assert.match(html, /data-open-day-note="2026-12-08"/);
+  assert.match(html, /Visão diária/);
   assert.doesNotMatch(html, /Registro/);
 });
 
