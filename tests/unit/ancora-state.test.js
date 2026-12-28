@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const stateModule = require('../../js/ancora-state.js');
 
-function createState() {
+function createState(groups) {
   return stateModule.createState({
     CURRENT_VERSION: 23,
     SEED_TIMESTAMP: '2025-01-01T00:00:00.000Z',
@@ -10,7 +10,7 @@ function createState() {
     AREA_SEED: [['casa', 'Casa', '#ffffff']],
     LEISURE_TYPE_SEED: [['filme', 'Filme', '🎬', '#ffffff', false, 'watch']],
     ANCHOR_SEED: [['casa', '⚓', 'Âncora', [0]]],
-    DAILY_VIEW_GROUPS: [['routines', 'Rotinas', 'primary', true, true]],
+    DAILY_VIEW_GROUPS: groups || [['routines', 'Rotinas', 'primary', true, true]],
     MONTHLY_TASK_FREQUENCIES: ['monthly', 'bimonthly', 'quarterly', 'semiannual', 'annual'],
     OCCURRENCE_TYPES: { reminder: { label: 'Lembrete', icon: '!' } },
     RECORD_FREQUENCY_LABELS: { daily: 'Diária', weekly: 'Semanal' },
@@ -104,6 +104,28 @@ test('ensurePlannerData define meta padrão de hábito', () => {
 test('plannerNeedsUpgrade reconhece versão antiga', () => {
   const state = createState();
   assert.equal(state.plannerNeedsUpgrade({ version: 1, routines: [], history: {}, areas: [], anchors: [], occurrences: [], globalEntries: {}, measurements: [], esmalteEntries: [] }), true);
+});
+
+test('ensurePlannerData migra a configuração antiga de tarefas vencidas para os três cards', () => {
+  const state = createState([
+    ['overdue-day', 'Tarefas vencidas dia', 'primary', false, false],
+    ['overdue-week', 'Tarefas vencidas semana', 'primary', false, false],
+    ['overdue-month', 'Tarefas vencidas mês', 'primary', false, false],
+  ]);
+  const data = {
+    version: 23,
+    routines: [],
+    history: {},
+    dailyViews: {
+      overdue: { view: 'secondary', weekly: false, timeline: false, monthly: false, updatedAt: '2026-01-01T00:00:00.000Z' },
+    },
+  };
+  const result = state.ensurePlannerData(data);
+  assert.equal(result.dailyViews.overdue, undefined);
+  for (const key of ['overdue-day', 'overdue-week', 'overdue-month']) {
+    assert.equal(result.dailyViews[key].view, 'secondary');
+    assert.equal(result.dailyViews[key].updatedAt, '2026-01-01T00:00:00.000Z');
+  }
 });
 
 test('normalizeMeasurement descarta campos inválidos', () => {

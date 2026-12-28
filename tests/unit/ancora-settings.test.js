@@ -63,8 +63,8 @@ function setup(state, options = {}) {
   };
   const calls = { save: 0, anchors: 0, planner: 0, weekly: 0, render: 0, toast: [] };
   const MENU_ICON_DEFAULTS = new Map([['home', '⌂'], ['settings', '⚙']]);
-  const DAILY_VIEW_GROUPS = [['routines', 'Rotinas', 'primary', true, true, true]];
-  const VIEW_GROUP_SECTIONS = [{ label: 'Rotinas', keys: ['routines'] }, { label: 'Âncoras', anchors: true }];
+  const DAILY_VIEW_GROUPS = options.groups || [['routines', 'Rotinas', 'primary', true, true, true]];
+  const VIEW_GROUP_SECTIONS = options.sections || [{ label: 'Rotinas', keys: ['routines'] }, { label: 'Âncoras', anchors: true }];
   const api = settingsModule.createSettings({
     getState: () => state,
     getSelectedSettingsView: () => options.view || 'views',
@@ -217,4 +217,28 @@ test('moveArea troca a ordem e re-renderiza', () => {
   assert.equal(calls.anchors, 1);
   assert.equal(calls.planner, 1);
   assert.equal(calls.weekly, 1);
+});
+
+test('cada card de tarefas vencidas tem configuração própria na matriz de visões', () => {
+  const groups = [
+    ['overdue-day', 'Tarefas vencidas dia', 'primary', false, false],
+    ['overdue-week', 'Tarefas vencidas semana', 'primary', false, false],
+    ['overdue-month', 'Tarefas vencidas mês', 'primary', false, false],
+  ];
+  const sections = [{ label: 'Tarefas', keys: ['overdue-day', 'overdue-week', 'overdue-month'] }];
+  const state = baseState();
+  const { api, $ } = setup(state, { groups, sections });
+  api.renderViewSettings();
+  const html = $('#daily-view-groups').innerHTML;
+  for (const [key, label] of groups) {
+    assert.match(html, new RegExp(label));
+    assert.match(html, new RegExp(`data-view-group-day="${key}"`));
+  }
+  $('[data-view-group-day="overdue-day"][value="primary"]').checked = true;
+  $('[data-view-group-day="overdue-week"][value="secondary"]').checked = true;
+  $('[data-view-group-day="overdue-month"][value="primary"]').checked = true;
+  api.persistDailyViewGroups();
+  assert.equal(state.dailyViews['overdue-day'].view, 'primary');
+  assert.equal(state.dailyViews['overdue-week'].view, 'secondary');
+  assert.equal(state.dailyViews['overdue-month'].view, 'primary');
 });

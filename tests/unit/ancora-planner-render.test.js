@@ -22,7 +22,7 @@ function fakeElement() {
   };
 }
 
-function setup(state) {
+function setup(state, options = {}) {
   const elements = new Map();
   const $ = selector => {
     if (!elements.has(selector)) elements.set(selector, fakeElement());
@@ -57,7 +57,7 @@ function setup(state) {
     ensureTaskDay: () => ({ tasks: {} }),
     orderedAreas: () => state.areas || [],
     scheduledRoutines: () => [],
-    dailyViewOfGroup: () => 'primary',
+    dailyViewOfGroup: options.dailyViewOfGroup || (() => 'primary'),
     groupInTimeline: () => false,
     groupInWeeklyDays: () => false,
     groupInWeeklyGroups: () => false,
@@ -82,9 +82,9 @@ function setup(state) {
     leisureFinishedDate: () => '',
     leisureStartedDate: () => '',
     leisureEpisodeProgress: () => ({ watched: 0, total: 0, percent: 0 }),
-    overdueTaskOccurrences: () => [],
-    overdueTaskOccurrencesInWeek: () => [],
-    overdueTaskOccurrencesInMonth: () => [],
+    overdueTaskOccurrences: options.overdueTaskOccurrences || (() => []),
+    overdueTaskOccurrencesInWeek: options.overdueTaskOccurrencesInWeek || (() => []),
+    overdueTaskOccurrencesInMonth: options.overdueTaskOccurrencesInMonth || (() => []),
     overdueActions: () => [],
     occurrenceOverdueInstances: () => [],
     occurrenceAppearsOn: () => false,
@@ -186,6 +186,37 @@ test('renderWeekly preenche a grade semanal', () => {
     const { api, $ } = setup(state);
     api.renderWeekly();
     assert.ok($('#weekly-grid').innerHTML.length > 0);
+  } finally {
+    global.document = originalDocument;
+  }
+});
+
+test('renderPlanner posiciona cada card de tarefas vencidas pela sua própria configuração', () => {
+  const originalDocument = global.document;
+  global.document = { activeElement: null };
+  try {
+    const state = baseState();
+    const views = { 'overdue-day': 'primary', 'overdue-week': 'secondary', 'overdue-month': 'primary' };
+    const makeEntry = (id, name) => ({ date: '2026-12-10', id, task: { taskId: id, name, frequency: 'weekly' } });
+    const { api, $ } = setup(state, {
+      dailyViewOfGroup: key => views[key] || 'secondary',
+      overdueTaskOccurrences: () => [makeEntry('day-task', 'Tarefa do dia vencida')],
+      overdueTaskOccurrencesInWeek: () => [makeEntry('week-task', 'Tarefa da semana vencida')],
+      overdueTaskOccurrencesInMonth: () => [makeEntry('month-task', 'Tarefa do mês vencida')],
+    });
+    api.renderPlanner();
+    const primary = $('#planner-grid').innerHTML;
+    const secondary = $('#planner-secondary-grid').innerHTML;
+    assert.match(primary, /Tarefas vencidas dia/);
+    assert.match(primary, /Tarefa do dia vencida/);
+    assert.match(primary, /Tarefas vencidas mês/);
+    assert.match(primary, /Tarefa do mês vencida/);
+    assert.doesNotMatch(primary, /Tarefas vencidas semana/);
+    assert.doesNotMatch(primary, /Tarefa da semana vencida/);
+    assert.match(secondary, /Tarefas vencidas semana/);
+    assert.match(secondary, /Tarefa da semana vencida/);
+    assert.doesNotMatch(secondary, /Tarefas vencidas dia/);
+    assert.doesNotMatch(secondary, /Tarefas vencidas mês/);
   } finally {
     global.document = originalDocument;
   }
