@@ -10,13 +10,13 @@
 
   function createPlannerRender(deps) {
     const {
-      getState, getSelectedDate, getSelectedWeekDate, getSelectedWeeklyView,
+      getState, getSelectedDate, getSelectedWeekDate, getTimelineView, getSelectedWeeklyView,
       getSelectedMonthlyMonth, getSelectedMonthlyView, getRenderedNotesDate, setRenderedNotesDate,
       $, $$, isoToday, safeDate, fmtDate,
       escapeHTML, weekDates, monthlyWeeksFor, monthWeekLabel, monthWeekNumber, monthWeekRange,
       plannerHeadingInk, WEEKDAYS, AREA_ICONS, OCCURRENCE_TYPES, TASK_FREQUENCY_LABELS,
       MONTHLY_TASK_FREQUENCIES, ensureDay, ensureTaskDay, orderedAreas, scheduledRoutines,
-      dayIsScheduled, dailyViewOfGroup, groupInTimeline, dayStatus, renderDayStatus, weeklyHeaders,
+      dayIsScheduled, dailyViewOfGroup, groupInTimeline, groupInWeeklyTimeline, dayStatus, renderDayStatus, weeklyHeaders,
       taskIsConsultation, taskFrequencyGroup, taskIsVisibleOnDay, taskGroup, monthlyTaskGroups,
       blockGroup, actionAppearsOnDay, actionDisplayTitle, actionIsScheduled, actionDueDate,
       leisureIsScheduled, leisureDisplayTitle, leisureItemStatus, leisureStatusClass,
@@ -37,7 +37,87 @@
       blockStatusOf, blockStatusLabel,
     } = deps;
 
+  function updateTimelineChrome(view){
+    const date=getSelectedDate(),dates=weekDates(date),weekView=view==='week';
+    $$('.timeline-view-tab').forEach(button=>{const active=button.dataset.timelineView===view;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
+    const eyebrow=$('#timeline-eyebrow'),heading=$('#timeline-heading'),subtitle=$('#timeline-subtitle'),label=$('#timeline-date-label'),weekday=$('#timeline-weekday'),dateInput=$('#timeline-date'),todayButton=$('#timeline-today'),prev=$('#timeline-prev-day'),next=$('#timeline-next-day');
+    if(eyebrow)eyebrow.textContent=weekView?'CRONOGRAMA · SEMANA':'CRONOGRAMA';
+    if(heading)heading.textContent=weekView?'Sua semana, hora a hora.':'Seu dia, hora a hora.';
+    if(subtitle)subtitle.textContent=weekView?'A semana inteira no mesmo lugar, com o dia todo e os horários.':'Rotinas, tarefas, blocos, âncoras e ações no mesmo lugar.';
+    if(dateInput)dateInput.value=date;
+    if(label)label.textContent=weekView?`${fmtDate(dates[0],{day:'numeric',month:'short'})} a ${fmtDate(dates[6],{day:'numeric',month:'short',year:'numeric'})}`:fmtDate(date);
+    if(weekday)weekday.textContent=weekView?`Semana ${monthWeekNumber(dates[3])}`:fmtDate(date,{weekday:'long'});
+    if(todayButton){todayButton.classList.toggle('hidden',weekView?dates.includes(isoToday()):date===isoToday());todayButton.textContent=weekView?'Esta semana':'Hoje';}
+    if(prev)prev.setAttribute('aria-label',weekView?'Semana anterior':'Dia anterior');
+    if(next)next.setAttribute('aria-label',weekView?'Próxima semana':'Próximo dia');
+  }
+  function renderTimelineWeek(){
+    const dates=weekDates(getSelectedDate()),areas=orderedAreas(),areaById=new Map(areas.map(area=>[area.id,area]));
+    const hasTime=entry=>/^\d{2}:\d{2}$/.test(entry.scheduledTime||'');
+    const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
+    const duration=entry=>Math.max(5,Math.min(480,Number(entry.durationMinutes)||45));
+    const taskBucket=task=>task.kind==='block'?'blocks':taskIsConsultation(task)?'consultations':taskFrequencyGroup(task.frequency);
+    const dayData=dates.map(dayKey=>{
+      const state=getState(),hasDay=Boolean(state.history?.[dayKey]),hasTaskDay=Boolean(state.taskHistory?.[dayKey]),futureOrToday=dayKey>=isoToday();
+      const day=hasDay||futureOrToday?ensureDay(dayKey):{routines:{},excludedRoutines:{},finalized:false};
+      const taskDay=hasTaskDay||futureOrToday?ensureTaskDay(dayKey):{tasks:{}};
+      const scheduledAnchors=state.anchors.filter(anchor=>areaById.has(anchor.areaId)&&areaById.get(anchor.areaId)?.weeklyTimelineView!==false&&dayIsScheduled(anchor,dayKey));
+      const routineEntries=hasDay||futureOrToday?Object.values(day.routines||{}):state.routines.filter(routine=>!routine.deleted&&dayIsScheduled(routine,dayKey)&&!day.excludedRoutines?.[routine.id]).map(routine=>({routineId:routine.id,name:routine.name,icon:routine.icon,color:routine.color,scheduledTime:routine.scheduledTime||'',durationMinutes:routine.durationMinutes,items:routine.items||[]}));
+      const routines=groupInWeeklyTimeline('routines')?routineEntries:[];
+      const taskEntries=hasTaskDay||futureOrToday?Object.values(taskDay.tasks||{}):state.tasks.filter(task=>!task.deleted&&!task.consultation&&taskIsScheduled(task,dayKey)).map(task=>({...task,taskId:task.id}));
+      const visibleTasks=taskEntries.filter(task=>taskIsVisibleOnDay(task,dayKey)&&groupInWeeklyTimeline(taskBucket(task)));
+      const scheduledActions=groupInWeeklyTimeline('actions')?state.actions.filter(action=>actionAppearsOnDay(action,dayKey)):[];
+      const scheduledStudies=groupInWeeklyTimeline('studies')?state.actions.filter(action=>action.study&&actionIsScheduled(action,dayKey)):[];
+      const scheduledLeisure=groupInWeeklyTimeline('leisure')?state.actions.filter(action=>action.leisure&&leisureIsScheduled(action,dayKey)):[];
+      const entries=[
+        ...routines.map(routine=>({...routine,type:'routine',id:routine.routineId})),
+        ...visibleTasks.map(task=>({...task,type:'task',id:task.taskId})),
+        ...scheduledAnchors.map(anchor=>({...anchor,type:'anchor',name:anchor.title,color:areaById.get(anchor.areaId)?.color||'#8eada8'})),
+        ...scheduledActions.map(action=>({...action,type:'action',name:actionDisplayTitle(action)})),
+        ...scheduledStudies.map(action=>({...action,type:'study',name:actionDisplayTitle(action)})),
+        ...scheduledLeisure.map(action=>({...action,type:'leisure',name:leisureDisplayTitle(action)})),
+      ];
+      return {date:dayKey,timed:entries.filter(hasTime).sort((a,b)=>a.scheduledTime.localeCompare(b.scheduledTime)),allDay:entries.filter(entry=>!hasTime(entry)),projects:groupInWeeklyTimeline('project-occurrences')?projectOccurrenceEntriesForDate(dayKey):[]};
+    });
+    const today=isoToday(),now=new Date(),nowMinutes=now.getHours()*60+now.getMinutes(),allTimed=dayData.flatMap(day=>day.timed),includesToday=dates.includes(today);
+    const startHour=Math.min(5,...allTimed.map(entry=>Math.floor(minutes(entry.scheduledTime)/60)),...(includesToday?[Math.floor(nowMinutes/60)]:[]));
+    const endHour=Math.max(includesToday?24:23,...allTimed.map(entry=>Math.ceil((minutes(entry.scheduledTime)+duration(entry))/60)));
+    const hourHeight=64,range=(endHour-startHour)*hourHeight;
+    const timeLabels=Array.from({length:endHour-startHour+1},(_,index)=>`<div class="timeline-week-hour" style="top:${index*hourHeight}px"><time>${String(startHour+index).padStart(2,'0')}:00</time></div>`).join('');
+    const header=dates.map(dayKey=>`<div class="timeline-week-day-head${dayKey===today?' is-today':''}" data-timeline-week-date="${dayKey}"><strong>${escapeHTML(fmtDate(dayKey,{weekday:'long'}))}</strong><small>${escapeHTML(fmtDate(dayKey,{day:'numeric',month:'short'}))}</small></div>`).join('');
+    const allDayCell=day=>{
+      const chips=[...day.allDay.map(entry=>{
+        const style=`--event-color:${escapeHTML(entry.color||'#7daaa1')}`,content=`${entry.icon?`${escapeHTML(entry.icon)} `:''}${escapeHTML(entry.name)}`;
+        if(entry.type==='anchor')return `<span class="timeline-week-allday-chip timeline-anchor" style="${style}" title="${escapeHTML(entry.description||entry.name)}">${content}</span>`;
+        return `<button type="button" class="timeline-week-allday-chip timeline-${entry.type}${entry.kind==='block'?' timeline-block':''}" style="${style}" data-timeline-${entry.type}="${escapeHTML(entry.id)}">${content}</button>`;
+      }),...day.projects.map(entry=>projectOccurrenceCard(entry))];
+      const visible=chips.slice(0,5),extra=chips.slice(5);
+      const more=extra.length?`<button type="button" class="timeline-week-more" data-timeline-week-more="${day.date}">Mostrar mais ${extra.length}</button><div class="timeline-week-allday-extra hidden" data-timeline-week-extra="${day.date}">${extra.join('')}</div>`:'';
+      return `<div class="timeline-week-allday${day.date===today?' is-today':''}" data-timeline-week-allday="${day.date}">${visible.join('')}${more}</div>`;
+    };
+    const allDayRow=`<div class="timeline-week-allday-row"><div class="timeline-week-allday-label"><span>O dia todo</span></div>${dayData.map(allDayCell).join('')}</div>`;
+    const columns=dayData.map(day=>{
+      const lanes=[];
+      const events=day.timed.map(entry=>{
+        const start=minutes(entry.scheduledTime),lane=lanes.findIndex(end=>end<=start),index=lane<0?lanes.length:lane;
+        lanes[index]=start+duration(entry);
+        return {...entry,lane:index,top:(start-startHour*60)/60*hourHeight,height:duration(entry)/60*hourHeight};
+      });
+      const laneCount=Math.max(lanes.length,1);
+      const eventMarkup=events.map(entry=>{
+        const style=`top:${entry.top}px;height:${Math.max(24,entry.height-3)}px;left:calc(${entry.lane/laneCount*100}% + 2px);width:calc(${100/laneCount}% - 4px);--event-color:${escapeHTML(entry.color||'#7daaa1')}`;
+        const content=`<time>${escapeHTML(entry.scheduledTime)}</time><span>${entry.icon?`${escapeHTML(entry.icon)} `:''}${escapeHTML(entry.name)}</span>`;
+        return entry.type==='anchor'?`<div class="timeline-event timeline-week-event timeline-anchor" style="${style}" title="${escapeHTML(entry.description||entry.name)}">${content}</div>`:`<button type="button" class="timeline-event timeline-week-event timeline-${entry.type}${entry.kind==='block'?' timeline-block':''}" style="${style}" data-timeline-${entry.type}="${escapeHTML(entry.id)}">${content}</button>`;
+      }).join('');
+      const nowMarker=day.date===today?`<div class="timeline-week-now" data-timeline-now style="top:${(nowMinutes-startHour*60)/60*hourHeight}px" aria-label="Horário atual ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}"><time>${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}</time></div>`:'';
+      return `<div class="timeline-week-col${day.date===today?' is-today':''}" data-timeline-week-day="${day.date}" style="height:${range}px">${eventMarkup}${nowMarker}</div>`;
+    }).join('');
+    $('#planner-timeline').innerHTML=`<div class="timeline-week-scroll"><div class="timeline-week" role="grid" aria-label="Cronograma semanal"><div class="timeline-week-head"><div class="timeline-week-gutter"></div>${header}</div>${allDayRow}<div class="timeline-week-body" style="height:${range}px;--hour-height:${hourHeight}px" data-start-hour="${startHour}" data-hour-height="${hourHeight}"><div class="timeline-week-times">${timeLabels}</div>${columns}</div></div></div>`;
+  }
   function renderTimeline(){
+    const timelineView=typeof getTimelineView==='function'?(getTimelineView()==='week'?'week':'day'):'day';
+    updateTimelineChrome(timelineView);
+    if(timelineView==='week'){renderTimelineWeek();return;}
     const unscheduledOpen=$('#planner-timeline .timeline-unscheduled')?.open??true;
     const date=getSelectedDate(),day=ensureDay(date),taskDay=ensureTaskDay(date),areas=orderedAreas();
     const areaById=new Map(areas.map(area=>[area.id,area]));
@@ -87,17 +167,19 @@
     ].filter(group=>group.entries.length);
     const unscheduled=untimedGroups.map(group=>`<div class="timeline-anchor-group"><strong>${escapeHTML(group.label)}</strong>${group.entries.join('')}</div>`);
     const untimedCount=untimedGroups.reduce((total,group)=>total+group.entries.length,0);
-    const nowMarker=isToday?`<div class="timeline-now" style="top:${(nowMinutes-startHour*60)/60*hourHeight}px" aria-label="Horário atual ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}"><time>${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}</time></div>`:'';
+    const nowMarker=isToday?`<div class="timeline-now" data-timeline-now style="top:${(nowMinutes-startHour*60)/60*hourHeight}px" aria-label="Horário atual ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}"><time>${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}</time></div>`:'';
     $('#planner-timeline').innerHTML=`${themeMarkup}${unscheduled.length?`<details class="timeline-unscheduled"${unscheduledOpen?' open':''}><summary>Sem horário · ${untimedCount} ${untimedCount===1?'item':'itens'}</summary><div>${unscheduled.join('')}</div></details>`:''}<div class="timeline-axis" style="height:${range}px" data-start-hour="${startHour}" data-hour-height="${hourHeight}">${markers}${eventMarkup}${nowMarker}</div>`;
   }
   function updateTimelineNow(){
-    if(getSelectedDate()!==isoToday()||!$('#timeline-workspace').classList.contains('active-workspace'))return;
-    const axis=$('#planner-timeline .timeline-axis'),marker=axis?.querySelector('.timeline-now');
-    if(!marker)return;
-    const now=new Date(),time=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-    marker.style.top=`${(now.getHours()*60+now.getMinutes()-Number(axis.dataset.startHour)*60)/60*Number(axis.dataset.hourHeight)}px`;
-    marker.setAttribute('aria-label',`Horário atual ${time}`);
-    marker.querySelector('time').textContent=time;
+    if(!$('#timeline-workspace').classList.contains('active-workspace'))return;
+    const now=new Date(),time=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,root=$('#planner-timeline');
+    if(!root)return;
+    root.querySelectorAll('[data-timeline-now]').forEach(marker=>{
+      const axis=marker.closest('[data-start-hour][data-hour-height]');if(!axis)return;
+      marker.style.top=`${(now.getHours()*60+now.getMinutes()-Number(axis.dataset.startHour)*60)/60*Number(axis.dataset.hourHeight)}px`;
+      marker.setAttribute('aria-label',`Horário atual ${time}`);
+      const label=marker.querySelector('time');if(label)label.textContent=time;
+    });
   }
   function renderPlanner(){
     resetPostponedOriginsCache();

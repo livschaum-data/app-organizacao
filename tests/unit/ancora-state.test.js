@@ -54,6 +54,22 @@ test('ensurePlannerData completa estado antigo e aplica defaults', () => {
   assert.equal(result.areas.length, 1);
   assert.equal(result.anchors.length, 1);
   assert.equal(result.dailyViews.routines.view, 'primary');
+  assert.equal(result.dailyViews.routines.weeklyTimeline, true);
+});
+
+test('ensurePlannerData copia a configuração antiga de cronograma para o semanal', () => {
+  const state = createState([['routines', 'Rotinas', 'primary', true, true]]);
+  const data = {
+    version: 23,
+    routines: [],
+    history: {},
+    dailyViews: { routines: { view: 'primary', weekly: true, timeline: false } },
+    areas: [{ id: 'casa', name: 'Casa', weeklyView: true, timelineView: false, deleted: false }],
+  };
+  const result = state.ensurePlannerData(data);
+  assert.equal(result.dailyViews.routines.timeline, false);
+  assert.equal(result.dailyViews.routines.weeklyTimeline, false);
+  assert.equal(result.areas[0].weeklyTimelineView, false);
 });
 
 test('ensurePlannerData reabre tarefa com passos parciais marcada como não realizada', () => {

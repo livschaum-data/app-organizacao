@@ -100,7 +100,7 @@ test('configuração mantém Semanas e Mês independentes', async ({ page }) => 
 
   await page.locator('[data-section="settings"]').click();
   await expect(page.locator('.settings-columns.views-matrix span')).toHaveText([
-    'Elemento', 'Cronograma', 'Principal', 'Secundária',
+    'Elemento', 'Cronograma diário', 'Cronograma semanal', 'Principal', 'Secundária',
     'Semanal · Dias', 'Semanal · Semana', 'Mensal · Semanas', 'Mensal · Mês',
   ]);
 

@@ -13,7 +13,8 @@
       getState, getSelectedDate, getSelectedWeekDate, getSelectedMonthlyMonth, $, $$,
       document, window, localStorage, SIDEBAR_KEY, isoToday, stamp, weekDates, setSection,
       setView, setTaskView, setSelectedDate, shiftSelectedDate, updateSidebarToggle,
-      scheduleLocalSave, flushScheduledLocalSave, renderEntries,
+      scheduleLocalSave, flushScheduledLocalSave, renderEntries, getTimelineView,
+      setTimelineView, renderTimeline,
     } = deps;
 
   $$('.sidebar-link').forEach(link=>link.addEventListener('click',()=>setSection(link.dataset.section)));
@@ -35,8 +36,17 @@
     if(view==='entries')renderEntries();
   }));
   $$('.task-tab').forEach(tab=>tab.addEventListener('click',()=>setTaskView(tab.dataset.taskView)));
-  $('#prev-day').onclick=$('#planner-prev-day').onclick=$('#timeline-prev-day').onclick=$('#planner-secondary-prev-day').onclick=$('#task-prev-day').onclick=()=>shiftSelectedDate(-1);
-  $('#next-day').onclick=$('#planner-next-day').onclick=$('#timeline-next-day').onclick=$('#planner-secondary-next-day').onclick=$('#task-next-day').onclick=()=>shiftSelectedDate(1);
+  $$('.timeline-view-tab').forEach(tab=>tab.addEventListener('click',()=>{setTimelineView(tab.dataset.timelineView==='week'?'week':'day');renderTimeline();}));
+  const shiftTimeline = amount => {
+    if((typeof getTimelineView==='function'?getTimelineView():'day')!=='week'){shiftSelectedDate(amount);return;}
+    const date=new Date(`${getSelectedDate()}T12:00:00`);date.setDate(date.getDate()+amount*7);
+    const next=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    setSelectedDate(next);
+  };
+  $('#prev-day').onclick=$('#planner-prev-day').onclick=$('#planner-secondary-prev-day').onclick=$('#task-prev-day').onclick=()=>shiftSelectedDate(-1);
+  $('#next-day').onclick=$('#planner-next-day').onclick=$('#planner-secondary-next-day').onclick=$('#task-next-day').onclick=()=>shiftSelectedDate(1);
+  $('#timeline-prev-day').onclick=()=>shiftTimeline(-1);
+  $('#timeline-next-day').onclick=()=>shiftTimeline(1);
   $('#today-button').onclick=()=>setSelectedDate(isoToday());$('#selected-date').onchange=e=>setSelectedDate(e.target.value);
   $('#planner-today').onclick=()=>setSelectedDate(isoToday());$('#planner-date').onchange=e=>setSelectedDate(e.target.value);
   $('#timeline-today').onclick=()=>setSelectedDate(isoToday());$('#timeline-date').onchange=e=>setSelectedDate(e.target.value);

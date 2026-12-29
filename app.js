@@ -348,7 +348,7 @@
     renderMonthly,renderTaskWeekly:(...args)=>renderTaskWeekly(...args),
     renderActions:(...args)=>renderActions(...args),render,
     dailyViewOfGroup,groupInWeeklyDays,groupInWeeklyGroups,groupInMonthlyWeeks,groupInMonthly,
-    groupInTimeline,DAILY_VIEW_GROUPS,VIEW_GROUP_SECTIONS,MENU_ICON_DEFAULTS,saveLocal,toast,
+    groupInTimeline,groupInWeeklyTimeline,DAILY_VIEW_GROUPS,VIEW_GROUP_SECTIONS,MENU_ICON_DEFAULTS,saveLocal,toast,
     confirm,refreshColorPalettes,
   });
   const {
@@ -671,6 +671,7 @@
     openOccurrenceDialog,saveOccurrence,setOccurrenceCycleDates,resetOccurrenceCycleDates,deleteOccurrence,
   }=occurrencesActions;
   let selectedWeekDate = isoToday();
+  let timelineView = 'day';
   let selectedWeeklyView = 'days';
   let selectedMonthlyMonth = isoToday().slice(0,7);
   let selectedMonthlyView = 'weeks';
@@ -860,6 +861,7 @@
   function groupInWeeklyDays(group){const view=state.dailyViews?.[group];return typeof view?.weeklyDays==='boolean'?view.weeklyDays:view?.weekly!==false;}
   function groupInWeeklyGroups(group){const view=state.dailyViews?.[group];return typeof view?.weeklyGroups==='boolean'?view.weeklyGroups:view?.weekly!==false;}
   function groupInTimeline(group){return state.dailyViews?.[group]?.timeline!==false;}
+  function groupInWeeklyTimeline(group){return state.dailyViews?.[group]?.weeklyTimeline!==false;}
   function groupInMonthly(group){return state.dailyViews?.[group]?.monthly!==false;}
   function groupInMonthlyWeeks(group){const view=state.dailyViews?.[group];return typeof view?.monthlyWeeks==='boolean'?view.monthlyWeeks:view?.monthly!==false;}
   const ACTION_HISTORY_LIMIT=30;
@@ -1094,6 +1096,7 @@
   }=projects;
   const plannerRender=window.AncoraPlannerRender.createPlannerRender({
     getState:()=>state,getSelectedDate:()=>selectedDate,getSelectedWeekDate:()=>selectedWeekDate,
+    getTimelineView:()=>timelineView,
     getSelectedWeeklyView:()=>selectedWeeklyView,
     getSelectedMonthlyMonth:()=>selectedMonthlyMonth,
     getSelectedMonthlyView:()=>selectedMonthlyView,
@@ -1102,7 +1105,7 @@
     weekDates,monthlyWeeksFor,monthWeekLabel,monthWeekNumber,monthWeekRange,plannerHeadingInk,
     WEEKDAYS,AREA_ICONS,OCCURRENCE_TYPES,TASK_FREQUENCY_LABELS,MONTHLY_TASK_FREQUENCIES,
     ensureDay,ensureTaskDay,orderedAreas,scheduledRoutines,dayIsScheduled,dailyViewOfGroup,
-    groupInTimeline,dayStatus,renderDayStatus,weeklyHeaders,taskIsConsultation,taskFrequencyGroup,
+    groupInTimeline,groupInWeeklyTimeline,dayStatus,renderDayStatus,weeklyHeaders,taskIsConsultation,taskFrequencyGroup,
     taskIsVisibleOnDay,taskGroup,monthlyTaskGroups,blockGroup,actionAppearsOnDay,
     actionDisplayTitle,actionIsScheduled,actionDueDate,leisureIsScheduled,leisureDisplayTitle,
     leisureItemStatus,leisureStatusClass,leisureStatusLabel,leisureInCalendar,
@@ -1237,7 +1240,9 @@
   }
   window.AncoraCoreEvents.bindCoreEvents({
     getState:()=>state,getSelectedDate:()=>selectedDate,getSelectedWeekDate:()=>selectedWeekDate,
-    getSelectedMonthlyMonth:()=>selectedMonthlyMonth,$,$$,document,window,localStorage,
+    getSelectedMonthlyMonth:()=>selectedMonthlyMonth,getTimelineView:()=>timelineView,
+    setTimelineView:value=>{timelineView=value;},renderTimeline,
+    $,$$,document,window,localStorage,
     SIDEBAR_KEY,isoToday,stamp,weekDates,setSection,setView,setTaskView,setSelectedDate,
     shiftSelectedDate,updateSidebarToggle,scheduleLocalSave,flushScheduledLocalSave,renderEntries,
   });

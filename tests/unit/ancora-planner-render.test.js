@@ -30,8 +30,9 @@ function setup(state, options = {}) {
   };
   const base = {
     getState: () => state,
-    getSelectedDate: () => '2026-12-13',
+    getSelectedDate: () => options.selectedDate || '2026-12-13',
     getSelectedWeekDate: () => '2026-12-13',
+    getTimelineView: () => options.timelineView || 'day',
     getSelectedWeeklyView: () => 'days',
     getSelectedMonthlyMonth: () => '2026-12',
     getSelectedMonthlyView: () => 'weeks',
@@ -53,12 +54,13 @@ function setup(state, options = {}) {
     weeklyHeaders: () => '',
     dayStatus: () => ({ past: false, routinePending: false, taskPending: false }),
     renderDayStatus: () => {},
-    ensureDay: () => ({ routines: {}, finalized: false }),
-    ensureTaskDay: () => ({ tasks: {} }),
+    ensureDay: options.ensureDay || (() => ({ routines: {}, finalized: false })),
+    ensureTaskDay: options.ensureTaskDay || (() => ({ tasks: {} })),
     orderedAreas: () => state.areas || [],
     scheduledRoutines: () => [],
     dailyViewOfGroup: options.dailyViewOfGroup || (() => 'primary'),
-    groupInTimeline: () => false,
+    groupInTimeline: options.groupInTimeline || (() => false),
+    groupInWeeklyTimeline: options.groupInWeeklyTimeline || (() => false),
     groupInWeeklyDays: () => false,
     groupInWeeklyGroups: () => false,
     groupInMonthlyWeeks: () => false,
@@ -69,7 +71,7 @@ function setup(state, options = {}) {
     taskGroup: () => '',
     monthlyTaskGroups: () => '',
     blockGroup: () => '',
-    actionAppearsOnDay: () => false,
+    actionAppearsOnDay: options.actionAppearsOnDay || (() => false),
     actionDisplayTitle: action => action?.title || '',
     actionIsScheduled: () => false,
     actionDueDate: () => '',
@@ -220,4 +222,31 @@ test('renderPlanner posiciona cada card de tarefas vencidas pela sua própria co
   } finally {
     global.document = originalDocument;
   }
+});
+
+test('renderTimeline no modo semana monta colunas dos dias, dia todo e horários', () => {
+  const state = baseState({
+    areas: [{ id: 'area-1', name: 'Casa', color: '#8eada8', timelineView: true }],
+    anchors: [{ id: 'a1', areaId: 'area-1', title: 'Alongar', icon: '⚓', weekdays: [0, 1, 2, 3, 4, 5, 6] }],
+    routines: [{ id: 'r1', name: 'Rotina da manhã', icon: '☀', color: '#e8a59c', scheduledTime: '08:00', durationMinutes: 60, weekdays: [0, 1, 2, 3, 4, 5, 6], deleted: false, items: [] }],
+  });
+  const { api, $ } = setup(state, {
+    timelineView: 'week',
+    groupInWeeklyTimeline: key => key === 'routines',
+    ensureDay: () => ({
+      routines: { r1: { routineId: 'r1', name: 'Rotina da manhã', icon: '☀', color: '#e8a59c', scheduledTime: '08:00', durationMinutes: 60, items: [] } },
+      finalized: false,
+    }),
+  });
+  api.renderTimeline();
+  const html = $('#planner-timeline').innerHTML;
+  assert.match(html, /timeline-week/);
+  assert.equal((html.match(/data-timeline-week-date=/g) || []).length, 7);
+  assert.equal((html.match(/data-timeline-week-day=/g) || []).length, 7);
+  assert.match(html, /O dia todo/);
+  assert.match(html, /Alongar/);
+  assert.equal((html.match(/data-timeline-routine="r1"/g) || []).length, 7);
+  assert.match(html, /08:00/);
+  assert.match(html, /data-timeline-now/);
+  assert.equal($('#timeline-heading').textContent, 'Sua semana, hora a hora.');
 });

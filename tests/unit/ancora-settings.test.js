@@ -91,6 +91,7 @@ function setup(state, options = {}) {
     groupInMonthlyWeeks: () => true,
     groupInMonthly: () => true,
     groupInTimeline: () => true,
+    groupInWeeklyTimeline: options.groupInWeeklyTimeline || (() => true),
     DAILY_VIEW_GROUPS,
     VIEW_GROUP_SECTIONS,
     MENU_ICON_DEFAULTS,
@@ -152,20 +153,25 @@ test('renderViewSettings monta a matriz de grupos e âncoras', () => {
   assert.match(html, /Rotinas/);
   assert.match(html, /Casa/);
   assert.match(html, /data-view-group-day="routines"/);
+  assert.match(html, /data-view-group-weekly-timeline="routines"/);
   assert.match(html, /data-view-anchor-weekly="casa"/);
+  assert.match(html, /data-view-anchor-weekly-timeline="casa"/);
 });
 
 test('persistDailyViewGroups grava as escolhas de visualização', () => {
   const state = baseState({ areas: [{ id: 'casa', name: 'Casa', order: 0, deleted: false }] });
   const { api, $ } = setup(state);
-  for (const selector of ['[data-view-group-day="routines"][value="primary"]', '[data-view-group-weekly-days="routines"]', '[data-view-group-weekly-groups="routines"]', '[data-view-group-monthly-weeks="routines"]', '[data-view-group-monthly="routines"]', '[data-view-group-timeline="routines"]', '[data-view-anchor-day="casa"][value="primary"]', '[data-view-anchor-weekly="casa"]', '[data-view-anchor-timeline="casa"]', '[data-view-anchor-monthly="casa"]']) {
+  for (const selector of ['[data-view-group-day="routines"][value="primary"]', '[data-view-group-weekly-days="routines"]', '[data-view-group-weekly-groups="routines"]', '[data-view-group-monthly-weeks="routines"]', '[data-view-group-monthly="routines"]', '[data-view-group-timeline="routines"]', '[data-view-group-weekly-timeline="routines"]', '[data-view-anchor-day="casa"][value="primary"]', '[data-view-anchor-weekly="casa"]', '[data-view-anchor-timeline="casa"]', '[data-view-anchor-weekly-timeline="casa"]', '[data-view-anchor-monthly="casa"]']) {
     $(selector).checked = true;
   }
   api.persistDailyViewGroups();
   assert.equal(state.dailyViews.routines.view, 'primary');
   assert.equal(state.dailyViews.routines.weekly, true);
   assert.equal(state.dailyViews.routines.weeklyDays, true);
+  assert.equal(state.dailyViews.routines.timeline, true);
+  assert.equal(state.dailyViews.routines.weeklyTimeline, true);
   assert.equal(state.areas[0].weeklyView, true);
+  assert.equal(state.areas[0].weeklyTimelineView, true);
 });
 
 test('renderSettings alterna a aba de visualizações', () => {
