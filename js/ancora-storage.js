@@ -111,16 +111,46 @@
     // intacto. Sem estado anterior, a cópia existente é preservada.
     if (previous && previous !== encoded) removeQuietly(storage, backupKey);
 
-    try {
-      storage.setItem(key, encoded);
-    } catch (error) {
-      // Último recurso: liberar cópias auxiliares e tentar mais uma vez.
-      let freed = false;
-      for (const disposableKey of options.disposableKeys || []) {
-        if (removeQuietly(storage, disposableKey)) freed = true;
+    const attempt = () => {
+      try {
+        storage.setItem(key, encoded);
+        return null;
+      } catch (error) {
+        return error;
       }
-      if (!freed) throw error;
-      storage.setItem(key, encoded);
+    };
+    const releaseExtras = () => {
+      let freed = false;
+      const keys = [...(options.disposableKeys || []), ...(backupKey ? [backupKey] : [])];
+      for (const disposableKey of keys) {
+        if (disposableKey && disposableKey !== key && removeQuietly(storage, disposableKey)) freed = true;
+      }
+      return freed;
+    };
+
+    let error = attempt();
+    if (error) {
+      if (releaseExtras()) {
+        const retry = attempt();
+        if (!retry) error = null;
+        else error = retry;
+      }
+      if (error) {
+        // Último recurso: alguns navegadores contam o valor antigo e o novo
+        // durante a substituição. Remover o principal antes libera esse espaço;
+        // se ainda assim falhar, o valor anterior é restaurado.
+        const current = storage.getItem(key);
+        if (current !== null) {
+          removeQuietly(storage, key);
+          const retry = attempt();
+          if (retry) {
+            try { storage.setItem(key, current); } catch (restoreError) { /* mantém o erro original */ }
+            throw retry;
+          }
+          error = null;
+        }
+      }
+      if (error) throw error;
     }
 
     // A cópia de segurança é uma proteção extra: se não couber, a gravação

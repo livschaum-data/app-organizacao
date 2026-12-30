@@ -35,7 +35,7 @@
   }
   function writeStoredState(data, options = {}) {
     if (storageReadOnly) throw storageApi.storageError('READ_ONLY', 'Armazenamento em modo somente leitura');
-    return storageApi.writeState(localStorage, STORAGE_KEY, data, window.pako, { backupKey: options.skipBackup ? null : BACKUP_KEY, allowPlain: true, disposableKeys: [MEASUREMENTS_BACKUP_KEY] });
+    return storageApi.writeState(localStorage, STORAGE_KEY, data, window.pako, { backupKey: options.skipBackup ? null : BACKUP_KEY, allowPlain: true, disposableKeys: [MEASUREMENTS_BACKUP_KEY, CORRUPT_KEY] });
   }
   // A marca de sincronização pendente é acessória: se não houver espaço,
   // o estado principal já foi gravado e o app continua utilizável.

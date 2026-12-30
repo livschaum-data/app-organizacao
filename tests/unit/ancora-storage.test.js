@@ -148,6 +148,30 @@ test('writeState libera cópias auxiliares quando o estado principal não cabe',
   assert.equal(db.getItem('cache'), null);
 });
 
+test('writeState remove o estado antigo antes de tentar novamente quando a troca direta excede a cota', () => {
+  class ReplaceQuotaStorage extends MemoryStorage {
+    constructor(entries) {
+      super(entries);
+      this.failReplacement = true;
+    }
+    setItem(key, value) {
+      if (this.failReplacement && this.map.has(key)) {
+        this.failReplacement = false;
+        const error = new Error('Quota exceeded');
+        error.name = 'QuotaExceededError';
+        throw error;
+      }
+      super.setItem(key, value);
+    }
+  }
+  const oldState = { ...sampleState, version: 1 };
+  const newState = { ...sampleState, version: 2 };
+  const db = new ReplaceQuotaStorage({ state: storage.encodeState(oldState, compressor) });
+  storage.writeState(db, 'state', newState, compressor);
+  const main = storage.readState(db, 'state', compressor);
+  assert.equal(main.data.version, 2);
+});
+
 test('writeState usa JSON simples quando o compactador não está disponível', () => {
   const db = new MemoryStorage();
   const encoded = storage.writeState(db, 'state', sampleState, null, { allowPlain: true });
