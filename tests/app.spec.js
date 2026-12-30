@@ -295,6 +295,11 @@ test('visão mensal por semanas renderiza os grupos configurados', async ({ page
   await expect(page.locator('#monthly-grid')).toContainText('Lazer de fumaça');
   await expect(page.locator('#monthly-grid')).toContainText('Hábito de fumaça');
 
+  await page.locator('#monthly-grid [data-open-task="smoke-monthly-task"]').first().click();
+  await expect(page.locator('#task-focus-dialog')).toHaveJSProperty('open', true);
+  await expect(page.locator('#task-focus-name')).toHaveText('Tarefa mensal de fumaça');
+  await page.locator('#close-task-focus').click();
+
   await page.locator('[data-section="settings"]').click();
   await page.locator('[data-view-group-monthly-weeks="actions"]').uncheck({ force: true });
   await page.getByRole('button', { name: 'Salvar alterações' }).click();

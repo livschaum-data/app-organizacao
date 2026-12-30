@@ -56,13 +56,15 @@
   $('#monthly-today').onclick=()=>{setSelectedMonthlyMonth(isoToday().slice(0,7));renderMonthly();};
   $('#monthly-date').onchange=event=>{if(event.target.value){setSelectedMonthlyMonth(event.target.value);renderMonthly();}};
   $$('.monthly-tab').forEach(button=>button.onclick=()=>{setSelectedMonthlyView(button.dataset.monthlyView==='groups'?'groups':'weeks');renderMonthly();});
-  $('#monthly-groups').addEventListener('click',event=>{
+  const openMonthlyEntry=event=>{
     const task=event.target.closest('[data-open-task]');if(task){openTaskFocus(task.dataset.openTask,task.dataset.taskDate);return;}
     const action=event.target.closest('[data-open-action]');if(action){openActionFocus(action.dataset.openAction);return;}
     const study=event.target.closest('[data-open-study]');if(study){openActionDialog(study.dataset.openStudy,'',true);return;}
     const leisure=event.target.closest('[data-open-leisure]');if(leisure){openLeisureFocus(leisure.dataset.openLeisure);return;}
     const occurrence=event.target.closest('[data-open-occurrence]');if(occurrence)openOccurrenceFocusFromElement(occurrence);
-  });
+  };
+  $('#monthly-groups').addEventListener('click',openMonthlyEntry);
+  $('#monthly-grid').addEventListener('click',openMonthlyEntry);
   $$('[data-multi-select]').forEach(updateMultiSelect);
   document.addEventListener('click',event=>{const toggle=event.target.closest('.multi-select-toggle');if(toggle){const box=toggle.closest('[data-multi-select]'),menu=box.querySelector('.multi-select-menu'),open=!menu.classList.contains('hidden');closeMultiSelects(box);menu.classList.toggle('hidden',open);toggle.setAttribute('aria-expanded',String(!open));return;}const clear=event.target.closest('.multi-select-clear');if(clear){const box=clear.closest('[data-multi-select]');clearMultiSelect(box);if(box.closest('#action-list-filters'))renderActions();else if(box.closest('#occurrence-list-filters')||box.closest('#occurrence-calendar-filters')||box.closest('#occurrence-review-filters'))renderOccurrences();else if(box.closest('#task-review-filters'))renderTaskReview();return;}if(!event.target.closest('[data-multi-select]'))closeMultiSelects();});
   document.addEventListener('change',event=>{const box=event.target.closest('[data-multi-select]');if(!box)return;updateMultiSelect(box);if(box.closest('#occurrence-list-filters')||box.closest('#occurrence-calendar-filters')||box.closest('#occurrence-review-filters'))renderOccurrences();});
