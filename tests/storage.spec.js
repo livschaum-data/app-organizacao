@@ -108,3 +108,51 @@ test('anotações são gravadas após o debounce e antes de recarregar', async (
   const restored = await page.evaluate(() => window.__ancoraTest.getState());
   await expect.poll(() => Object.values(restored.dayNotes || {}).some(note => note.text === 'versão final')).toBe(true);
 });
+
+test('quando o localStorage excede a cota, usa a reserva no IndexedDB e restaura ao recarregar', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'ritmo-routine-tracker-v1' && sessionStorage.getItem('force-quota') === '1') {
+        const previous = sessionStorage.getItem('old-main');
+        if (previous === null || String(value) !== previous) {
+          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        }
+      }
+      return original.call(this, key, value);
+    };
+  });
+  await boot(page);
+  await page.evaluate(() => {
+    const raw = localStorage.getItem('ritmo-routine-tracker-v1');
+    const state = window.AncoraStorage.decodeRawState(raw, window.pako).data;
+    state.dayNotes = state.dayNotes || {};
+    state.dayNotes['2026-01-02'] = { text: 'MARCADOR-ANTIGO', updatedAt: '2026-01-02T00:00:00.000Z' };
+    const encoded = window.AncoraStorage.encodeState(state, window.pako);
+    localStorage.setItem('ritmo-routine-tracker-v1', encoded);
+    sessionStorage.setItem('old-main', encoded);
+    sessionStorage.setItem('force-quota', '1');
+  });
+  await page.locator('[data-section="planner"]').click();
+  const notes = page.locator('#planner-notes-input');
+  await notes.fill('MARCADOR-RESERVA-IDB');
+  await page.waitForTimeout(800);
+
+  const localState = await page.evaluate(() => {
+    const raw = localStorage.getItem('ritmo-routine-tracker-v1');
+    return window.AncoraStorage.decodeRawState(raw, window.pako).data;
+  });
+  expect(Object.values(localState.dayNotes || {}).some(note => note.text === 'MARCADOR-RESERVA-IDB')).toBe(false);
+
+  await expect.poll(() => page.evaluate(async () => {
+    const record = await window.AncoraStorage.readFallbackState('ritmo-routine-tracker-v1');
+    if (!record?.encoded) return false;
+    const decoded = window.AncoraStorage.decodeRawState(record.encoded, window.pako);
+    return Object.values(decoded.data?.dayNotes || {}).some(note => note.text === 'MARCADOR-RESERVA-IDB');
+  })).toBe(true);
+
+  await page.reload();
+  await waitReady(page);
+  await page.locator('[data-section="planner"]').click();
+  await expect(page.locator('#planner-notes-input')).toHaveValue('MARCADOR-RESERVA-IDB');
+});

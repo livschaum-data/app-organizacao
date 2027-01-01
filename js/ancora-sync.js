@@ -127,7 +127,7 @@
           mergeMeasurementBackup(measurementBackup?.data||{});
           await syncActionBackup(actionBackup);
           await syncMeasurementBackup(measurementBackup);
-          writeStoredState(getState());
+          try{writeStoredState(getState());}catch(storageError){console.warn('Não foi possível gravar o estado local durante a sincronização; seguindo com a nuvem.',storageError);}
           writeMeasurementsBackup();
           if(remote&&JSON.stringify(getState())===remoteJson){
             committed=true;
@@ -157,7 +157,7 @@
       if(!remote&&!actionBackup&&!measurementBackup){setSyncStatus('online','Ainda não há dados na nuvem para baixar.');return true;}
       setState(mergeState(mergeState(getState(),remote?.data||{}),actionBackup?.data||{},{actionBackup:true}));
       mergeMeasurementBackup(measurementBackup?.data||{});
-      writeStoredState(getState());
+      try{writeStoredState(getState());}catch(storageError){console.warn('Não foi possível gravar o estado local durante a sincronização; seguindo com a nuvem.',storageError);}
       writeMeasurementsBackup();
       if(JSON.stringify(getState())!==JSON.stringify(remote?.data||{})||JSON.stringify(actionBackupData())!==JSON.stringify(actionBackup?.data||{})||JSON.stringify(measurementBackupData())!==JSON.stringify(measurementBackup?.data||{})){
         localStorage.setItem(PENDING_KEY,getSession().user.id);

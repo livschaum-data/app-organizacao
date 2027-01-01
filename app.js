@@ -19,7 +19,8 @@
   const BACKUP_KEY = `${STORAGE_KEY}-backup`;
   const CORRUPT_KEY = `${STORAGE_KEY}-corrupt`;
   const MEASUREMENTS_BACKUP_KEY = `${STORAGE_KEY}-measurements-backup`;
-  const APP_VERSION = 'v445';
+  const STORAGE_SAVED_AT_KEY = `${STORAGE_KEY}-saved-at`;
+  const APP_VERSION = 'v446';
   const CURRENT_VERSION = 23;
   let storageReadOnly = false;
   let storageNotice = '';
@@ -33,9 +34,53 @@
     }
     return primary;
   }
+  let fallbackWriteChain = Promise.resolve();
+  let fallbackWriteFailed = false;
+  function queueFallbackState(encoded, savedAt) {
+    const showFailure = error => {
+      fallbackWriteFailed = true;
+      console.warn('Não foi possível guardar a reserva local do estado.', error);
+      try { setStorageNotice('O armazenamento deste navegador está cheio e a reserva local também não pôde ser gravada. Exporte seus dados e libere espaço antes de continuar.'); } catch (noticeError) { /* ignore */ }
+    };
+    fallbackWriteChain = fallbackWriteChain.catch(() => {}).then(() => storageApi.writeFallbackState(STORAGE_KEY, encoded, savedAt)).then(saved => {
+      if (saved === false) showFailure(new Error('Reserva local indisponível'));
+    }).catch(showFailure);
+    return fallbackWriteChain;
+  }
   function writeStoredState(data, options = {}) {
     if (storageReadOnly) throw storageApi.storageError('READ_ONLY', 'Armazenamento em modo somente leitura');
-    return storageApi.writeState(localStorage, STORAGE_KEY, data, window.pako, { backupKey: options.skipBackup ? null : BACKUP_KEY, allowPlain: true, disposableKeys: [MEASUREMENTS_BACKUP_KEY, CORRUPT_KEY] });
+    const savedAt = Date.now();
+    const encoded = storageApi.encodeState(data, window.pako, { allowPlain: true });
+    try {
+      storageApi.writeEncodedState(localStorage, STORAGE_KEY, encoded, { backupKey: options.skipBackup ? null : BACKUP_KEY, disposableKeys: [MEASUREMENTS_BACKUP_KEY, CORRUPT_KEY] });
+      if (!options.skipFallback) {
+        try { localStorage.setItem(STORAGE_SAVED_AT_KEY, String(savedAt)); } catch (error) { /* aviso acessório */ }
+      }
+      return encoded;
+    } catch (error) {
+      if (!options.skipFallback) queueFallbackState(encoded, savedAt);
+      throw error;
+    }
+  }
+  async function restoreFallbackStateIfNewer() {
+    try {
+      const record = await storageApi.readFallbackState(STORAGE_KEY);
+      if (!record || typeof record.encoded !== 'string') return false;
+      const savedAt = Number(record.savedAt) || 0;
+      let localSavedAt = 0;
+      try { localSavedAt = Number(localStorage.getItem(STORAGE_SAVED_AT_KEY)) || 0; } catch (error) { /* ignore */ }
+      if (savedAt <= localSavedAt) return false;
+      const decoded = storageApi.decodeRawState(record.encoded, window.pako);
+      if (decoded.status !== 'ok' || !storageApi.stateLooksValid(decoded.data)) return false;
+      state = ensurePlannerData(normalizeSeedItemIds(decoded.data));
+      progressEngine.resetCache();
+      localRevision++;
+      storageReadOnly = false;
+      return true;
+    } catch (error) {
+      console.warn('Não foi possível ler a reserva local do estado.', error);
+      return false;
+    }
   }
   // A marca de sincronização pendente é acessória: se não houver espaço,
   // o estado principal já foi gravado e o app continua utilizável.
@@ -58,7 +103,7 @@
       if(raw){
         const backup=JSON.parse(raw);
         if(Array.isArray(backup?.measurements)&&mergeMeasurementBackup(backup)){
-          writeStoredState(state);
+          writeStoredState(state,{skipFallback:true});
           markPending('local');
         }
       }
@@ -800,7 +845,7 @@
       const normalized=ensurePlannerData(normalizeSeedItemIds(stored.data));
       try{
         preserveUnreadableState(stored);
-        writeStoredState(normalized,{skipBackup:true});
+        writeStoredState(normalized,{skipBackup:true,skipFallback:true});
         markPending('local');
         setStorageNotice('Os dados principais não puderam ser lidos. O Âncora abriu a última cópia de segurança e vai sincronizá-la novamente.');
       }catch(error){
@@ -812,7 +857,7 @@
     if(stored.status==='ok'&&storageApi.stateLooksValid(stored.data)){
       const needsUpgrade=plannerNeedsUpgrade(stored.data);
       const normalized=ensurePlannerData(normalizeSeedItemIds(stored.data));
-      try{writeStoredState(normalized);}catch(error){console.warn('Não foi possível regravar o estado normalizado.',error);}
+      try{writeStoredState(normalized,{skipFallback:true});}catch(error){console.warn('Não foi possível regravar o estado normalizado.',error);}
       if(needsUpgrade)markPending('local');
       return normalized;
     }
@@ -830,7 +875,7 @@
       }
       const fresh=ensurePlannerData(makeSeed());
       try{
-        writeStoredState(fresh,{skipBackup:true});
+        writeStoredState(fresh,{skipBackup:true,skipFallback:true});
         markPending('local');
         setStorageNotice('Os dados anteriores não puderam ser lidos. Uma cópia foi preservada neste navegador e o app abriu com dados novos. Se você usa sincronização, os dados da nuvem serão mesclados.');
       }catch(error){
@@ -840,7 +885,7 @@
       return fresh;
     }
     const fresh = ensurePlannerData(makeSeed());
-    try { writeStoredState(fresh); markPending('local'); }
+    try { writeStoredState(fresh,{skipFallback:true}); markPending('local'); }
     catch(error){
       storageReadOnly=true;
       setStorageNotice('Não foi possível gravar os dados iniciais. Verifique o espaço disponível no navegador.');
@@ -923,9 +968,7 @@
         toast('Não foi possível salvar: o compactador não carregou. Recarregue a página.');
         return;
       }
-      toast('O armazenamento deste navegador está cheio. Exporte seu histórico para guardar uma cópia.');
-      setStorageNotice('O armazenamento deste navegador está cheio e a última alteração não pôde ser salva. Exporte seus dados para guardar uma cópia e libere espaço antes de continuar.');
-      return;
+      console.warn('O armazenamento local do navegador está cheio; usando a reserva local e a sincronização.',error);
     }
     markPending(session?.user?.id||'local');
     setSyncStatus(session?.user?'syncing':'offline',session?.user?'Alterações aguardando sincronização...':'Dados neste aparelho');
@@ -1512,5 +1555,11 @@
   cleanupDuplicateScreenshotOccurrences();
   if(new URLSearchParams(location.search).get('importar-medidas')==='1'){selectedSummaryView='medidas';setSection('summary');}
   $('#app-version').textContent=APP_VERSION;
-  setupColorPalettes();render({all:true});initializeSync();
+  setupColorPalettes();render({all:true});
+  const fallbackTimeout=new Promise(resolve=>setTimeout(()=>resolve(false),2000));
+  Promise.race([restoreFallbackStateIfNewer(),fallbackTimeout]).then(restored=>{
+    if(!restored)return;
+    setStorageNotice('');
+    render({all:true});
+  }).catch(()=>{}).finally(()=>initializeSync());
 })();

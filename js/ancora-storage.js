@@ -47,7 +47,7 @@
       throw storageError('COMPRESSOR_UNAVAILABLE', 'Compactador indisponível');
     }
     try {
-      const compressed = compressor.deflate(json, { level: 6 });
+      const compressed = compressor.deflate(json, { level: 9 });
       const binary = binaryFromBytes(compressed);
       return JSON.stringify({ ancoraCompressed: btoa(binary), routines: [], history: {} });
     } catch (error) {
@@ -100,8 +100,7 @@
     }
   }
 
-  function writeState(storage, key, data, compressor, options = {}) {
-    const encoded = encodeState(data, compressor, { allowPlain: options.allowPlain !== false });
+  function writeEncodedState(storage, key, encoded, options = {}) {
     const backupKey = options.backupKey;
     const previous = backupKey ? storage.getItem(key) : null;
 
@@ -161,6 +160,62 @@
     return encoded;
   }
 
+  function writeState(storage, key, data, compressor, options = {}) {
+    const encoded = encodeState(data, compressor, { allowPlain: options.allowPlain !== false });
+    return writeEncodedState(storage, key, encoded, options);
+  }
+
+  function openFallbackDatabase() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined' || !indexedDB) { resolve(null); return; }
+      let request;
+      try { request = indexedDB.open('ancora-storage-fallback', 1); } catch (error) { reject(error); return; }
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('IndexedDB indisponível'));
+      request.onblocked = () => reject(new Error('IndexedDB bloqueado'));
+    });
+  }
+
+  async function writeFallbackState(key, encoded, savedAt) {
+    const db = await openFallbackDatabase();
+    if (!db) return false;
+    return new Promise((resolve, reject) => {
+      try {
+        const transaction = db.transaction('kv', 'readwrite');
+        transaction.objectStore('kv').put({ encoded, savedAt }, key);
+        transaction.oncomplete = () => { db.close(); resolve(true); };
+        transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Falha ao gravar reserva local')); };
+        transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Gravação da reserva local cancelada')); };
+      } catch (error) {
+        db.close();
+        reject(error);
+      }
+    });
+  }
+
+  async function readFallbackState(key) {
+    const db = await openFallbackDatabase();
+    if (!db) return null;
+    return new Promise((resolve, reject) => {
+      try {
+        const transaction = db.transaction('kv', 'readonly');
+        const request = transaction.objectStore('kv').get(key);
+        let value = null;
+        request.onsuccess = () => { value = request.result || null; };
+        transaction.oncomplete = () => { db.close(); resolve(value); };
+        transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Falha ao ler reserva local')); };
+        transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Leitura da reserva local cancelada')); };
+      } catch (error) {
+        db.close();
+        reject(error);
+      }
+    });
+  }
+
   function copyRaw(storage, fromKey, toKey) {
     const raw = storage.getItem(fromKey);
     if (!raw) return false;
@@ -181,6 +236,9 @@
     readState,
     stateLooksValid,
     writeState,
+    writeEncodedState,
+    writeFallbackState,
+    readFallbackState,
     copyRaw,
   };
 });

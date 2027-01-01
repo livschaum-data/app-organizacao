@@ -176,6 +176,95 @@ test('updateSyncSummary mostra conta e pendência', () => {
   }
 });
 
+test('pushSync continua na nuvem quando a gravação local falha por cota', async () => {
+  const originalWindow = global.window;
+  const originalStorage = global.localStorage;
+  const storage = new Map();
+  global.localStorage = {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => { storage.set(key, String(value)); },
+    removeItem: key => { storage.delete(key); },
+  };
+  let inserts = 0;
+  const client = {
+    from() {
+      let write = false;
+      const query = {
+        select() { return query; },
+        eq() { return query; },
+        insert() { write = true; inserts++; return query; },
+        update() { write = true; return query; },
+        maybeSingle() {
+          return Promise.resolve(write
+            ? { data: { updated_at: '2026-12-13T12:00:01.000Z' }, error: null }
+            : { data: null, error: null });
+        },
+      };
+      return query;
+    },
+  };
+  global.window = {
+    ANCORA_SUPABASE: { url: 'u', anonKey: 'k', table: 'state', recordId: 'main' },
+    supabase: { createClient: () => client },
+  };
+  try {
+    const state = baseState({ syncKind: 'offline', syncMessage: '' });
+    const elements = new Map();
+    const fake$ = selector => {
+      if (!elements.has(selector)) elements.set(selector, fakeElement());
+      return elements.get(selector);
+    };
+    let writeAttempts = 0;
+    const api = syncModule.createSync({
+      getState: () => state,
+      setState: value => { Object.assign(state, value); },
+      getSession: () => ({ user: { id: 'u1', email: 'a@b.com' } }),
+      setSession: () => {},
+      getSupabaseClient: () => client,
+      setSupabaseClient: () => {},
+      getSyncTimer: () => null,
+      setSyncTimer: () => {},
+      getSyncKind: () => state.syncKind || 'offline',
+      setSyncKind: value => { state.syncKind = value; },
+      getSyncMessage: () => state.syncMessage || '',
+      setSyncMessage: value => { state.syncMessage = value; },
+      getSaving: () => false,
+      setSaving: () => {},
+      getSaveAgain: () => false,
+      setSaveAgain: () => {},
+      getRecoveryMode: () => false,
+      setRecoveryMode: () => {},
+      getPendingRecovery: () => false,
+      setPendingRecovery: () => {},
+      getLastAutoSyncAt: () => 0,
+      setLastAutoSyncAt: () => {},
+      getLocalRevision: () => 0,
+      $: fake$,
+      stamp: () => '2026-12-13T12:00:00.000Z',
+      toast: () => {},
+      render: () => {},
+      mergeState: (a, b) => ({ ...a, ...b }),
+      writeStoredState: () => {
+        writeAttempts++;
+        const error = new Error('Quota exceeded');
+        error.name = 'QuotaExceededError';
+        throw error;
+      },
+      writeMeasurementsBackup: () => {},
+      LAST_SYNC_KEY: 'last-sync',
+      PENDING_KEY: 'pending-sync',
+    });
+    const result = await api.pushSync();
+    assert.equal(result, true);
+    assert.ok(writeAttempts >= 1);
+    assert.ok(inserts >= 1);
+    assert.equal(state.syncKind, 'online');
+  } finally {
+    global.window = originalWindow;
+    global.localStorage = originalStorage;
+  }
+});
+
 test('updateAccountDialog alterna os campos conforme a sessão', () => {
   const originalWindow = global.window;
   const originalStorage = global.localStorage;
